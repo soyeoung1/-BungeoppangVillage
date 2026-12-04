@@ -102,28 +102,34 @@ export async function buildVillage(ctx) {
   // ───────── ② 나무: tree() 원뿔 나무 → Kenney 나무 (눈 얹힌 종류를 섞어서) ─────────
   const TREE_KINDS = ['tree-snow-a', 'tree-snow-b', 'tree-snow-c', 'tree-snow-a', 'tree-snow-b', 'tree'];
   const trees = { near: [], mid: [] };
-  for (let i = 0; i < 2600 && trees.near.length + trees.mid.length < 95; i++) {
-    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * 35, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (r < 14 && rng() < 0.85) continue;                          // 마을 안쪽은 듬성듬성
-    if (r < 22 && rng() < (22 - r) / 9 * 0.6) continue;            // 22m 안쪽으로 갈수록 성기게
-    if (!free(x, z)) continue;
-    const s = (0.95 + rng() * 0.7 + (r > 26 ? 0.3 : 0)) * 3.4;      // 숲 띠(22~34m)는 더 크고 촘촘
-    (r < 27 ? trees.near : trees.mid).push({ x, z, s, r, kind: TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)] });
+  // 숲은 "덩어리"로: 큰 나무 5~8그루씩 뭉친 군락 몇 군데 + 드문 외톨이 나무 (전체 수는 이전의 1/3 이하)
+  const clumps = [];
+  for (let i = 0, a0 = rng() * 6; i < 400 && clumps.length < 4; i++) {
+    const a = a0 + clumps.length * (Math.PI * 2 / 4) + R(-0.25, 0.25), r = R(23, 31), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (free(x, z, 4.5, 8)) clumps.push([x, z]);
   }
-  for (const t of trees.near) {                                    // 마을과 가까운 나무: 개별 모델 (충돌 + 바람에 흔들림)
+  for (const [cx, cz] of clumps) for (let k = 0, n = 4 + Math.floor(rng() * 3), tries = 0; k < n && tries < 40; tries++) {
+    const x = cx + R(-3.4, 3.4), z = cz + R(-3.4, 3.4), r = Math.hypot(x, z); if (r > 33.5 || !free(x, z)) continue; k++;
+    (r < 26 ? trees.near : trees.mid).push({ x, z, s: R(1.15, 1.8) * 3.6, r, kind: TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)] });
+  }
+  for (let i = 0, n = 0; i < 600 && n < 3; i++) {                  // 외톨이 큰 나무
+    const a = rng() * Math.PI * 2, r = R(15, 32), x = Math.cos(a) * r, z = Math.sin(a) * r; if (!free(x, z, 3.6, 7)) continue; n++;
+    trees.near.push({ x, z, s: R(1.1, 1.6) * 3.6, r, kind: TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)] });
+  }
+  for (const t of trees.near) {                                    // 가까운 나무: 개별 모델 (충돌 + 바람에 흔들림)
     if (has(t.kind)) prop(t.kind, t.x, t.z, { s: t.s, collide: 0.28, sway: 0.016 }); else fallbackTree(t.x, t.z, t.s * 0.5);
     if (!has(t.kind)) COLLIDERS.push({ x: t.x, z: t.z, r: 0.6 });
   }
   const byKind = {}; for (const t of trees.mid) (byKind[t.kind] ||= []).push(t);
-  for (const [k, list] of Object.entries(byKind)) {                // 숲 띠: 인스턴싱 (+외곽선)
+  for (const [k, list] of Object.entries(byKind)) {                // 숲 덩어리 바깥쪽: 인스턴싱 (+외곽선)
     if (has(k)) { instanced(k, list.map(t => xf(t.x, t.z, t.s, rng() * 6)), true); for (const t of list) COLLIDERS.push({ x: t.x, z: t.z, r: 0.28 * t.s }); }
     else list.forEach(t => { fallbackTree(t.x, t.z, t.s * 0.5); COLLIDERS.push({ x: t.x, z: t.z, r: 0.6 }); });
   }
-  {                                                                // 먼 숲 (산 앞): 대충, 인스턴싱만
-    const far = [], N = 140;
-    for (let i = 0; i < N; i++) { const a = rng() * Math.PI * 2, r = R(40, 105); far.push(xf(Math.cos(a) * r, Math.sin(a) * r, R(4.5, 8), rng() * 6)); }
+  {                                                                // 먼 침엽수 군락: 경계 밖(r 42~80) 덩어리, 인스턴싱만
+    const far = [];
+    for (let c = 0; c < 6; c++) { const ca = rng() * Math.PI * 2, cr = R(44, 78), cx = Math.cos(ca) * cr, cz = Math.sin(ca) * cr; for (let k = 0; k < 6; k++) far.push(xf(cx + R(-5, 5), cz + R(-5, 5), R(5, 9), rng() * 6)); }
     if (has('tree-snow-a')) { instanced('tree-snow-a', far.filter((_, i) => i % 2 === 0)); instanced('tree-snow-b', far.filter((_, i) => i % 2 === 1)); }
-    else { const cg = new THREE.ConeGeometry(1.5, 3.6, 7), im = new THREE.InstancedMesh(cg, mat(0x1f4a44), N); far.forEach((m, i) => im.setMatrixAt(i, m)); im.userData.noOutline = true; scene.add(im); }
+    else { const cg = new THREE.ConeGeometry(1.5, 3.6, 7), im = new THREE.InstancedMesh(cg, mat(0x1f4a44), far.length); far.forEach((m, i) => im.setMatrixAt(i, m)); im.userData.noOutline = true; scene.add(im); }
   }
 
   // ───────── 갱신 루프 ─────────

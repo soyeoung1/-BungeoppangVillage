@@ -132,7 +132,8 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 
 // 산: 겹겹이 3겹 + 아랫쪽은 어두운 숲, 윗쪽은 눈 덮인 봉우리
 function noise3(x, y, z) { return Math.sin(x * 1.7 + y * 0.9) * Math.cos(z * 1.3 - y * 0.7) * 0.5 + Math.sin(x * 3.1 + z * 2.7) * 0.25 + Math.sin(y * 2.3 + x * 0.6) * 0.25; }
-function mountain(x, z, r, h, sn) {
+const HAZE = new THREE.Color(0x5a76ad);
+function mountain(x, z, r, h, sn, haze = 0) {
   const g = new THREE.ConeGeometry(r, h, 8, 10, true);
   const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
   const snow = new THREE.Color(0xf2f6ff), rock = new THREE.Color(0x5b6a8c), forest = new THREE.Color(0x2a3d52), tmp = new THREE.Color();
@@ -142,18 +143,59 @@ function mountain(x, z, r, h, sn) {
     const k = 1 + n * 0.28 * (1 - t); pos.setXYZ(i, px * k, py + n * h * 0.07 * t, pz * k);
     const line = 0.4 + n * 0.14;
     tmp.copy(forest).lerp(rock, THREE.MathUtils.smoothstep(t, 0.12, 0.3)).lerp(snow, THREE.MathUtils.smoothstep(t, line - 0.05, line + 0.07));
+    if (haze > 0) { const gr = tmp.r * 0.3 + tmp.g * 0.59 + tmp.b * 0.11; tmp.r += (gr - tmp.r) * haze * 0.5; tmp.g += (gr - tmp.g) * haze * 0.5; tmp.b += (gr - tmp.b) * haze * 0.5; tmp.lerp(HAZE, haze); }   // 먼 층일수록 채도↓ 푸르스름(대기 원근)
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat(0xffffff, { vertexColors: true }));
   m.position.set(x, h / 2 - 5, z); m.rotation.y = rng() * 6; m.userData.noOutline = true; scene.add(m);
 }
-[[95, 16, 24, 34, 24, 40], [138, 16, 34, 48, 48, 80], [190, 14, 48, 68, 85, 125]].forEach(([Rr, n, r0, r1, h0, h1], ri) => {
+// 겹겹이: 중간층(눈 덮인 언덕·절벽, 낮고 변화 큼) → 먼 층(큰 산) → 아주 먼 층(안개에 묻힌 큰 산)
+[[60, 13, 14, 22, 9, 21, 0.04], [100, 16, 24, 34, 26, 44, 0.2], [145, 15, 34, 48, 52, 86, 0.42], [195, 14, 48, 68, 88, 130, 0.66]].forEach(([Rr, n, r0, r1, h0, h1, hz], ri) => {
   for (let i = 0; i < n; i++) {
-    const a = (i + R(-0.3, 0.3)) / n * Math.PI * 2, d = Rr + R(-8, 8);
-    mountain(Math.cos(a) * d, Math.sin(a) * d, R(r0, r1), R(h0, h1), ri * 10 + i);
+    const a = (i + R(-0.3, 0.3)) / n * Math.PI * 2, d = Rr + R(-7, 7);
+    mountain(Math.cos(a) * d, Math.sin(a) * d, R(r0, r1), R(h0, h1) * (ri === 0 ? (0.6 + 0.8 * Math.abs(Math.sin(i * 2.3))) : 1), ri * 10 + i, hz);
   }
 });
+
+// 먼 층의 성/탑 실루엣: 어두운 파랑, 창문에 노란 불빛 점 (안개에 묻히도록 fog 영향을 받음, 창문만 fog 무시)
+const castleBody = new THREE.MeshBasicMaterial({ color: 0x1b2a50 }), castleRoof = new THREE.MeshBasicMaterial({ color: 0x131d3a });
+const castleWin = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc860).multiplyScalar(2.4), fog: false, side: THREE.DoubleSide });
+function castle(ang, dist, sc) {
+  const g = new THREE.Group(), cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist; g.position.set(cx, 0, cz); g.rotation.y = Math.atan2(-cx, -cz); g.scale.setScalar(sc); scene.add(g);
+  const hill = new THREE.Mesh(new THREE.CylinderGeometry(7, 17, 16, 9), mat(0x2a3d5e)); hill.position.y = 3; g.add(hill);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mat(0xdfe8ff)); cap.scale.set(7.2, 1.6, 7.2); cap.position.y = 11; g.add(cap);
+  const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.userData.noOutline = true; g.add(o); return o; };
+  const wins = (x, y, z, n) => { for (let i = 0; i < n; i++) part(new THREE.PlaneGeometry(0.5, 0.8), castleWin, x + (i - (n - 1) / 2) * 1.0, y + (i % 2) * 2.2, z); };
+  part(new THREE.BoxGeometry(8, 9, 6), castleBody, 0, 15.5, 0); wins(0, 14, 3.02, 3); wins(0, 18, 3.02, 2);
+  for (const [x, z, h] of [[-5, -3, 13], [5, -3, 13], [-5, 3, 11], [5, 3, 11]]) { part(new THREE.CylinderGeometry(1.5, 1.7, h, 10), castleBody, x, 11 + h / 2, z); part(new THREE.ConeGeometry(2.1, 4.5, 10), castleRoof, x, 11 + h + 2.2, z); wins(x, 11 + h * 0.65, z + 1.55 * (z > 0 ? 1 : -1) * 0 + (z > 0 ? 1.52 : -1.52), 1); }
+  part(new THREE.CylinderGeometry(2, 2.3, 20, 10), castleBody, 0, 20, -1); part(new THREE.ConeGeometry(2.8, 8, 10), castleRoof, 0, 34, -1); wins(0, 28, 1.05, 2);
+  part(new THREE.BoxGeometry(14, 5, 1.2), castleBody, 0, 13.5, 4.2); wins(-4, 13.2, 4.84, 3); wins(4, 13.2, 4.84, 3);
+}
+castle(0.95, 168, 2.1); castle(3.95, 176, 2.4); castle(5.5, 190, 1.8);
+
+// 하늘의 오로라: 큰 곡선 띠(안쪽에서 본 원통 일부) + 그라디언트 셰이더, 천천히 일렁임
+const auroraMats = [];
+function aurora(center, span, y, hgt, phase, c1, c2, strength) {
+  const m = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    uniforms: { t: { value: 0 }, ph: { value: phase }, c1: { value: new THREE.Color(c1) }, c2: { value: new THREE.Color(c2) }, k: { value: strength } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `varying vec2 vUv; uniform float t, ph, k; uniform vec3 c1, c2;
+      void main(){
+        float w = sin(vUv.x*16.0 + t*0.30 + ph + sin(vUv.x*5.0 - t*0.17)*2.2)*0.5+0.5;
+        float w2 = sin(vUv.x*37.0 - t*0.45 + ph*2.0)*0.5+0.5;
+        float vert = smoothstep(0.0,0.22,vUv.y) * (1.0 - smoothstep(0.5,1.0,vUv.y));
+        float side = smoothstep(0.0,0.14,vUv.x) * (1.0 - smoothstep(0.86,1.0,vUv.x));
+        float a = vert * side * (0.18 + 0.6*w) * (0.7 + 0.3*w2) * k;
+        vec3 col = mix(c1, c2, smoothstep(0.25,0.95,vUv.y));
+        gl_FragColor = vec4(col * a, a); }`
+  });
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(330, 330, hgt, 80, 1, true, Math.PI * center - span / 2, span), m);
+  o.position.y = y; o.renderOrder = -9; o.userData.noOutline = true; skyGroup.add(o); auroraMats.push(m); return o;
+}
+aurora(1.0, 2.7, 150, 150, 0.0, 0x39f2a0, 0x8a5cff, 0.62);
+aurora(1.12, 2.2, 175, 120, 2.3, 0x56ffd0, 0x3f9bff, 0.42);
 
 // 돌바닥 텍스처
 function makeCobbleTexture() {
@@ -777,6 +819,7 @@ function tick() {
   let moving = false;
 
   skyGroup.position.copy(camera.position);
+  for (const am of auroraMats) am.uniforms.t.value = clock.elapsedTime;
   updateSmoke(dt, clock.elapsedTime);
   // 눈
   const p = snowGeo.attributes.position;

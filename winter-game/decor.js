@@ -164,6 +164,25 @@ export async function buildDecor(v, ctx) {
     snowballs(-1.8, -23.2, 4); snowballs(1.2, -22.8, 3); prop('rocks-medium', 5.2, -26.5, { s: 1.3 });
   }
 
+  // ───────── 가까운 배경층: 마을 둘레의 낮은 눈 언덕 · 바위 · 눈 쌓인 돌담 · 울타리 (이동 경계 r=34를 자연스럽게 가림) ─────────
+  {
+    const N = 26;
+    for (let i = 0; i < N; i++) { const a = (i + R(-0.3, 0.3)) / N * Math.PI * 2, r = R(39, 45); mound(Math.cos(a) * r, Math.sin(a) * r, R(8, 14), R(2.6, 4.4)); }
+    // 돌담: 박스 + 눈 얹은 덮개를 인스턴싱 (일부 구간은 나무 울타리로)
+    const boxG = new THREE.BoxGeometry(2.1, 1, 0.6), capG = new THREE.SphereGeometry(1, 10, 6), WN = 120, wallM = [], capM = [], fenceM = [], tmp = new THREE.Matrix4();
+    for (let i = 0; i < WN; i++) {
+      const a = i / WN * Math.PI * 2, r = 35.6 + R(-0.25, 0.25), x = Math.cos(a) * r, z = Math.sin(a) * r, rot = -a + Math.PI / 2, h = R(0.55, 1.0);
+      if (Math.abs(Math.sin(i * 0.37) + Math.cos(i * 0.11)) > 1.35) { fenceM.push(v.xf(x, z, 1.9, rot)); continue; }          // 울타리 구간
+      wallM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1, h, 1)));
+      capM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h + 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1.25, 0.26, 0.5)));
+    }
+    const wi = new THREE.InstancedMesh(boxG, mat(0x8d8a99), wallM.length), ci = new THREE.InstancedMesh(capG, snowSoft, capM.length);
+    wallM.forEach((m, i) => wi.setMatrixAt(i, m)); capM.forEach((m, i) => ci.setMatrixAt(i, m)); wi.userData.noOutline = ci.userData.noOutline = true; wi.frustumCulled = ci.frustumCulled = false; scene.add(wi, ci);
+    if (fenceM.length) v.instanced('cabin-fence', fenceM, true);
+    const rocks = []; for (let i = 0; i < 26; i++) { const a = R(0, 6.28), r = R(36.5, 46); rocks.push(v.xf(Math.cos(a) * r, Math.sin(a) * r, R(1.6, 3.4), R(0, 6))); }
+    v.instanced('rocks-large', rocks.filter((_, i) => i % 3 === 0), true); v.instanced('rocks-medium', rocks.filter((_, i) => i % 3 === 1), true); v.instanced('rocks-small', rocks.filter((_, i) => i % 3 === 2), true);
+  }
+
   // ───────── 광장 가장자리: 눈 에셋을 들쭉날쭉 크기·간격으로 두르고, 돌바닥이 눈에 파묻히듯 사라지게 ─────────
   {
     const PR = ctx.PLAZA_R || 9.6;
