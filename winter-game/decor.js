@@ -51,7 +51,8 @@ export async function buildDecor(v, ctx) {
   }
   function fenceLine(x1, z1, x2, z2) {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.1)), a = Math.atan2(z2 - z1, x2 - x1);
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; prop('cabin-fence', x1 + (x2 - x1) * t, z1 + (z2 - z1) * t, { s: len / n / 1.1, rot: -a, fixed: true }); }
+    const nn = Math.max(1, Math.round(len / 2.5));                                   // snow_fence(GLB, 길이 2.5)
+    for (let i = 0; i < nn; i++) { const t = (i + 0.5) / nn, f = ctx.wp('snow_fence'); f.scale.setScalar(len / nn / 2.5); f.position.set(x1 + (x2 - x1) * t, 0, z1 + (z2 - z1) * t); f.rotation.y = -a; scene.add(f); }
   }
   const hang = (name, x, y, z, s, amp = 0.1, drop = 0) => {                 // 줄에 매달린 장식: 윗부분을 축으로 살랑살랑
     if (!has(name)) return null;
@@ -70,9 +71,8 @@ export async function buildDecor(v, ctx) {
   [[-2.2, 19], [2.2, 15], [-2.2, 27.5], [2.2, 27.5]].forEach(([x, z], i) => lampSpots.push([x, z, i % 2 === 0]));
   const lamps = [];
   for (const [x, z, lit] of lampSpots) {
-    const m = prop('lantern', x, z, { s: 1.55, out: true, collide: 0.22, fixed: true, rot: faceTo(x, z, 0, 1) });
-    if (!m) { ctx.addFallbackLamp?.(x, z); }
-    const top = 2.75; const gl = glow(scene, x, top, z, 4.2, 0.85);
+    const lg = ctx.wp('banner_lamp'); lg.scale.setScalar(0.75); lg.position.set(x, 0, z); lg.rotation.y = faceTo(x, z, 0, 1) + Math.PI / 2; scene.add(lg); COLLIDERS.push({ x, z, r: 0.25 });   // banner_lamp GLB
+    const top = 2.9; const gl = glow(scene, x, top, z, 4.2, 0.85);
     let pl = null; if (lit) { pl = new THREE.PointLight(0xffc766, 9, 11, 2); pl.position.set(x, top, z); scene.add(pl); }
     lamps.push({ gl, pl, ph: R(0, 6) });
   }
@@ -146,7 +146,7 @@ export async function buildDecor(v, ctx) {
   // ───────── 개울 다리 (0,24) + 스폰(0,29) 첫인상: 양옆 작은 나무·눈더미·등불 ─────────
   {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) prop('floor-wood-snow', -1.65 + c * 1.1, 22.55 + r * 1.1, { s: 1.1, y: 0.07, fixed: true, rot: 0 });
-    for (const sx of [-2.3, 2.3]) { fenceLine(sx, 22.0, sx, 25.6); fenceLine(sx * 1.05, 26.0, sx * 1.05, 30.8); }
+    for (const sx of [-2.3, 2.3]) { fenceLine(sx, 22.0, sx, 25.6); fenceLine(sx * 1.05, 26.0, sx * 1.05, 30.8); fenceLine(sx * 1.4, 12.5, sx * 1.4, 21.0); }   // 다리 양옆 + 다리~광장 길 양옆
     // 한 쌍씩 작은 전나무 + 눈더미 (통과 가능한 작은 소품)
     [[-4.3, 30.6, 'tree-snow-a'], [4.5, 30.0, 'tree-snow-c'], [-5.0, 26.9, 'tree-snow-b'], [5.2, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]
       .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.5, 2.1), sway: 0.02 }); drift(x, z + 0.6, 2.6); });
