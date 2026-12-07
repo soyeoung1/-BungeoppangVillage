@@ -750,7 +750,6 @@ cartPart(new THREE.CylinderGeometry(1.06,1.03,0.12,64),cavity,0,0.06,0,mold);
 const topPlate=new THREE.ExtrudeGeometry(plate,{depth:0.05,bevelEnabled:false,curveSegments:32});topPlate.rotateX(-Math.PI/2);
 cartPart(topPlate,iron,0,0.121,0,turn);
 const rim=cartPart(new THREE.TorusGeometry(1.04,0.04,8,80),mat(0x24222a),0,0.17,0,mold);rim.rotation.x=Math.PI/2;
-cartPart(new THREE.CylinderGeometry(0.1,0.12,0.09,16),steel,0,0.19,0,mold);   // 가운데 축
 const lidGeo=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.035,bevelEnabled:false});lidGeo.rotateX(-Math.PI/2);lidGeo.scale(1.12,1,1.12);const lidGeoR=lidGeo.clone();lidGeo.translate(0.39,0,0);lidGeoR.translate(-0.39,0,0);   // 바깥쪽 가장자리를 경첩으로: 왼쪽 틀은 왼쪽, 오른쪽 틀은 오른쪽으로 열린다
 const lidGeoC=lidGeo.clone().translate(-0.39,0,0),lidMat=mat(0x2a292e),lids=[],castIron=mat(0x232227),floorIron=mat(0x3b3944),engrave=mat(0x08080b),pitRim=mat(0x6a6774);
 const fp16=outline.map(p=>new THREE.Vector2(p.x,p.y));
@@ -834,8 +833,53 @@ function renderShelf() {
   while (shelfBreads.children.length) shelfBreads.remove(shelfBreads.children[0]);
   tray.slice(0, 6).forEach((q, i) => {
     const bread = makeFish(); bread.position.set(1.26 + i * 0.16, 1.4, -0.64); bread.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ'); bread.scale.setScalar(0.79);   // 배를 아래로 세워서 한 줄로 꽂아 둠
-    bread.userData.top.material.color.setHex(q > 0.5 ? 0xcd8a40 : 0xe3c27a); bread.userData.bot.material.color.setHex(q > 0.5 ? 0xb46e31 : 0xd2ad66); shelfBreads.add(bread);
+    setBake(bread.userData.top, q > 0.5 ? 1.0 : 0.6); setBake(bread.userData.bot, q > 0.5 ? 1.05 : 0.65); shelfBreads.add(bread);
   });
+}
+
+// ---------- 쇼핑백: 노점 카운터에 놓이고, 붕어빵을 담으면 들고 다닌다 ----------
+function makeBag() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 144; const g = cv.getContext('2d');
+  g.fillStyle = '#fbf3e6'; g.fillRect(0, 0, 128, 144); g.fillStyle = '#c8343a'; g.fillRect(0, 112, 128, 32);
+  g.fillStyle = '#fff'; for (let x = 6; x < 128; x += 22) { g.beginPath(); g.arc(x, 112, 9, Math.PI, 0); g.fill(); }   // 아래 눈 무늬
+  g.fillStyle = '#5c8a3a'; for (const [w, y] of [[22, 52], [30, 70], [38, 90]]) { g.beginPath(); g.moveTo(64, y - 24); g.lineTo(64 - w, y + 6); g.lineTo(64 + w, y + 6); g.fill(); }
+  g.fillStyle = '#7a4a2a'; g.fillRect(58, 96, 12, 12);
+  g.fillStyle = '#d24a4a'; g.font = 'bold 22px sans-serif'; g.fillText('✻', 14, 60); g.fillText('✻', 94, 72);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const face = mat(0xffffff, { map: tex }), side = mat(0xc8343a), inner = mat(0x6e2620);
+  const bag = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.4, 0.18), [side, side, inner, side, face, face]); body.position.y = 0.2; body.castShadow = true; bag.add(body);
+  const hm = mat(0x9a6a44);
+  for (const z of [-0.07, 0.07]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.012, 6, 18, Math.PI), hm); h.position.set(0, 0.4, z); bag.add(h); }
+  const bowM = mat(0xd83a3a);
+  for (const z of [-0.095, 0.095]) for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), bowM); b.scale.set(1.3, 0.75, 0.45); b.position.set(s * 0.05, 0.33, z); b.rotation.z = s * 0.3; bag.add(b); }
+  for (const z of [-0.1, 0.1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), bowM); k.position.set(0, 0.33, z); bag.add(k); }
+  const fill = new THREE.Group(); bag.add(fill); bag.userData.fill = fill;
+  bag.traverse(o => { if (o.isMesh) o.userData.noOutline = true; });
+  return bag;
+}
+const bagStall = makeBag(); bagStall.position.set(1.55, 1.08, 0.32); bagStall.scale.setScalar(1.5); bagStall.rotation.y = 0.35; bagStall.visible = false; cart.add(bagStall);   // 치운 소품 자리 (노점 안에서 보면 왼쪽 카운터)
+const bagHand = makeBag(); bagHand.scale.setScalar(0.9); bagHand.position.set(-0.52, 0.04, 0.06); bagHand.visible = false;   // 오른손에 든 쇼핑백 (player에 붙임)
+const TAIL_UP = 1;   // 붕어빵을 세워 넣을 때 꼬리가 위로 오게 하는 방향 (+1/-1)
+function renderBag() {   // 붕어빵을 머리부터 세워 넣어서 담긴 개수만큼 꼬리가 쇼핑백 위로 보인다
+  for (const b of [bagStall, bagHand]) {
+    const f = b.userData.fill; while (f.children.length) f.remove(f.children[0]);
+    const n = Math.min(bagQ.length, 6);
+    bagQ.slice(0, n).forEach((q, i) => {
+      const k = i - (n - 1) / 2, fish = makeFish(); fish.scale.setScalar(0.55);
+      fish.position.set(k * 0.065, 0.32, (i % 2 ? 0.035 : -0.035)); fish.rotation.set(Math.PI / 2, 0, TAIL_UP * Math.PI / 2 - k * 0.16, 'ZYX');
+      setBake(fish.userData.top, q > 0.5 ? 1.0 : 0.6); setBake(fish.userData.bot, q > 0.5 ? 1.05 : 0.65); f.add(fish);
+    });
+  }
+}
+function putInBag(i) {   // 진열대 붕어빵을 쇼핑백에 담기 (받은 주문에 필요한 맛·개수만큼)
+  const f = trayF[i]; if (f == null) return;
+  if (!quests.length) { say('먼저 주민에게 주문을 받아 주세요', 2); return; }
+  const want = quests.reduce((a, id) => a + (fl(NPC_QUESTS[id]) === f ? NPC_QUESTS[id].n : 0), 0), need = want - bagF.filter(x => x === f).length;
+  if (!want) { say(`${FLAVOR_NAME[f]} 붕어빵은 받은 주문에 없어요`, 2); return; }
+  if (need <= 0) { say(`${FLAVOR_NAME[f]} 붕어빵은 주문만큼 다 담았어요`, 2); return; }
+  bagQ.push(tray.splice(i, 1)[0]); bagF.push(trayF.splice(i, 1)[0]); updateHUD();
+  say(`쇼핑백에 ${FLAVOR_NAME[f]} 붕어빵을 담았어요 (${bagQ.length}개)`, 1.8);
 }
 
 function cookColor(d) {
@@ -848,32 +892,85 @@ function cookColor(d) {
   return new THREE.Color(0.05, 0.04, 0.03);
 }
 
+// ---------- 붕어빵 3D: 통통하게 부푼 반쪽(높이맵 메시) 두 장을 위아래로 맞붙인다. 머리는 -x, 등은 +y(모양 좌표)
+// 높이 = 가장자리에서 둥글게 솟는 몸통 + 얕은 양각(눈·입술·아가미·비늘·지느러미 결). 'crust' 값(가장자리·양각일수록 큼)으로 구움색 그라데이션
+const FISH_COL = { batter: new THREE.Color(0xf4e3a1), gold: new THREE.Color(0xe9ad54), caramel: new THREE.Color(0xc58436), edge: new THREE.Color(0xa7662d), burnt: new THREE.Color(0x2a1a10) };
+function buildFishHalf() {
+  const out = fishSilhouette.getPoints(40), box = new THREE.Box2().setFromPoints(out), pad = 0.004;
+  const minX = box.min.x - pad, minY = box.min.y - pad, W = box.max.x - box.min.x + pad * 2, H = box.max.y - box.min.y + pad * 2, NX = 128, NY = Math.round(NX * H / W);
+  const inside = (x, y) => { let c = false; for (let i = 0, j = out.length - 1; i < out.length; j = i++) { const a = out[i], b = out[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  const edgeDist = (x, y) => { let m = 1; for (let i = 0, j = out.length - 1; i < out.length; j = i++) { const a = out[j], b = out[i], dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(x - a.x - dx * t, y - a.y - dy * t)); } return m; };
+  const g = (d, w) => Math.exp(-(d * d) / (w * w));                                         // 부드러운 띠/점
+  const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const SCALES = [[-0.1, 0.1], [-0.1, 0.01], [-0.1, -0.08], [-0.03, 0.14], [-0.03, 0.055], [-0.03, -0.03], [-0.03, -0.11], [0.04, 0.1], [0.04, 0.015], [0.04, -0.07], [0.1, 0.055], [0.1, -0.025]];
+  const pos = [], uv = [], crust = [];
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    const x = minX + W * i / NX, y = minY + H * j / NY, inn = inside(x, y), d = inn ? edgeDist(x, y) : 0;
+    const tail = ss(0.13, 0.24, x), fin = ss(0.16, 0.2, y);                                      // 꼬리·등지느러미는 얇게
+    const T = 0.072 * (1 - tail * 0.62) * (1 - fin * 0.55), t = Math.min(1, d / 0.085), body = T * Math.pow(1 - (1 - t) * (1 - t), 0.62);   // 가장자리까지 둥글게 부푼 단면
+    const dome = 0.018 * Math.max(0, 1 - Math.hypot((x + 0.04) / 0.22, y / 0.15) ** 2);            // 몸통 중앙 볼록
+    let rel = 0;
+    const er = Math.hypot(x + 0.245, y - 0.055);
+    rel += 0.009 * g(er, 0.018) - 0.004 * g(er - 0.034, 0.006);                                 // 눈 (볼록 + 둘레 홈)
+    rel += 0.007 * g(Math.hypot((x + 0.295) / 1.5, y + 0.025), 0.022);                           // 입술
+    const gr = Math.hypot(x + 0.31, y - 0.01), ga = Math.atan2(y - 0.01, x + 0.31);
+    if (Math.abs(ga) < 1.0) rel -= 0.006 * g(gr - 0.15, 0.007) * ss(1.0, 0.7, Math.abs(ga));    // 아가미 홈
+    for (const [sx, sy] of SCALES) { const r = Math.hypot(x - sx, y - sy), ang = Math.atan2(y - sy, x - sx); if (Math.abs(ang) < 1.5) rel += 0.0035 * g(r - 0.036, 0.006) * ss(1.5, 1.1, Math.abs(ang)); }   // 비늘 양각 (꼬리 쪽으로 볼록한 호)
+    if (x > 0.2) { const ph = Math.atan2(y, x - 0.17); rel += 0.0022 * Math.max(0, Math.cos(ph * 22)) * ss(0.2, 0.25, x); }     // 꼬리 지느러미 결
+    if (y > 0.15) { rel += 0.0018 * Math.max(0, Math.cos((x - y * 0.5) * 95)) * ss(0.15, 0.19, y); }                          // 등지느러미 결
+    const pf = Math.hypot((x - 0.0 - (y + 0.07) * 0.4) / 0.07, (y + 0.07) / 0.03);                                           // 배 옆 작은 지느러미
+    rel += 0.006 * Math.max(0, 1 - pf * pf) + 0.0012 * Math.max(0, Math.cos((x * 3 + y) * 60)) * Math.max(0, 1 - pf * pf);
+    const h = inn ? 0.003 + body + dome * ss(0, 0.05, d) + rel * ss(0, 0.02, d) : 0;
+    const n = Math.sin(x * 173.1 + y * 91.7) * Math.sin(x * 61.3 - y * 147.9);                  // 불규칙한 구움 얼룩
+    pos.push(x, h, -y); uv.push((x - minX) / W, (y - minY) / H);
+    crust.push(Math.min(1, Math.max(0, (1 - ss(0, 0.045, d)) * 0.7 + rel * 38 + tail * 0.2 + fin * 0.15 + n * 0.07)));
+  }
+  const idx = [];
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('crust', new THREE.Float32BufferAttribute(crust, 1));
+  geo.computeVertexNormals();
+  // 실루엣 마스크(alphaMap): 격자 밖은 잘라내 매끈한 윤곽선
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * H / W); const cx = cv.getContext('2d');
+  cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); cx.fillStyle = '#fff'; cx.beginPath();
+  out.forEach((q, k) => { const px = (q.x - minX) / W * cv.width, py = (1 - (q.y - minY) / H) * cv.height; k ? cx.lineTo(px, py) : cx.moveTo(px, py); }); cx.fill();
+  const mask = new THREE.CanvasTexture(cv); mask.flipY = true;
+  geo.userData.mask = mask;
+  geo.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: mask, alphaTest: 0.5 });
+  geo.userData.dist = new THREE.MeshDistanceMaterial({ alphaMap: mask, alphaTest: 0.5 });
+  return geo;
+}
+// 무광 반죽 재질: uBake(0 반죽 → 1 완성 → 1.1~1.6 타버림)에 따라 반죽색 → 황금·캐러멜·진갈색 그라데이션 → 검게
+function fishMat(geo) {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.85, sheenColor: new THREE.Color(0xffe2b0), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
+  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt } };
+  m.userData.u = u;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'attribute float crust;\nvarying float vCrust;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrust = crust;');
+    sh.fragmentShader = 'varying float vCrust;\nuniform float uBake;\nuniform vec3 cBat, cGold, cCar, cEdge, cBurn;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float c = vCrust;
+      vec3 baked = mix(cGold, cCar, smoothstep(0.3, 0.62, c));
+      baked = mix(baked, cEdge, 0.75 * smoothstep(0.7, 1.0, c));
+      float b = clamp(uBake * (0.8 + 0.45 * c), 0.0, 1.0);          // 가장자리·양각이 먼저 익는다
+      vec3 col = mix(cBat, baked, smoothstep(0.05, 1.0, b));
+      float burn = clamp((uBake - 1.1) / 0.5, 0.0, 1.0);
+      col = mix(col, cBurn, burn * (0.55 + 0.45 * c));
+      diffuseColor.rgb = col;`).replace('#include <opaque_fragment>', `outgoingLight = clamp(outgoingLight * 1.2, diffuseColor.rgb * vec3(0.42, 0.27, 0.16), diffuseColor.rgb * 1.32);   // 그늘은 검정 대신 붕어빵보다 진한 갈색, 강한 조명은 은은하게
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'fishCrust3';
+  return m;
+}
+const setBake = (half, v) => { half.material.userData.u.uBake.value = v; };
 function makeFish() {
   const g = new THREE.Group();
-  // 얇고 납작한 두 쪽(위/아래)을 맞붙인 붕어빵 (UI 아이콘 bungeoppang.png 디자인). 위/아래 색은 따로 익는다. 머리는 -x
-  if (!fishGeo) {
-    fishGeo = new THREE.ExtrudeGeometry(fishSilhouette, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.028, bevelSegments: 5, curveSegments: 24 }); fishGeo.rotateX(-Math.PI / 2);
-    const arc = (r, a, tube = 0.0065) => { const t = new THREE.TorusGeometry(r, tube, 5, 14, a); t.rotateZ(-a / 2); t.rotateX(-Math.PI / 2); t.scale(1, 0.45, 1); return t; };   // 바닥에 눕힌 호 (볼록한 쪽이 +x=꼬리)
-    fishGeo.userData.gill = arc(0.15, Math.PI * 0.55, 0.008); fishGeo.userData.scale = arc(0.032, Math.PI * 0.9);
-    fishGeo.userData.fin = new THREE.BoxGeometry(0.075, 0.006, 0.011);
-  }
-  const geo = fishGeo, D = geo.userData, Y = 0.035;
-  const top = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 }));
-  const bot = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 }));
+  if (!fishGeo) fishGeo = buildFishHalf();
+  const mk = () => { const h = new THREE.Mesh(fishGeo, fishMat(fishGeo)); h.castShadow = true; h.receiveShadow = false;   // 자기 그림자 줄무늬(검은 얼룩) 방지
+    h.customDepthMaterial = fishGeo.userData.depth; h.customDistanceMaterial = fishGeo.userData.dist; h.userData.noOutline = true; return h; };
+  const top = mk(), bot = mk();
   bot.scale.y = -1;   // 위아래 거울상 (등지느러미 방향이 위/아래 쪽에서 같도록 회전 대신 뒤집기)
-  const line = new THREE.MeshBasicMaterial({ color: 0x8a4a12, transparent: true, opacity: 0.38 });
-  for (const half of [top, bot]) {
-    half.castShadow = true;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 6), new THREE.MeshBasicMaterial({ color: 0x5a3210, transparent: true, opacity: 0.75 })); eye.scale.y = 0.35; eye.position.set(-0.255, Y, -0.055); half.add(eye);   // 눈
-    const gill = new THREE.Mesh(D.gill, line); gill.position.set(-0.31, Y, -0.01); half.add(gill);                                                 // 아가미 곡선
-    for (const [sx, sz] of [[-0.1, -0.1], [-0.1, -0.01], [-0.1, 0.08], [-0.03, -0.14], [-0.03, -0.055], [-0.03, 0.03], [-0.03, 0.11], [0.04, -0.1], [0.04, -0.015], [0.04, 0.07], [0.1, -0.055], [0.1, 0.025]]) {
-      const sc = new THREE.Mesh(D.scale, line); sc.position.set(sx, Y, sz); half.add(sc);                                                          // 비늘
-    }
-    for (const [fx, fz, fa] of [[0.25, -0.035, 0.25], [0.255, -0.085, 0.6], [0.25, 0.035, -0.25], [0.255, 0.085, -0.6]]) {                          // 꼬리 지느러미 결
-      const f = new THREE.Mesh(D.fin, line); f.position.set(fx, Y - 0.004, fz); f.rotation.y = fa; half.add(f);
-    }
-    for (const [fx, fa] of [[-0.02, 1.2], [0.05, 0.9]]) { const f = new THREE.Mesh(D.fin, line); f.scale.x = 0.6; f.position.set(fx, Y - 0.006, -0.19); f.rotation.y = fa; half.add(f); }   // 등지느러미 결
-  }
+  top.position.y = -0.012; bot.position.y = 0.012;   // 두 쪽을 살짝 겹쳐 가장자리 틈이 안 보이게 (한 덩어리처럼)
   g.add(top, bot);
   g.userData = { top, bot, tail: bot, tail2: top };
   return g;
@@ -881,7 +978,7 @@ function makeFish() {
 
 function setSlotState(s, st) {
   s.state = st;
-  if (st === 'empty') s.d = [0, 0];
+  if (st === 'empty') { s.d = [0, 0]; s.flavor = null; }
   if (s.pour) { turn.remove(s.pour); s.pour = null; s.fill = 0; }
   if (s.group) { turn.remove(s.group); s.group = null; }
   if (st === 'batter' || st === 'bean' || st === 'ready') {
@@ -903,12 +1000,14 @@ function setSlotState(s, st) {
 
 // ---------- 플레이어 / 손님 ----------
 // 2등신 겨울 캐릭터 (characters.js: 옵션 조합식)
-const CH = await loadChars({ THREE, toonGrad });   // 에셋스토어 캐릭터 (히어로 2, 유령 2, 양, 눈 소녀 2)
+const CH = await loadChars({ THREE });   // 주인공 양 + NPC 6명 (chars3d.js의 DESIGN 파라미터로 차별화)
 const player = CH.heroM();
-player.position.set(5.2, 0, 8);   // 광장 남동쪽: 트리 너머 북쪽 노점이 보인다
-const customer = CH.sheepCry();   // 민수: 우는 표정의 흰 피부 양
-const CUST_POS = new THREE.Vector3(-1.8, 0, 8.6);   // 민수: 광장 남쪽 가장자리 (트리 앞)
-customer.userData.id = 'kid'; customer.position.copy(CUST_POS); customer.rotation.y = Math.atan2(PLAZA.x - CUST_POS.x, PLAZA.z - CUST_POS.z);
+player.add(bagHand);   // 붕어빵을 담은 쇼핑백을 오른손에 든다
+player.position.set(0, 0, 24.2); player.rotation.y = Math.PI;   // 시작: 다리 위에서 북쪽(광장·민수 쪽)을 바라봄
+const customer = CH.npc('kid');   // 꼬마 민수: 처음엔 눈물, 퀘스트를 마치면 해맑게 웃음
+const CUST_POS = new THREE.Vector3(-1.3, 0, 19.4), CUST_ROT = 0;   // 튜토리얼 민수: 우체통 옆 가로등 바로 오른쪽에 서서 다리 쪽(+z, 화면)을 바라봄 (걸어다니지 않음)
+let kidGreeted = false;   // 민수가 이번에 다가왔을 때 이미 말을 걸었는지 (멀어지면 다시 false)
+customer.userData.id = 'kid'; customer.position.copy(CUST_POS); customer.rotation.y = CUST_ROT;
 
 window.__dbg = window.__dbg || {}; window.__dbg.THREE = THREE; window.__dbg.player = player;
 // 마을 주민 5명 (손님 자리의 꼬마 포함 총 6명 + 플레이어): 집 앞/광장에 배치, 각자 다른 대기 모션
@@ -916,23 +1015,17 @@ const NPC_LIST = [customer];
 // 주민 6명: kid=모모(양, 위 customer) · postman=루루(흰 유령) · grandma=북극곰 · cafe=토끼 · prankster=다람쥐 · popo=눈사람
 const NPC_SPOTS = { grandma: [-4.6, 0.1], postman: [5.2, 1.6], cafe: [-4.2, 5.4], prankster: [3.8, -4.6], popo: [3.4, 7.2] };   // 모두 트리 광장 둘레
 for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
-  const n = ({ grandma: CH.sheepA, postman: CH.sheepPurple, cafe: CH.sheepSanta, prankster: CH.sheepB, popo: CH.sheep })[id](); n.position.set(x, 0, z);
+  const n = CH.npc(id); n.position.set(x, 0, z);
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
 }
 scene.add(player, ...NPC_LIST);
-// 노점 주변 장식 양들 (말은 못 검): 산타모자 / 보라 스웨터 / 큰 양 / 기본 양
-const PETS = [[CH.sheepSanta, -2.4, -11.8], [CH.sheepPurple, -7.6, -10.6], [CH.sheepBig, 12.6, -11.2], [CH.sheep, -5.4, -12.4]].map(([mk, x, z]) => {
-  const p = mk(); p.position.set(x, 0, z); p.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); scene.add(p); return p;
-});
-// 어슬렁 걷기: 주민은 마을을 돌아다니며 이 집 저 집 문 앞을 오가고, 양은 노점 근처를 어슬렁. 플레이어가 가까이 오거나 대화 중이면 멈춤
-const DOORS = [hA, hB, hC, hD, hShop, hTea].map(h => { const [fx, fz] = h.userData.front, hx = h.position.x, hz = h.position.z, l = Math.hypot(fx - hx, fz - hz); return new THREE.Vector3(fx + (fx - hx) / l * 0.7, 0, fz + (fz - hz) / l * 0.7); });
-const WALKERS = [...NPC_LIST.map(o => ({ o, r: 4, sp: 1.1, roam: true })), ...PETS.map(o => ({ o, r: 2.5, sp: 0.6 }))]
+// 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤
+const WALKERS = [...NPC_LIST.filter(o => o !== customer).map(o => ({ o, r: 4, sp: 1.1, roam: true }))]
   .map(w => ({ ...w, home: w.o.position.clone(), to: null, wait: Math.random() * 2, moving: false }));
-const walkFree = (x, z) => COLLIDERS.every(c => Math.hypot(x - c.x, z - c.z) > c.r + 0.6) && Math.hypot(x - STALL.x, z - STALL.z) > 4.2 && Math.hypot(x, z) < 31;
+const walkFree = (x, z) => COLLIDERS.every(c => Math.hypot(x - c.x, z - c.z) > c.r + 0.6) && Math.hypot(x - STALL.x, z - STALL.z) > 4.2 && Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA_R - 1;   // 광장 밖으로 못 나감
 function pickTarget(w) {
   const k = Math.random();
-  if (w.roam && k < 0.25) { const d = DOORS[Math.floor(Math.random() * DOORS.length)]; return d.clone().add(new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5)); }   // 가끔 아무 집 문 앞
-  if (w.roam && k < 0.65) for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = 3.2 + Math.random() * 5, x = PLAZA.x + Math.cos(a) * r, z = PLAZA.z + Math.sin(a) * r; if (walkFree(x, z)) return new THREE.Vector3(x, 0, z); }   // 주로 트리 광장 둘레
+  if (w.roam && k < 0.75) for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = 3.2 + Math.random() * 5, x = PLAZA.x + Math.cos(a) * r, z = PLAZA.z + Math.sin(a) * r; if (walkFree(x, z)) return new THREE.Vector3(x, 0, z); }   // 광장 안 아무 곳
   if (w.roam && k < 0.8) return w.home.clone();                                                                                   // 제자리로 돌아오기
   for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = w.r * Math.sqrt(Math.random()), x = w.home.x + Math.cos(a) * r, z = w.home.z + Math.sin(a) * r; if (walkFree(x, z)) return new THREE.Vector3(x, 0, z); }
   return null;
@@ -940,6 +1033,7 @@ function pickTarget(w) {
 function updateWalkers(dt) {
   for (const w of WALKERS) {
     const p = w.o.position; w.moving = false;
+    if (mode === 'first') continue;
     if (ui || player.position.distanceTo(p) < 3) {                               // 멈춰서 플레이어 쪽 보기 (대화 중엔 그대로)
       if (!ui) { const a = Math.atan2(player.position.x - p.x, player.position.z - p.z), d = Math.atan2(Math.sin(a - w.o.rotation.y), Math.cos(a - w.o.rotation.y)); w.o.rotation.y += d * Math.min(1, dt * 6); }
       continue;
@@ -981,8 +1075,19 @@ snow.frustumCulled = false; scene.add(snow);
 
 // ---------- 게임 상태 ----------
 let mode = 'third';           // 'third' | 'first'
-let money = 0;
+let money = 5000;             // 시작 돈
 let tray = [];                // 구운 붕어빵 품질(0~1) 목록
+const trayF = [];             // tray와 같은 순서의 맛 ('red' | 'pizza' | 'cream' | 'choco')
+let bagOn = false; const bagQ = [], bagF = [];   // 쇼핑백(상점 구매 후): 담은 붕어빵 품질·맛. 산 뒤에는 쇼핑백에 담은 것만 건넬 수 있다
+const FLAVOR_NAME = { red: '팥', pizza: '피자맛', cream: '슈크림맛', choco: '초코맛' };
+const fl = q => q.flavor || 'red', have = q => (bagOn ? bagF : trayF).filter(f => f === fl(q)).length;
+const fishName = q => (q.flavor ? FLAVOR_NAME[q.flavor] + ' ' : '') + '붕어빵';
+function pickFlavor() {   // 레시피북을 살 돈이 모이면 아직 없는 맛을 주문해서 상점으로 유도, 산 맛도 가끔 주문
+  const buy = SHOP_RECIPES.filter(r => !ownedRecipes.has(r.id) && money >= r.price).sort((a, b) => a.price - b.price)[0];
+  if (buy) return buy.id;
+  const own = [...ownedRecipes];
+  return own.length && Math.random() < 0.6 ? own[Math.random() * own.length | 0] : null;
+}
 const keys = {};
 let yaw = 0, pitch = 0.45, camDist = 7, camDistTarget = 7;   // 휠로 camDistTarget을 바꾸면 camDist가 부드럽게 따라감 (3.5~16)
 window.__dbg = Object.assign(window.__dbg || {}, { tp: (x, z, y = yaw, d = camDist, p = pitch) => { player.position.set(x, 0, z); yaw = y; camDist = camDistTarget = d; pitch = p; } });  // 개발용: 위치/시점 이동
@@ -993,14 +1098,88 @@ const ray = new THREE.Raycaster();
 
 // ---------- 퀘스트: NPC별 주문 카드 (데이터만 바꾸면 NPC 추가·수정 가능) ----------
 const NPC_QUESTS = {
-  kid:       { dName: '', dLine: '', name: '동네 주민 민수', line: '“추운 날에는 역시 따뜻한 붕어빵이지!”', n: 3, reward: 1500 },
-  grandma:   { dName: '', dLine: '', name: '할머니', line: '“손주 줄 간식이 필요해서 왔다우.”', n: 2, reward: 1000 },
+  kid:       { dName: '', dLine: '', name: '꼬마 민수', line: '“추운 날에는 역시 따뜻한 붕어빵이지!”', n: 3, reward: 1500 },
+  grandma:   { dName: '', dLine: '', name: '복순 할머니', line: '“손주 줄 간식이 필요해서 왔다우.”', n: 2, reward: 1000 },
   postman:   { dName: '', dLine: '', name: '우체부 아저씨', line: '“배달하다 보니 출출하네요.”', n: 4, reward: 2000 },
-  cafe:      { dName: '', dLine: '', name: '카페 사장님', line: '“문 열기 전에 한 입 먹고 싶어요.”', n: 1, reward: 600 },
-  prankster: { dName: '', dLine: '', name: '장난꾸러기', line: '“히히, 제일 맛있는 걸로 주세요!”', n: 3, reward: 1400 },
+  cafe:      { dName: '은하', dLine: '', name: '카페 사장님 은하', line: '“문 열기 전에 한 입 먹고 싶어요.”', n: 1, reward: 600 },
+  prankster: { dName: '다람이', dLine: '', name: '장난꾸러기 다람이', line: '“히히, 제일 맛있는 걸로 주세요!”', n: 3, reward: 1400 },
   popo:      { dName: '', dLine: '', name: '눈사람 포포', line: '“녹기 전에 따끈한 붕어빵 먹어보고 싶어요.”', n: 2, reward: 800 },
 };
 const quests = [], questCool = {};   // 수락한 퀘스트 id 목록 / 완료 후 다시 주문하기까지 남은 초
+// ---------- 이야기 퀘스트: 한 명씩 차례로 '!'가 뜬다 (민수 튜토리얼 → 복순 할머니 → 우체부 → 은하 → 다람이 → 포포) ----------
+// 배경: 이 노점은 원래 '봉 할아버지'가 사십 년 동안 지켜 온 곳. 지난겨울 할아버지가 떠난 뒤 불이 꺼졌고, 플레이어가 다시 불을 켠다.
+const STORY_ORDER = ['kid', 'grandma', 'postman', 'cafe', 'prankster', 'popo'];
+const STORY = {
+  kid: { n: 1, reward: 500,
+    intro: ['(훌쩍…) 아, 혹시… 새로 온 붕어빵 가게 주인이에요?',
+      '저는 민수예요. 저 노점은 원래 봉 할아버지 거였어요. 할아버지는… 지난겨울에 하늘나라로 가셨어요.',
+      '그래도 괜찮아요! 할아버지가 굽는 걸 매일 옆에서 봤거든요. 제가 방법 알려줄게요. WASD로 걷고, 마우스를 끌면 주위를 둘러볼 수 있어요.',
+      '광장 북쪽 빨간 노점 앞에서 E를 누르면 안으로 들어가요. 오른쪽 주전자를 끌어다 틀 위에 반죽을 붓고, 팥 통의 숟가락을 끌어다 반죽 위에 올려요.',
+      '반죽을 한 번 더 부어 덮고, 뚜껑을 눌러 닫아요. 김이 폴폴 나면 뚜껑을 열고 우클릭(또는 X)으로 꺼내요. 너무 오래 두면 타니까 조심! 다 구웠으면 ESC로 나와요.',
+      '구운 붕어빵을 들고 부탁한 사람 앞에서 E를 누르면 건넬 수 있어요. 받은 돈으로는 노점 옆 상점에서 새 레시피도 살 수 있고요.',
+      '그럼 첫 번째 손님은… 저예요! 딱 한 개만 구워 주세요.'],
+    wait: '노점 앞에서 E! 주전자 → 팥 → 주전자 → 뚜껑 닫기 → 뚜껑 열기 → 우클릭으로 꺼내기. 할 수 있어요!',
+    thanks: ['…(한 입) 와아. 할아버지 붕어빵이랑 똑같은 냄새가 나요.',
+      '할아버지가 그랬어요. 붕어빵 노점에 불이 켜져 있으면, 한겨울에도 마을이 춥지 않다고.',
+      '저는 여기 우체통 앞에서 할아버지한테 편지 쓸게요. 노점에 다시 불이 켜졌다고요. 아, 광장에 복순 할머니가 계셔요. 할아버지 짝꿍이셨어요. 꼭 가 봐요!'],
+    idle: '오늘도 할아버지한테 편지 썼어요. 노점 불이 오늘도 반짝반짝 켜져 있다고요!' },
+  grandma: { n: 2, reward: 1000,
+    locked: '날이 참 차구먼. 젊은이도 감기 조심하게.',
+    intro: ['아이고… 노점에 다시 불이 켜졌네. 꼭 영감이 돌아온 것만 같구먼.',
+      '그 양반이랑 사십 년을 저 노점에서 붕어빵을 구웠다우. 영감 가고 나서는 한 번도 못 먹었어. 차마 못 먹겠더라고.',
+      '그런데 오늘은… 먹어 보고 싶네. 두 개만 구워 주겠나? 하나는 내 거, 하나는 영감 몫이야.'],
+    wait: '천천히 하게. 영감도 처음엔 다 태워 먹었다우, 허허.',
+    thanks: ['…따뜻하구먼. 손에 쥐니까 꼭 그 양반 손을 잡은 것 같아.',
+      '하나는 영감 사진 앞에 놓아 줘야겠어. 오랜만에 둘이 나눠 먹는구먼.',
+      '고맙네, 젊은이. 참, 우체부 양반이 자네를 찾더구먼. 꼭 전해 줄 게 있다고.'],
+    idle: '영감 사진 앞에 붕어빵을 놓았더니, 사진 속 그 양반이 웃는 것 같더라니까.' },
+  postman: { n: 3, reward: 1500,
+    locked: '오늘도 배달이 산더미네요. 좋은 하루 보내세요!',
+    intro: ['아, 새 주인님! 마침 잘 만났어요. 제 가방에 일 년 넘게 전하지 못한 편지가 하나 있거든요.',
+      '봉 할아버지가 남기신 편지예요. 받는 사람이… \'다음에 이 노점에 불을 켤 사람에게\'라고 적혀 있어서요.',
+      '편지를 건네기 전에, 언 손 좀 녹이게 붕어빵 세 개만 부탁해도 될까요? 하나는 제 거, 둘은 우체국 동료들 거예요.'],
+    wait: '편지는 잘 간직하고 있어요. 천천히 구워 오세요!',
+    thanks: ['아, 이 맛이에요! 할아버지는 제가 지나갈 때마다 하나씩 손에 쥐여 주셨거든요.',
+      '자, 약속한 편지예요. \'내 노점을 다시 따뜻하게 해 줘서 고맙네. 우리 마을 사람들을 잘 부탁하네.\'',
+      '할아버지는 알고 계셨나 봐요. 누군가 꼭 와 줄 거라는 걸. 아, 카페 사장님이 요즘 기운이 없으시던데… 한번 들러 주세요.'],
+    idle: '요즘 배달 가방에서 붕어빵 냄새가 난다고 다들 좋아해요!' },
+  cafe: { n: 3, reward: 1500,
+    locked: '좋은 하루 보내세요. …손님이 좀 오면 좋을 텐데.',
+    intro: ['…사실 이번 겨울만 지나면 카페 문을 닫을까 해요. 손님이 너무 없어서요.',
+      '처음 가게를 열었을 때도 아무도 안 왔어요. 그때 봉 할아버지가 매일 아침 커피 한 잔을 사 가시면서, 붕어빵 하나를 두고 가셨어요.',
+      '\'처음엔 다 그런 거여. 따뜻한 건 결국 사람들이 알아줘.\' 그 말이 다시 듣고 싶어서요… 붕어빵 세 개, 부탁해도 될까요?'],
+    wait: '커피 내려 놓고 기다릴게요.',
+    thanks: ['…맞아요, 이 냄새였어요. 갓 구운 붕어빵이랑 커피 향이 섞이던 아침.',
+      '결심했어요. 문 닫지 않을래요. 내일부터 \'붕어빵이랑 어울리는 커피\'를 메뉴에 올릴 거예요!',
+      '정말 고마워요. 아, 다람이가 아까부터 노점 근처를 기웃거리던데… 무슨 할 말이 있는 것 같았어요.'],
+    idle: '붕어빵 세트 메뉴, 벌써 인기예요! 다 사장님 덕분이에요.' },
+  prankster: { n: 4, reward: 2000,
+    locked: '히히, 아무것도 안 했어요! 진짜로요!',
+    intro: ['저기… 고백할 게 있어요. 저 예전에 저 노점에서 붕어빵을 몰래 훔쳐 먹었어요. 매일요.',
+      '근데 이상하죠? 할아버지는 다 알고 계셨던 거예요. 제가 지나가는 길목에 매일 붕어빵 하나를 \'깜빡\' 두고 가셨거든요.',
+      '끝내 고맙다는 말을 못 했어요. 그래서 돼지 저금통을 다 털어 왔어요! 붕어빵 네 개 사서, 저처럼 배고픈 애들한테 나눠 줄 거예요.'],
+    wait: '저금통 꼭 쥐고 있어요! 이젠 진짜 안 훔쳐요!',
+    thanks: ['와, 따끈따끈하다… 이번엔 훔친 게 아니라 제 돈으로 산 거예요. 기분이 완전 달라요!',
+      '할아버지, 그때 모른 척해 주셔서 고마웠어요. 이제 제가 그렇게 할게요.',
+      '아 참! 눈사람 포포가 아까부터 노점 쪽을 계속 바라보던데요? 포포는 할아버지랑 민수가 같이 만든 눈사람이래요.'],
+    idle: '오늘은 붕어빵 나눠 주는 날! 장난은… 조금만 칠게요. 히히.' },
+  popo: { n: 5, reward: 3000,
+    locked: '(포포가 조용히 노점 불빛을 바라보고 있다)',
+    intro: ['안녕하세요. 저는 포포예요. 작년 겨울, 봉 할아버지랑 민수가 저를 만들어 줬어요.',
+      '할아버지는 매일 밤 노점 문을 닫고 제 옆에 앉아 붕어빵을 드셨어요. \'포포야, 너도 하나 먹어 보면 좋을 텐데\' 하시면서요.',
+      '따뜻한 걸 먹으면 저는 녹을지도 몰라요. 그래도 봄이 오기 전에 꼭 한 번 먹어 보고 싶어요. 마을 사람들이랑 다 같이 먹게, 다섯 개 부탁해요.'],
+    wait: '다들 광장에 모이라고 할게요. 천천히 오세요.',
+    thanks: ['…따뜻해요. 녹을 줄 알았는데, 이상하게 하나도 안 무서워요.',
+      '이제 알 것 같아요. 할아버지가 지키고 싶었던 건 붕어빵이 아니라, 이렇게 다 같이 모여 따뜻해지는 순간이었어요.',
+      '고마워요, 새 주인님. 이제 저 노점은 당신 거예요. 할아버지도 분명 하늘에서 웃고 계실 거예요.'],
+    idle: '봄이 와도, 오늘의 따뜻함은 꼭 기억할게요.' },
+};
+let storyStep = 0;                                      // 지금 '!'가 뜬 이야기 순서
+const storyDone = () => storyStep >= STORY_ORDER.length;
+const isChapter = id => !storyDone() && STORY_ORDER[storyStep] === id;
+const questOpen = id => storyDone() ? !(questCool[id] > 0) : isChapter(id);   // 머리 위 '!' (받을 수 있는 주문)
+const REPEAT = {}; for (const id in NPC_QUESTS) REPEAT[id] = { ...NPC_QUESTS[id] };   // 이야기 끝난 뒤의 반복 주문
+for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, reward: STORY[id].reward, line: `“${STORY[id].wait}”` });
 const fishIcon = 'assets/ui/bungeoppang.png';   // 붕어빵 아이콘 (UI 에셋)
 // 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
 const bubble = document.createElement('div');
@@ -1023,20 +1202,20 @@ function project(obj, up, el, show) {
 function updateBubble() {
   for (const n of NPC_LIST) {
     const id = n.userData.id, el = markers[id];
-    if (mode === 'third' && !ui && (quests.includes(id) || !(questCool[id] > 0))) { project(n, 2.3, el, 'block'); el.style.filter = quests.includes(id) ? 'grayscale(1) brightness(.85)' : ''; } else el.style.display = 'none';   // 받은 주문은 회색 느낌표
+    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, 2.3, el, 'block'); el.style.filter = quests.includes(id) ? 'grayscale(1) brightness(.85)' : ''; } else el.style.display = 'none';   // 받은 주문은 회색 느낌표
   }
 }
 const questBox = $('quest-list');
 function updateHUD() {
   $('money').textContent = money.toLocaleString('ko-KR') + '원';
-  renderShelf();
+  renderShelf(); renderBag();
   questBox.replaceChildren();
   if (!quests.length) { const e = document.createElement('div'); e.className = 'q-empty'; e.textContent = '지금은 한가해요.'; questBox.append(e); }
   for (const id of quests) {
-    const q = NPC_QUESTS[id], ok = tray.length >= q.n, card = document.createElement('div');
+    const q = NPC_QUESTS[id], ok = have(q) >= q.n, card = document.createElement('div');
     card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => openDetail(id);
     card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>
-      <div class="q-mid"><img src="assets/ui/bungeoppang.png" alt=""><div class="q-info"><strong>붕어빵 ${q.n}개</strong><em>${Math.min(tray.length, q.n)}/${q.n}</em></div></div>
+      <div class="q-mid"><img src="assets/ui/bungeoppang.png" alt=""><div class="q-info"><strong>${fishName(q)} ${q.n}개</strong><em>${Math.min(have(q), q.n)}/${q.n}</em></div></div>
       <div class="q-foot"><span>답례</span><span class="q-pay"><i class="coin"></i>${q.reward.toLocaleString('ko-KR')}원</span></div>`;
     questBox.append(card);
   }
@@ -1049,14 +1228,12 @@ function setHelp() {}   // 하단 조작 안내 바는 제거함
 function enterFirst() {
   returnSpot.copy(player.position);
   player.position.copy(sellerFloor);
-  customer.position.copy(customerWindow); customer.rotation.y = Math.PI;
   camera.position.copy(FP_POS); camera.lookAt(FP_LOOK); camera.updateMatrixWorld(true);
   dragging = false;
   mode = 'first'; player.visible = false; warm.intensity = 26; setHelp(); $('msg').style.display = 'none';
 }
 function exitFirst() {
-  player.position.copy(returnSpot); customer.position.copy(CUST_POS);
-  customer.rotation.y = Math.atan2(PLAZA.x - CUST_POS.x, PLAZA.z - CUST_POS.z);
+  player.position.copy(returnSpot);
   camera.position.set(returnSpot.x + Math.sin(yaw)*Math.cos(pitch)*camDist,
     1 + Math.sin(pitch)*camDist,returnSpot.z + Math.cos(yaw)*Math.cos(pitch)*camDist);
   camera.lookAt(returnSpot.x,1.2,returnSpot.z);
@@ -1092,6 +1269,7 @@ renderer.domElement.addEventListener('mousedown', e => {
   hoverSlot = pointedSlot();
   if (e.button === 2) { if (hoverSlot) takeOut(hoverSlot); return; }
   ray.setFromCamera(mouse, camera);
+  if (bagOn) { const bh = ray.intersectObjects(shelfBreads.children, true)[0]; if (bh) { let o = bh.object; while (o.parent !== shelfBreads) o = o.parent; putInBag(shelfBreads.children.indexOf(o)); return; } }
   const lh = ray.intersectObjects(lids, false)[0];
   if (lh) { down = { kind: 'lid', x: e.clientX, y: e.clientY, moved: false, slot: lh.object.userData.slot }; return; }
   const t = ray.intersectObjects([pitcherHit, trayHit, ...SAUCE_HITS], false)[0];
@@ -1150,45 +1328,57 @@ function pointedSlot() {
 }
 // ---------- 공통 UI: 퀘스트 상세 팝업 / 포기 확인 / 1인칭 NPC 대화 ----------
 let ui = null, talk = null, detailId = null;   // ui: null | 'detail' | 'talk' (열려 있으면 이동·다른 조작 잠금)
-const portraits = {};
-function portrait(id) {   // NPC 상반신을 한 번 찍어서 캐시 (상세 팝업 캐릭터 이미지)
-  if (portraits[id]) return portraits[id];
-  const n = NPC_LIST.find(o => o.userData.id === id); if (!n) return '';
-  const f = new THREE.Vector3(Math.sin(n.rotation.y), 0, Math.cos(n.rotation.y));
-  const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
-  cam.position.copy(n.position).addScaledVector(f, 2.2); cam.position.y = 1.2; cam.lookAt(n.position.x, 1.05, n.position.z);
-  const wasVis = player.visible, sp = skyGroup.position.clone(); player.visible = false; skyGroup.position.copy(cam.position);
-  renderer.render(scene, cam);
-  const cv = renderer.domElement, s = Math.min(cv.width, cv.height) * 0.8, out = document.createElement('canvas'); out.width = out.height = 128;
-  out.getContext('2d').drawImage(cv, (cv.width - s) / 2, (cv.height - s) / 2, s, s, 0, 0, 128, 128);
-  player.visible = wasVis; skyGroup.position.copy(sp);
-  return portraits[id] = out.toDataURL();
-}
+const PORTRAIT = { kid: 'minsu', grandma: 'boksun', postman: 'postman', cafe: 'eunha', prankster: 'darami', popo: 'popo' };
+const portrait = id => `assets/npc/${PORTRAIT[id]}.png`;   // NPC 초상화 (대화창·상세 팝업)
 $('d-fish').src = 'assets/ui/bungeoppang.png';
 const veil = $('veil'), detailEl = $('detail'), confirmEl = $('confirm'), talkEl = $('talk');
 function openDetail(id) {
   if (ui) return;
-  const q = NPC_QUESTS[id], ok = tray.length >= q.n; ui = 'detail'; detailId = id;
+  const q = NPC_QUESTS[id], ok = have(q) >= q.n; ui = 'detail'; detailId = id;
   $('d-img').src = portrait(id); $('d-name').textContent = q.dName || q.name; $('d-line').textContent = q.dLine || q.line;
-  $('d-req').textContent = `붕어빵 ${q.n}개를 만들어 전달해 주세요`; $('d-n').textContent = `${q.n}개`;
-  $('d-have').textContent = `${Math.min(tray.length, q.n)}/${q.n}`; $('d-state').textContent = ok ? '전달 가능' : '제작 중';
+  $('d-req').textContent = `${fishName(q)} ${q.n}개를 만들어 전달해 주세요`; $('d-n').textContent = `${q.n}개`;
+  $('d-have').textContent = `${Math.min(have(q), q.n)}/${q.n}`; $('d-state').textContent = ok ? '전달 가능' : '제작 중';
   $('d-title').textContent = q.name.split(' ').pop() + '의 부탁'; $('d-pay').textContent = q.reward.toLocaleString('ko-KR') + '원';
   veil.hidden = detailEl.hidden = false; confirmEl.hidden = true;
 }
 function closeDetail() { veil.hidden = true; detailEl.hidden = confirmEl.hidden = true; ui = null; detailId = null; }
 function giveUp() {   // 포기: 목록에서 제거 → NPC 머리 위 !가 바로 다시 뜸. 만든 붕어빵·돈은 그대로, 보상 없음
   const i = quests.indexOf(detailId); if (i < 0) return;
-  quests.splice(i, 1); delete questCool[detailId]; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
+  quests.splice(i, 1); delete questCool[detailId]; delete NPC_QUESTS[detailId].flavor; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
 }
-function acceptQuest(id) { if (quests.includes(id)) return; quests.push(id); say(`${NPC_QUESTS[id].name}의 주문을 받았어요!`, 2.5); updateHUD(); }
+function acceptQuest(id) {
+  if (quests.includes(id)) return; quests.push(id);
+  const f = NPC_QUESTS[id].flavor, r = SHOP_RECIPES.find(r => r.id === f);
+  say(r && !ownedRecipes.has(f) ? `붕어빵 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) ? 4 : 2.5); updateHUD();
+}
 function deliver(id) {
   const q = NPC_QUESTS[id], i = quests.indexOf(id);
-  if (i < 0 || tray.length < q.n) return;   // 중복 보상 방지
-  const used = tray.splice(0, q.n), avg = used.reduce((a, b) => a + b, 0) / used.length;
+  if (i < 0 || have(q) < q.n) return false;   // 중복 보상 방지
+  const used = [];   // 주문한 맛만 골라서 건넨다
+  const [SQ, SF] = bagOn ? [bagQ, bagF] : [tray, trayF];
+  for (let k = SQ.length - 1; k >= 0 && used.length < q.n; k--) if (SF[k] === fl(q)) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); }
+  delete q.flavor;
+  const avg = used.reduce((a, b) => a + b, 0) / used.length;
   money += q.reward;
   const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 숯인데요… 😢';
   say(`${q.name.split(' ').pop()}에게 붕어빵을 건넸어요. ${word}  +${q.reward}원`, 3);
-  quests.splice(i, 1); questCool[id] = 25; updateHUD();
+  quests.splice(i, 1); questCool[id] = 25;
+  NPC_LIST.find(o => o.userData.id === id)?.userData.setExpr?.('happy');   // 퀘스트 완료 → 기쁜 표정
+  if (isChapter(id)) { Object.assign(NPC_QUESTS[id], REPEAT[id]); storyStep++; }   // 이야기 한 장 끝 → 다음 사람에게 '!'
+  updateHUD(); return true;
+}
+function announceNext() {
+  if (storyDone()) say('모든 이야기를 마쳤어요! 이제 마을 사람들이 언제든 붕어빵을 주문해요', 4);
+  else say(`${NPC_QUESTS[STORY_ORDER[storyStep]].name} 머리 위에 !가 떴어요`, 3);
+}
+function talkPages(lines, last) {   // 대사를 한 장씩 넘기고, 마지막 장에서 last(A, B)로 버튼을 정한다
+  let i = 0; const A = $('t-a'), B = $('t-b');
+  const show = () => {
+    $('t-line').textContent = lines[i];
+    if (i < lines.length - 1) { A.textContent = '다음'; A.disabled = false; A.onclick = () => { i++; show(); }; B.textContent = '닫기'; B.onclick = endTalk; }
+    else last(A, B);
+  };
+  show();
 }
 function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플레이어는 숨김
   if (ui) return;
@@ -1206,10 +1396,22 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
   $('t-img').src = portrait(id);
   ui = 'talk'; player.visible = false;
   $('t-name').textContent = q.dName || q.name; $('t-line').textContent = q.dLine || q.line;
-  const A = $('t-a'), B = $('t-b'), ok = tray.length >= q.n;
-  if (!acc) { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; }
-  else { A.textContent = ok ? '건네주기' : `건네주기 (${tray.length}/${q.n})`; B.textContent = '닫기'; A.disabled = !ok; A.onclick = () => { deliver(id); endTalk(); }; }
-  B.onclick = endTalk; talkEl.hidden = false;
+  const A = $('t-a'), B = $('t-b'), ok = have(q) >= q.n, st = STORY[id], chapter = isChapter(id);
+  A.style.display = ''; B.onclick = endTalk; talkEl.hidden = false;
+  if (!acc && !('flavor' in q)) q.flavor = id === 'kid' && chapter ? null : pickFlavor();   // 이번 주문의 맛
+  const fLine = !acc && q.flavor ? `그런데… 이번엔 ${FLAVOR_NAME[q.flavor]} 붕어빵이 먹고 싶어요!${ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 붕어빵 상점에서 레시피북을 판다던데요?'}` : null;
+  const offer = (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; };
+  if (acc) {
+    A.textContent = ok ? '건네주기' : `건네주기 (${have(q)}/${q.n})`; B.textContent = '닫기'; A.disabled = !ok;
+    A.onclick = () => {
+      if (!deliver(id)) return endTalk();
+      if (chapter) talkPages(st.thanks, (A, B) => { const fin = () => { endTalk(); announceNext(); }; A.textContent = '고마워요'; A.disabled = false; A.onclick = fin; B.textContent = '닫기'; B.onclick = fin; });
+      else endTalk();
+    };
+  }
+  else if (chapter) talkPages(fLine ? [...st.intro, fLine] : st.intro, offer);                       // 이야기 시작 (민수는 튜토리얼)
+  else if (storyDone() && questOpen(id)) { if (fLine) $('t-line').textContent = fLine; offer(A, B); }                // 이야기가 끝난 뒤 반복 주문
+  else { $('t-line').textContent = STORY_ORDER.indexOf(id) < storyStep ? st.idle : st.locked; A.style.display = 'none'; B.textContent = '닫기'; }   // 차례가 아니면 인사만
 }
 function endTalk() { talk = null; ui = null; player.visible = true; talkEl.hidden = true; }
 $('d-close').onclick = closeDetail; $('d-giveup').onclick = () => { confirmEl.hidden = false; };
@@ -1230,21 +1432,75 @@ new FontFace('ShopFont', `url("${SHOP_FONT_URL}")`).load().then(f => document.fo
 if (SHOP_BG) shopEl.style.setProperty('--shop-bg', `url("${SHOP_BG}")`);
 const fitShop = () => shopEl.style.setProperty('--s', Math.min(innerWidth / 1448, innerHeight / 1086) * 0.85);
 addEventListener('resize', fitShop);
-const shopCards = SHOP_RECIPES.map((r, i) => {
-  const c = document.createElement('div'); c.className = 'sh-card'; c.style.left = [172, 545, 915][i] + 'px';
-  c.innerHTML = `
-    <b class="sh-name"><i>❦</i>${r.name}<i>❦</i></b><img class="sh-book" src="${r.img}" alt="">
-    <span class="sh-desc">${r.desc}</span><span class="sh-price"><i class="sh-coin"></i>${won(r.price)}</span><button class="sh-buy"></button>`;
-  c.querySelector('.sh-buy').onclick = () => buyRecipe(r.id);
+// 탭별 상품. sp = 상점 시안 이미지(assets/ui/shop_sheet.webp)에서 잘라 쓸 영역 [x, y, w, h], z = 확대, f = 색 필터
+const SHOP_TABS = {
+  cloth: [
+    { id: 'earmuff', name: '귀마개', desc: '귀를 따뜻하게', price: 800, sp: [210, 420, 266, 220] },
+    { id: 'scarf', name: '목도리', desc: '포근한 겨울 준비', price: 700, sp: [590, 420, 260, 224] },
+    { id: 'mitten', name: '장갑', desc: '손끝까지 따뜻하게', price: 600, sp: [968, 426, 266, 210] },
+  ],
+  wrap: [   // 쇼핑백 그림은 assets/ui/shop_bag_sheet.png 시안에서 잘라 씀
+    { id: 'bag', name: '쇼핑백', desc: '정성스런 포장용', price: 500, sp: [74, 116, 162, 150, 'bag'], z: 1.3 },
+  ],
+  recipe: SHOP_RECIPES,
+};
+const sheet = new Image(), bagSheet = new Image(), cutCache = {};
+function cutout([x, y, w, h, src], tol = 38) {   // 시안 이미지에서 영역을 잘라, 가장자리와 이어진 배경색만 투명하게 만든다
+  const key = [x, y, w, h, src].join(), img = src === 'bag' ? bagSheet : sheet; if (cutCache[key]) return cutCache[key];
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+  g.drawImage(img, x, y, w, h, 0, 0, w, h);
+  const im = g.getImageData(0, 0, w, h), d = im.data, seen = new Uint8Array(w * h), st = [];
+  for (let i = 0; i < w; i++) st.push(i, i, (h - 1) * w + i, (h - 1) * w + i);
+  for (let j = 0; j < h; j++) st.push(j * w, j * w, j * w + w - 1, j * w + w - 1);
+  while (st.length) {
+    const sd = st.pop() * 4, p = st.pop(); if (seen[p]) continue;
+    const q = p * 4; if (Math.abs(d[q] - d[sd]) + Math.abs(d[q + 1] - d[sd + 1]) + Math.abs(d[q + 2] - d[sd + 2]) > tol) continue;
+    seen[p] = 1; d[q + 3] = 0; const px = p % w, s0 = sd / 4;
+    if (px > 0) st.push(p - 1, s0); if (px < w - 1) st.push(p + 1, s0); if (p >= w) st.push(p - w, s0); if (p < w * (h - 1)) st.push(p + w, s0);
+  }
+  g.putImageData(im, 0, 0); return (cutCache[key] = cv.toDataURL());
+}
+sheet.onload = bagSheet.onload = () => { if (!shopEl.hidden) updateShop(); };
+bagSheet.src = 'assets/ui/shop_bag_sheet.png';
+sheet.src = 'assets/ui/shop_sheet.webp';
+const ownedItems = new Set();   // 옷·포장지 구매 목록
+const isOwned = (tab, id) => tab === 'recipe' ? ownedRecipes.has(id) : ownedItems.has(id);
+let shopTab = 'recipe';
+const shopCards = [0, 1, 2].map(i => {
+  const c = document.createElement('div'); c.className = 'sh-card'; c.style.left = [162, 536, 910][i] + 'px';
+  c.innerHTML = `<b class="sh-name"></b><div class="sh-art"></div>
+    <span class="sh-desc"></span><span class="sh-price"></span><button class="sh-buy"></button>`;
+  c.querySelector('.sh-buy').onclick = () => { buyItem(shopTab, SHOP_TABS[shopTab][i].id); };
   $('shop-stage').append(c); return c;
 });
+for (const t of document.querySelectorAll('.sh-tab')) t.onclick = () => { shopTab = t.dataset.tab; updateShop(); };
 function updateShop() {
-  $('sh-money').textContent = won(money);
-  SHOP_RECIPES.forEach((r, i) => {
-    const c = shopCards[i], own = ownedRecipes.has(r.id), b = c.querySelector('.sh-buy');
+  for (const t of document.querySelectorAll('.sh-tab')) t.classList.toggle('on', t.dataset.tab === shopTab);
+  const list = SHOP_TABS[shopTab], pos = list.length === 1 ? [536] : [162, 536, 910];   // 상품이 하나면 가운데
+  shopCards.forEach((c, i) => { c.hidden = i >= list.length; if (!c.hidden) c.style.left = pos[i] + 'px'; });
+  list.forEach((r, i) => {
+    const c = shopCards[i], own = isOwned(shopTab, r.id), b = c.querySelector('.sh-buy');
+    c.querySelector('.sh-name').innerHTML = `<i>❦</i>${r.name}<i>❦</i>`;
+    const cut = r.sp ? `<img src="${(r.sp[4] === 'bag' ? bagSheet : sheet).complete ? cutout(r.sp) : ''}" alt="" style="width:${r.sp[2] * (r.z || 1)}px;height:${r.sp[3] * (r.z || 1)}px">` : '';
+    c.querySelector('.sh-art').innerHTML = r.img ? `<img src="${r.img}" alt="">` : cut;
+    const im = c.querySelector('.sh-art img'); if (r.img && cut) im.onerror = () => { c.querySelector('.sh-art').innerHTML = cut; };   // 그림 파일이 없으면 시안에서 잘라 씀
+    c.querySelector('.sh-desc').textContent = r.desc;
+    c.querySelector('.sh-price').innerHTML = `<i class="sh-coin"></i>${won(r.price)}`;
     c.classList.toggle('own', own);
     b.disabled = own; b.textContent = own ? '구매완료' : '구매';
   });
+}
+function buyItem(tab, id) {
+  if (tab === 'recipe') return buyRecipe(id);
+  const r = SHOP_TABS[tab].find(r => r.id === id);
+  if (!r || ownedItems.has(id)) return;
+  if (money < r.price) { say('돈이 부족해요', 1.5); return; }
+  money -= r.price; ownedItems.add(id); if (tab === 'cloth') player.userData.wear?.(id);   // 산 옷을 바로 입는다
+  if (id === 'bag') {   // 쇼핑백: 카운터 오른쪽 소품을 치우고 그 자리에 쇼핑백을 둔다
+    bagOn = true; for (const o of village.stallFront || []) if (o) o.visible = false;
+    bagStall.visible = true; setTimeout(() => say('노점에서 진열대 붕어빵을 클릭하면 쇼핑백에 담겨요', 4), 2100);
+  }
+  updateHUD(); updateShop(); say(`${r.name}을(를) 샀어요!`, 2);
 }
 function buyRecipe(id) {
   const i = SHOP_RECIPES.findIndex(r => r.id === id), r = SHOP_RECIPES[i];
@@ -1254,7 +1510,10 @@ function buyRecipe(id) {
   updateHUD(); updateShop(); say(`${r.name}을 샀어요!`, 2);
 }
 window.__dbg.money = n => { money = n; updateHUD(); };   // 개발용: 돈 설정
-function openShop() { if (ui) return; ui = 'shop'; fitShop(); updateShop(); shopEl.hidden = false; }
+function openShop() {
+  if (ui) return; ui = 'shop'; fitShop();
+  shopTab = 'recipe';   // 상점은 레시피 탭부터
+  updateShop(); shopEl.hidden = false; }
 function closeShop() { shopEl.hidden = true; ui = null; }
 $('sh-close').onclick = closeShop;
 const shopFront = () => new THREE.Vector3(hC.userData.front[0], 0, hC.userData.front[1]);
@@ -1263,9 +1522,10 @@ function nearShop() { return player.position.distanceTo(shopFront()) < 2.4; }
 function interact() {
   if (ui) return;
   const n = nearNpc();
-  if (n && (quests.includes(n.userData.id) || !(questCool[n.userData.id] > 0))) startTalk(n);
+  if (n && (quests.includes(n.userData.id) || questOpen(n.userData.id))) startTalk(n);
   else if (nearShop()) openShop();
   else if (nearStall()) enterFirst();
+  else if (n) startTalk(n);   // 차례가 아닌 주민은 인사만
 }
 
 function clickSlot(s) {
@@ -1283,7 +1543,23 @@ function emitSmoke(s, dt) {
   const dark = Math.min(1, Math.max(0, (s.d[0] - 1.12) / 0.5)), c = 0.94 * (1 - dark) + 0.08 * dark; p.material.color.setRGB(c, c, c);
   p.userData.life = 0; p.userData.max = 1.6 + Math.random() * 0.6; p.scale.setScalar(0.12); p.visible = true;
 }
+// 완성 순간 반짝임: 별 모양 스프라이트 몇 개가 잠깐 반짝이고 사라진다 (굽기 시간·판정과 무관한 연출)
+const starTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.25, 'rgba(255,236,170,0.8)'); gr.addColorStop(1, 'rgba(255,220,140,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#fffbe8'; x.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 5 : 30, a = i * Math.PI / 4; x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const SPARKS = [];
+for (let i = 0; i < 16; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); sp.visible = false; sp.userData = { life: 0, max: 1 }; scene.add(sp); SPARKS.push(sp); }
+function sparkle(s) {
+  for (let k = 0; k < 6; k++) { const p = SPARKS.find(q => !q.visible); if (!p) return;
+    s.hit.getWorldPosition(p.position); p.position.x += (Math.random() - 0.5) * 0.5; p.position.z += (Math.random() - 0.5) * 0.35; p.position.y += 0.2 + Math.random() * 0.2;
+    p.userData.life = -k * 0.08; p.userData.max = 0.7; p.material.rotation = Math.random() * 3; p.visible = true; }
+}
 function updateBakeSmoke(dt) {
+  for (const p of SPARKS) if (p.visible) {
+    const u = p.userData; u.life += dt; if (u.life >= u.max) { p.visible = false; continue; } const t = Math.max(0, u.life) / u.max;
+    p.material.opacity = Math.sin(t * Math.PI); p.scale.setScalar(0.06 + 0.16 * Math.sin(t * Math.PI)); p.material.rotation += dt * 2; p.position.y += dt * 0.15;
+  }
   for (const p of SMOKE) if (p.visible) {
     const u = p.userData; u.life += dt; const t = u.life / u.max; if (t >= 1) { p.visible = false; continue; }
     p.position.y += dt * (0.35 + 0.2 * t); p.position.x += Math.sin(u.life * 3 + p.id) * dt * 0.05; p.scale.setScalar(0.12 + 0.4 * t); p.material.opacity = 0.75 * (1 - t) * Math.min(1, t * 6);
@@ -1330,7 +1606,7 @@ function quality(d) { return Math.max(0, 1 - Math.abs(d - 1.0) / 0.7); }
 function takeOut(s) {
   if (s.state !== 'cooking') return;
   const q = (quality(s.d[0]) + quality(s.d[1])) / 2;
-  tray.push(q);
+  tray.push(q); trayF.push(s.flavor || 'red');
   setSlotState(s, 'empty');
   const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : q > 0.25 ? '설익었거나 탔어요' : '숯덩이…';
   say(`붕어빵 꺼냄 — ${word}`, 1.5); updateHUD();
@@ -1340,7 +1616,7 @@ function takeOut(s) {
 const clock = new THREE.Clock();
 const camTarget = new THREE.Vector3();
 const FP_POS = stallPoint(0, 2.75, -2.2), FP_LOOK = stallPoint(0, 1.0, -0.2);   // 더 넓고 내려다보는 시점(불판 + 아래 팥 그릇 + 오른쪽 주전자)
-const sellerFloor = stallPoint(0, 0, -1.94), customerWindow = stallPoint(0.63, 0, 3.3);
+const sellerFloor = stallPoint(0, 0, -1.94);
 const returnSpot = new THREE.Vector3();
 const desired = new THREE.Vector3();
 
@@ -1401,12 +1677,11 @@ function tick() {
   // 굽기: 뚜껑이 닫혀 있는 동안에만 익는다(안 덮으면 타지 않음). 다 익으면 하얀 연기, 더 익히면 서서히 검은 연기
   for (const s of slots) {
     const baking = !s.open && (s.state === 'ready' || s.state === 'cooking');
-    if (baking) s.d[0] = s.d[1] = s.d[0] + dt / 6;
+    if (baking) { const was = s.d[0]; s.d[0] = s.d[1] = s.d[0] + dt / 6; if (was < 1 && s.d[0] >= 1) sparkle(s); }   // 딱 알맞게 익은 순간 반짝
     if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(cookColor(s.d[0]));
     if (s.state === 'cooking') {
       const f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : 0.3; f.rotation.x = 0;
-      ud.top.material.color.copy(cookColor(s.d[0])); ud.tail2.material.color.copy(cookColor(s.d[0]));
-      ud.bot.material.color.copy(cookColor(s.d[1])); ud.tail.material.color.copy(cookColor(s.d[1]));
+      setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[0] > 0.95) emitSmoke(s, dt);
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
@@ -1420,10 +1695,15 @@ function tick() {
   if (mode === 'third') warm.intensity = 14;
   updateFirstPerson(dt);
   updateBubble();
+  { const carry = bagOn && bagQ.length > 0; bagHand.visible = carry && mode === 'third'; bagStall.visible = bagOn && !(carry && mode === 'third'); }   // 담으면 들고 나간다
+  { const dk = player.position.distanceTo(customer.position);   // 부탁을 받기 전까지는 민수 근처로 올 때마다 민수가 먼저 말을 건다
+    if (dk > 2.4) kidGreeted = false;
+    else if (dk < 1.5 && mode === 'third' && !ui && !kidGreeted && isChapter('kid') && !quests.includes('kid')) { kidGreeted = true; startTalk(customer); } }
 
   village.update(dt, clock.elapsedTime, player, moving);
-  player.userData.update(dt, clock.elapsedTime, moving); updateWalkers(dt); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, walking(n)); for (const p of PETS) p.userData.update(dt, clock.elapsedTime, walking(p));
+  player.userData.update(dt, clock.elapsedTime, moving); updateWalkers(dt); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, walking(n));
   if (USE_BLOOM) { cavityPass.uniforms.tDepth.value = composer.readBuffer.depthTexture; cavityPass.uniforms.proj.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); cavityPass.uniforms.res.value.set(renderer.domElement.width, renderer.domElement.height); composer.render(); } else renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
 tick();
+say('WASD로 다리를 건너 마을로 들어가 보세요', 5);

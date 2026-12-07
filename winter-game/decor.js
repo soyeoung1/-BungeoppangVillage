@@ -123,13 +123,14 @@ export async function buildDecor(v, ctx) {
     const cy = 1.08;
     prop('nutcracker', -2.2, (ctx.STALL.z - 0.3), { s: 0.85, y: cy, fixed: true, rot: 0.1 });
     prop('hanukkah-menorah-candles', -1.65, (ctx.STALL.z + 0.5), { s: 1.0, y: cy, fixed: true, rot: 0 });
-    prop('kwanzaa-kinara', 1.9, (ctx.STALL.z - 0.3), { s: 1.0, y: cy, fixed: true, rot: 0 });
-    prop('kwanzaa-kikombe', 1.6, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true });
+    v.stallFront = [];   // 쇼핑백을 사면 치우는 카운터 한쪽(+x, 노점 안에서 보면 왼쪽) 소품
+    v.stallFront.push(prop('kwanzaa-kinara', 1.9, (ctx.STALL.z - 0.3), { s: 1.0, y: cy, fixed: true, rot: 0 }));
+    v.stallFront.push(prop('kwanzaa-kikombe', 1.6, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true }));
     prop('hanukkah-dreidel', -2.3, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true });
-    prop('hanukkah-menorah', 2.35, (ctx.STALL.z + 0.4), { s: 0.9, y: cy, fixed: true, rot: 0 });
-    prop('gingerbread-man', 1.0, (ctx.STALL.z + 0.5), { s: 1.5, y: cy, fixed: true, rot: 0.15 });
+    v.stallFront.push(prop('hanukkah-menorah', 2.35, (ctx.STALL.z + 0.4), { s: 0.9, y: cy, fixed: true, rot: 0 }));
+    v.stallFront.push(prop('gingerbread-man', 1.0, (ctx.STALL.z + 0.5), { s: 1.5, y: cy, fixed: true, rot: 0.15 }));
     prop('gingerbread-woman', -1.0, (ctx.STALL.z + 0.55), { s: 1.5, y: cy, fixed: true, rot: -0.15 });
-    prop('candy-cane-red', 2.6, (ctx.STALL.z + 1), { s: 1.5, y: cy, rot: 0.6 }); prop('candy-cane-green', -2.6, (ctx.STALL.z + 0.9), { s: 1.5, y: cy, rot: -0.4 });
+    v.stallFront.push(prop('candy-cane-red', 2.6, (ctx.STALL.z + 1), { s: 1.5, y: cy, rot: 0.6 })); prop('candy-cane-green', -2.6, (ctx.STALL.z + 0.9), { s: 1.5, y: cy, rot: -0.4 });
     // 바닥
     ['present-a-cube', 'present-b-round', 'present-a-rectangle'].forEach((n, i) => prop(n, -3.5 + i * 0.35, (ctx.STALL.z + 1.6) - i * 0.4, { s: 2.0 + i * 0.1 }));
     ['present-b-cube', 'present-a-round'].forEach((n, i) => prop(n, 3.5 + i * 0.4, (ctx.STALL.z + 1.5) - i * 0.2, { s: 2.1 }));
