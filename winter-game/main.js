@@ -898,15 +898,7 @@ const NPC_QUESTS = {
   popo:      { dName: '', dLine: '', name: '눈사람 포포', line: '“녹기 전에 따끈한 붕어빵 먹어보고 싶어요.”', n: 2, reward: 800 },
 };
 const quests = [], questCool = {};   // 수락한 퀘스트 id 목록 / 완료 후 다시 주문하기까지 남은 초
-const fishIcon = (() => {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d');
-  x.fillStyle = '#f2a33a'; x.beginPath(); x.ellipse(36, 24, 22, 17, 0, 0, 7); x.fill();
-  x.beginPath(); x.moveTo(18, 24); x.bezierCurveTo(10, 10, 2, 12, 5, 22); x.bezierCurveTo(7, 24, 7, 24, 5, 26); x.bezierCurveTo(2, 36, 10, 38, 18, 24); x.fill();
-  x.fillStyle = '#5a3210'; x.beginPath(); x.arc(48, 19, 2.6, 0, 7); x.fill();
-  x.strokeStyle = '#c47a1e'; x.lineWidth = 2; for (const gx of [30, 36]) { x.beginPath(); x.arc(gx, 24, 8, 1.9, 4.4); x.stroke(); }
-  x.fillStyle = '#7a2431'; x.beginPath(); x.ellipse(40, 30, 6, 3.6, 0, 0, 7); x.fill();   // 팥
-  return c.toDataURL();
-})();
+const fishIcon = 'assets/ui/bungeoppang.png';   // 붕어빵 아이콘 (UI 에셋)
 // 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
 const bubble = document.createElement('div');
 bubble.style.cssText = 'position:fixed;display:none;align-items:center;gap:4px;padding:6px 14px 6px 10px;background:#fff;border-radius:22px;box-shadow:0 3px 10px #0006;transform:translate(-50%,-100%);pointer-events:none;font:bold 24px "NPS","Malgun Gothic",sans-serif;color:#5a3210;z-index:10';
