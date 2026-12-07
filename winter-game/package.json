@@ -27,6 +27,7 @@
       "assets/characters/**/*",
       "assets/fonts/*.ttf",
       "assets/sky/*.png",
+      "assets/backdrop/*.png",
       "electron-main.js",
       "vendor/**/*",
       "package.json"

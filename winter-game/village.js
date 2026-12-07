@@ -126,12 +126,7 @@ export async function buildVillage(ctx) {
     if (has(k)) { instanced(k, list.map(t => xf(t.x, t.z, t.s, rng() * 6)), true); for (const t of list) COLLIDERS.push({ x: t.x, z: t.z, r: 0.28 * t.s }); }
     else list.forEach(t => { fallbackTree(t.x, t.z, t.s * 0.5); COLLIDERS.push({ x: t.x, z: t.z, r: 0.6 }); });
   }
-  {                                                                // 먼 침엽수 군락: 경계 밖(r 42~80) 덩어리, 인스턴싱만
-    const far = [];
-    for (let c = 0; c < 6; c++) { const ca = rng() * Math.PI * 2, cr = R(44, 78), cx = Math.cos(ca) * cr, cz = Math.sin(ca) * cr; for (let k = 0; k < 6; k++) far.push(xf(cx + R(-5, 5), cz + R(-5, 5), R(5, 9), rng() * 6)); }
-    if (has('tree-snow-a')) { instanced('tree-snow-a', far.filter((_, i) => i % 2 === 0)); instanced('tree-snow-b', far.filter((_, i) => i % 2 === 1)); }
-    else { const cg = new THREE.ConeGeometry(1.5, 3.6, 7), im = new THREE.InstancedMesh(cg, mat(0x1f4a44), far.length); far.forEach((m, i) => im.setMatrixAt(i, m)); im.userData.noOutline = true; scene.add(im); }
-  }
+  // 먼 침엽수 군락은 3D 나무 대신 배경 PNG(winter_forest.png)로 대체
 
   // ───────── 갱신 루프 ─────────
   const state = { prop, instanced, xf, kit, has, free, dPath, nearHouse, inKeep, hash, addKitOutline, fallbackTree, KEEP, failed };
