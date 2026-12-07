@@ -566,7 +566,50 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
 // 마을배치도 기준 건물 6채: 집A(-16,4) 집B(-12,-14) 집C(12,-14) 집D(16,2) 상점(14,-6) 찻집(-14,-6)
 const hA = house(-16, 4, 0xd6a96a, 1.4, { w: 5.8, d: 4.6, shutter: 0x2f5a7a });
 const hB = house(-12, -14, 0xdcb878, 0.2, { shutter: 0x3f6b4a });
-const hC = house(12, -14, 0xe3c796, -0.2, { shutter: 0x8a3a2a });
+// 레시피북 상점: 붕어빵 노점 오른쪽 집(12,-14) 자리에 눈 덮인 나무 노점 (빨강·흰 줄무늬 차양, 전구, 냄비 2개)
+const awningTex = canvasTex(256, 64, (x, W, H) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f4ead8' : '#c8443a'; x.fillRect(i * W / 8, 0, W / 8, H); } });
+function recipeShop(x, z) {
+  const W = 4.4, D = 2.6, g = new THREE.Group(); g.position.set(x, 0, z);
+  const phi = Math.atan2(PLAZA.x - x, PLAZA.z - z); g.rotation.y = phi; scene.add(g);
+  const wood = MATS.timberLight, dark = MATS.timber, fz = D / 2;
+  part(W + 0.6, 0.25, D + 0.8, MATS.roof, 0, 0.125, 0.2, g, { out: true, shadow: true });                 // 나무 데크
+  part(W, 2.9, 0.18, wood, 0, 1.7, -fz, g, { out: true, shadow: true });                                   // 뒷벽
+  for (const s of [-1, 1]) {
+    part(0.18, 2.9, D, wood, s * W / 2, 1.7, 0, g, { out: true, shadow: true });                           // 옆벽
+    part(0.24, 3.3, 0.24, dark, s * (W / 2 + 0.06), 1.9, fz, g, { out: true, shadow: true });              // 앞 기둥
+  }
+  part(W - 0.2, 1.0, 0.7, wood, 0, 0.75, fz - 0.25, g, { out: true, shadow: true });                       // 카운터
+  part(W + 0.1, 0.12, 0.9, dark, 0, 1.31, fz - 0.2, g, { out: true });                                     // 카운터 상판
+  const potM = mat(0x4a4f5a);
+  for (const px of [-0.95, 0.95]) {                                                                        // 냄비 2개 + 뚜껑
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.27, 0.42, 16), potM); p.position.set(px, 1.58, fz - 0.2); p.castShadow = true; g.add(p);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x8a8f99)); lid.scale.y = 0.35; lid.position.set(px, 1.79, fz - 0.2); g.add(lid);
+    glow(g, px, 1.9, fz, 1.2, 0.35);
+  }
+  const roof = part(W + 1.0, 0.18, D + 0.9, MATS.roof, 0, 3.6, 0.2, g, { out: true, shadow: true }); roof.rotation.x = 0.12;
+  const rs = part(W + 1.1, 0.4, D + 1.0, MATS.snow, 0, 3.86, 0.18, g, { shadow: true }); rs.rotation.x = 0.12;   // 두툼한 지붕 눈
+  for (let i = 0; i < 8; i++) { const rr = 0.12 + rng() * 0.1; blob(g, rr, rr * 1.6, rr, -W / 2 - 0.3 + i * (W + 0.6) / 7, 3.55, fz + 0.6); }   // 처마 끝 늘어진 눈
+  const awM = mat(0xffffff, { map: awningTex, side: THREE.DoubleSide });
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.06, 1.2), awM); aw.position.set(0, 2.95, fz + 0.5); aw.rotation.x = 0.5; g.add(aw);   // 줄무늬 차양
+  for (let i = 0; i < 8; i++) {                                                                            // 차양 끝 물결
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 14, 1, false, 0, Math.PI), mat(i % 2 ? 0xf4ead8 : 0xc8443a));
+    sc.rotation.set(Math.PI / 2, 0, Math.PI / 2); sc.position.set(-W / 2 - 0.2 + (i + 0.5) * (W + 0.4) / 8, 2.68, fz + 1.03); sc.scale.set(1, 1, (W + 0.4) / 8 / 0.6); g.add(sc);
+  }
+  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(2.2) });
+  for (let i = 0; i < 7; i++) {                                                                            // 전구줄
+    const bx = -W / 2 + 0.2 + i * (W - 0.4) / 6, by = 2.45 - Math.sin(i / 6 * Math.PI) * 0.18;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), bulbM); b.position.set(bx, by, fz + 0.05); g.add(b); glow(g, bx, by, fz + 0.1, 0.8, 0.7);
+  }
+  const board = part(1.9, 0.62, 0.1, MATS.timberLight, 0, 4.35, fz + 0.45, g, { out: true }); board.material = mat(0xffffff, { map: signTexture('레시피') });
+  blob(g, 1.0, 0.1, 0.12, 0, 4.68, fz + 0.45);
+  part(0.8, 0.6, 0.6, wood, W / 2 + 0.75, 0.55, fz - 0.2, g, { out: true, shadow: true }); blob(g, 0.42, 0.08, 0.32, W / 2 + 0.75, 0.86, fz - 0.2);   // 나무 상자
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 14), MATS.log); bar.position.set(-W / 2 - 0.7, 0.65, fz - 0.3); bar.castShadow = true; g.add(bar); blob(g, 0.34, 0.08, 0.34, -W / 2 - 0.7, 1.05, fz - 0.3);   // 나무 통
+  const pl = new THREE.PointLight(0xffa04a, 9, 10, 2); pl.position.set(0, 2.2, fz + 1.4); g.add(pl);
+  HOUSES.push({ x, z, phi, w: W, d: D, base: 0.25, h: 2.9 }); COLLIDERS.push({ x, z, r: 2.6 });
+  const dist = fz + 1.8; g.userData.front = [x + Math.sin(phi) * dist, z + Math.cos(phi) * dist];
+  return g;
+}
+const hC = recipeShop(12, -14);
 const hD = house(16, 2, 0xe0bf8a, -1.4, { w: 6, d: 4.6, shutter: 0x8a3f5a });
 const hShop = house(14, -6, 0xd9b27a, -1.57, { w: 6.2, d: 4.8, sign: '상점', shutter: 0xb5483d });
 const hTea = house(-14, -6, 0xdcb878, 1.57, { w: 5.8, d: 4.8, shutter: 0x2f5a7a });
@@ -681,16 +724,17 @@ const slots=[],hitMat=new THREE.MeshBasicMaterial({visible:false});
 const iron=mat(0x35323a), cavity=mat(0x1c1a1f), detail=mat(0x4a4650);
 const turn=new THREE.Group();mold.add(turn);   // 드래그로 돌아가는 불판
 const fishSilhouette=new THREE.Shape();
-// 동글동글 귀여운 붕어빵: 통통한 몸 + 둥근 두 갈래 꼬리 (머리는 +x)
-fishSilhouette.moveTo(0.16,0.02);
-fishSilhouette.bezierCurveTo(0.22,0.15,0.35,0.16,0.35,0.07);
-fishSilhouette.bezierCurveTo(0.35,0.03,0.31,0,0.29,0);
-fishSilhouette.bezierCurveTo(0.31,0,0.35,-0.03,0.35,-0.07);
-fishSilhouette.bezierCurveTo(0.35,-0.16,0.22,-0.15,0.16,-0.02);
-fishSilhouette.bezierCurveTo(0.12,-0.13,0.04,-0.21,-0.1,-0.21);
-fishSilhouette.bezierCurveTo(-0.26,-0.21,-0.34,-0.11,-0.34,0);
-fishSilhouette.bezierCurveTo(-0.34,0.11,-0.26,0.21,-0.1,0.21);
-fishSilhouette.bezierCurveTo(0.04,0.21,0.12,0.13,0.16,0.02);
+// UI 아이콘(bungeoppang.png) 모양 붕어빵: 둥근 머리(-x) + 등지느러미(+y) + 가운데가 파인 부채꼴 꼬리(+x)
+{
+ const F=0.92,V=(x,y)=>new THREE.Vector2(x*F,y*F),fs=fishSilhouette,q=(cx,cy,x,y)=>fs.quadraticCurveTo(cx*F,cy*F,x*F,y*F);
+ fs.moveTo(-0.335*F,-0.02*F);
+ fs.splineThru([V(-0.31,0.09),V(-0.24,0.165),V(-0.13,0.2)]);   // 머리 위
+ q(-0.06,0.27,0.03,0.25);q(0.12,0.22,0.17,0.1);                  // 등지느러미
+ q(0.19,0.075,0.2,0.07);q(0.27,0.17,0.335,0.16);                 // 꼬리 위쪽 끝
+ q(0.31,0.08,0.28,0);q(0.31,-0.08,0.335,-0.15);                  // 꼬리 가운데 홈 → 아래쪽 끝
+ q(0.27,-0.15,0.2,-0.08);
+ fs.splineThru([V(0.12,-0.17),V(0,-0.215),V(-0.13,-0.21),V(-0.25,-0.16),V(-0.32,-0.08),V(-0.335,-0.02)]);   // 배 → 턱
+}
 // 은색 원형 철판 둘레에 검은 주철 물고기 틀 4개를 방사형으로 (머리=바깥, 꼬리=가운데 쪽). 앞(+z, 플레이어 정면: 머리가 나를 향함)·오른쪽·뒤·왼쪽
 const R0=0.6,ANGS=[Math.PI/2,0,-Math.PI/2,Math.PI];
 const centers=ANGS.map(a=>[Math.cos(a)*R0,Math.sin(a)*R0]);
@@ -718,17 +762,11 @@ centers.forEach(([cx,rz],k)=>{
  const unit=new THREE.Group();unit.position.set(cx,0,rz);unit.rotation.y=slotRot[k];turn.add(unit);   // 이 틀의 모든 부품(테두리·음각·경첩·뚜껑·클릭판)이 한 몸으로 움직인다
  cartPart(frameGeo,castIron,0,0.171,0,unit);
  cartPart(floorGeo,floorIron,0,0.126,0,unit);
- // 음각: 눈(머리쪽 -x), 아가미, 비늘 3줄, 꼬리 지느러미 선
- 
- const gill=cartPart(new THREE.TorusGeometry(0.1,0.006,4,10,Math.PI*0.8),engrave,-0.1,0.1275,0,unit);gill.rotation.set(-Math.PI/2,0,-Math.PI*0.4);
- [[-0.03,0],[0.05,0.07],[0.05,-0.07],[0.13,0],[0.13,0.075],[0.13,-0.075],[0.03,0.14],[0.03,-0.14]].forEach(([ax,az])=>{if(Math.abs(az)>0.1&&ax<0.04)return;cartPart(scaleArc,engrave,ax,0.1275,az,unit).rotation.y=Math.PI/2;});
- for(const a of [-0.5,-0.25,0,0.25,0.5]){const ln=cartPart(new THREE.BoxGeometry(0.09,0.008,0.008),engrave,0.285,0.1275,Math.sin(a)*0.08,unit);ln.rotation.y=a*0.8;}
  const hit=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.11,0.46),hitMat);hit.position.set(0,0.20,0);unit.add(hit);
  const slot={x:cx,z:rz,rot:slotRot[k],state:'empty',d:[0,0],down:0,flip:0,flipT:1,group:null,hit,batter:null};
  hit.userData.slot=slot;slots.push(slot);
- // 뚜껑은 모두 '플레이어 반대쪽(뒤쪽)' 가장자리에 경첩을 달아 같은 방향으로 젖혀진다 → 서로 겹치지 않음
- const wl=slotRot[k],lxd=Math.sin(wl),lzd=-Math.cos(wl),sideHinge=Math.abs(lzd)>=Math.abs(lxd);
- const hx=sideHinge?0:Math.sign(lxd),hz=sideHinge?Math.sign(lzd):0,ext=sideHinge?0.235:0.39;
+ // 뚜껑은 모두 몸통 옆 가장자리(로컬 -z)에 경첩을 달아 왼쪽으로 젖혀진다 (같은 회전 방향이라 서로 부딪히지 않음)
+ const sideHinge=true,hx=0,hz=-1,ext=0.235;
  const lid=new THREE.Group();lid.position.set(hx*ext,0.2,hz*ext);unit.add(lid);
  const lg=lidGeoC.clone();lg.translate(-hx*ext,0,-hz*ext);
  const lm=new THREE.Mesh(lg,lidMat);lm.userData.slot=slot;lm.castShadow=true;lid.add(lm);lids.push(lm);
@@ -738,7 +776,15 @@ centers.forEach(([cx,rz],k)=>{
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=2.0;
 });
 const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.032,bevelEnabled:false});batterShape.rotateX(-Math.PI/2);
-const batterMaterial=mat(0xf4e3a1);
+const batterMaterial=mat(0xf4e3a1),beanBaseMat=mat(0xe2bd72);
+// 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
+function makePourMat(){
+ const m=mat(0xf4e3a1),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
+ m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
+  sh.vertexShader='varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLP=position;');
+  sh.fragmentShader='varying vec3 vLP;uniform vec2 uC;uniform float uR;uniform float uT;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nvec2 dP=vLP.xz-uC;float an=atan(dP.y,dP.x);if(length(dP)+0.018*sin(an*6.0+uT*5.0)+0.012*sin(an*11.0-uT*7.0)>uR)discard;');};
+ m.customProgramCacheKey=()=>'pourBatter';return m;
+}
 let fishGeo = null;
 // 오른쪽 반죽 주전자: 드래그해서 틀 위로 가져가면 기울어지며 반죽이 부어진다
 const KETTLE_HOME = new THREE.Vector3(-1.6, 0, -0.15), kOrange = mat(0xf2a31c), kDark = mat(0x2b2623);
@@ -767,6 +813,15 @@ const mound = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0,
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
 const activeSpoon = makeSpoon(true); activeSpoon.visible = false; mold.add(activeSpoon);
 const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
+// 레시피북을 사면 팥 통 옆에 그 맛의 소스통이 하나씩 놓인다
+const SAUCE_COLOR = { pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 };
+let sauceN = 0;
+function addSauce(id) {
+  const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, -1.3); mold.add(g);
+  cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);                      // 팥 통과 같은 그릇
+  const m = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(SAUCE_COLOR[id]), 0, 0.14, 0, g); m.scale.y = 0.4;
+  const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp);
+}
 // 타공 진열 선반: 처음엔 비어 있고, 다 구운 붕어빵을 끌어다 놓으면 쌓인다 (보유 개수와 같이 움직임)
 panel(1.05, 0.065, 0.65, steel, 1.66, 1.16, -0.64);
 for (let i = 0; i < 7; i++) panel(0.035, 0.04, 0.60, iron, 1.23 + i * 0.14, 1.22, -0.64);
@@ -775,7 +830,7 @@ const shelfBreads = new THREE.Group(); cart.add(shelfBreads);
 function renderShelf() {
   while (shelfBreads.children.length) shelfBreads.remove(shelfBreads.children[0]);
   tray.slice(0, 6).forEach((q, i) => {
-    const bread = makeFish(); bread.position.set(1.35 + (i % 3) * 0.31, 1.35, -0.8 + Math.floor(i / 3) * 0.3); bread.rotation.y = 1.14; bread.scale.setScalar(0.79);
+    const bread = makeFish(); bread.position.set(1.26 + i * 0.16, 1.4, -0.64); bread.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ'); bread.scale.setScalar(0.79);   // 배를 아래로 세워서 한 줄로 꽂아 둠
     bread.userData.top.material.color.setHex(q > 0.5 ? 0xcd8a40 : 0xe3c27a); bread.userData.bot.material.color.setHex(q > 0.5 ? 0xb46e31 : 0xd2ad66); shelfBreads.add(bread);
   });
 }
@@ -792,18 +847,29 @@ function cookColor(d) {
 
 function makeFish() {
   const g = new THREE.Group();
-  // 둥글게 부푼 두 쪽(위/아래)을 맞붙인 귀여운 붕어빵. 위/아래 색은 따로 익는다.
-  const geo = fishGeo || (fishGeo = new THREE.ExtrudeGeometry(fishSilhouette, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.03, bevelSegments: 4, curveSegments: 20 }), fishGeo.rotateX(-Math.PI / 2), fishGeo);
-  const top = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.55 }));
-  const bot = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.55 }));
-  bot.rotation.x = Math.PI;
-  const dark = new THREE.MeshBasicMaterial({ color: 0x7a4a14, transparent: true, opacity: 0.55 });
+  // 얇고 납작한 두 쪽(위/아래)을 맞붙인 붕어빵 (UI 아이콘 bungeoppang.png 디자인). 위/아래 색은 따로 익는다. 머리는 -x
+  if (!fishGeo) {
+    fishGeo = new THREE.ExtrudeGeometry(fishSilhouette, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.028, bevelSegments: 5, curveSegments: 24 }); fishGeo.rotateX(-Math.PI / 2);
+    const arc = (r, a, tube = 0.0065) => { const t = new THREE.TorusGeometry(r, tube, 5, 14, a); t.rotateZ(-a / 2); t.rotateX(-Math.PI / 2); t.scale(1, 0.45, 1); return t; };   // 바닥에 눕힌 호 (볼록한 쪽이 +x=꼬리)
+    fishGeo.userData.gill = arc(0.15, Math.PI * 0.55, 0.008); fishGeo.userData.scale = arc(0.032, Math.PI * 0.9);
+    fishGeo.userData.fin = new THREE.BoxGeometry(0.075, 0.006, 0.011);
+  }
+  const geo = fishGeo, D = geo.userData, Y = 0.035;
+  const top = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 }));
+  const bot = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 }));
+  bot.scale.y = -1;   // 위아래 거울상 (등지느러미 방향이 위/아래 쪽에서 같도록 회전 대신 뒤집기)
+  const line = new THREE.MeshBasicMaterial({ color: 0x8a4a12, transparent: true, opacity: 0.38 });
   for (const half of [top, bot]) {
     half.castShadow = true;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), dark); eye.scale.y = 0.5; eye.position.set(-0.23, 0.083, -0.05); half.add(eye);   // 눈
-    for (const gx of [0.04, 0.10, 0.16]) {                                                                                                         // 아가미 줄
-      const l = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.008, 5, 10, Math.PI), dark); l.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); l.position.set(-(gx - 0.03), 0.081, 0.0); l.scale.set(0.5, 1, 1); half.add(l);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 6), new THREE.MeshBasicMaterial({ color: 0x5a3210, transparent: true, opacity: 0.75 })); eye.scale.y = 0.35; eye.position.set(-0.255, Y, -0.055); half.add(eye);   // 눈
+    const gill = new THREE.Mesh(D.gill, line); gill.position.set(-0.31, Y, -0.01); half.add(gill);                                                 // 아가미 곡선
+    for (const [sx, sz] of [[-0.1, -0.1], [-0.1, -0.01], [-0.1, 0.08], [-0.03, -0.14], [-0.03, -0.055], [-0.03, 0.03], [-0.03, 0.11], [0.04, -0.1], [0.04, -0.015], [0.04, 0.07], [0.1, -0.055], [0.1, 0.025]]) {
+      const sc = new THREE.Mesh(D.scale, line); sc.position.set(sx, Y, sz); half.add(sc);                                                          // 비늘
     }
+    for (const [fx, fz, fa] of [[0.25, -0.035, 0.25], [0.255, -0.085, 0.6], [0.25, 0.035, -0.25], [0.255, 0.085, -0.6]]) {                          // 꼬리 지느러미 결
+      const f = new THREE.Mesh(D.fin, line); f.position.set(fx, Y - 0.004, fz); f.rotation.y = fa; half.add(f);
+    }
+    for (const [fx, fa] of [[-0.02, 1.2], [0.05, 0.9]]) { const f = new THREE.Mesh(D.fin, line); f.scale.x = 0.6; f.position.set(fx, Y - 0.006, -0.19); f.rotation.y = fa; half.add(f); }   // 등지느러미 결
   }
   g.add(top, bot);
   g.userData = { top, bot, tail: bot, tail2: top };
@@ -821,12 +887,13 @@ function setSlotState(s, st) {
     b.scale.set(0.92, st === 'ready' ? 1.8 : 1, 0.92); g.add(b);
     if (st === 'ready') { b.material = batterMaterial.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
+      b.material = beanBaseMat;   // 아래 반죽은 살짝 익어 색이 진해짐 → 위에 붓는 새 반죽이 퍼지는 게 보인다
       const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0x6b1f2a));
       bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, 0.04, 0); g.add(bean);
     }
     g.position.set(s.x, st === 'ready' ? 0.175 : 0.155, s.z); g.rotation.y = s.rot; turn.add(g); s.group = g;
   } else if (st === 'cooking') {
-    const f = makeFish(); f.position.set(s.x, 0.3, s.z); f.rotation.y = s.rot; turn.add(f);
+    const f = makeFish(); f.position.set(s.x, 0.2, s.z); f.rotation.y = s.rot; turn.add(f);
     s.group = f;   // 뚜껑을 열어 드러난 붕어빵 (익은 정도 s.d는 유지)
   }
 }
@@ -963,7 +1030,7 @@ function exitFirst() {
 // ---------- 입력 ----------
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k] = true;
-  if (ui) { if (k === 'escape') { if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
+  if (ui) { if (k === 'escape') { if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
   if (mode === 'third' && k === 'e') interact();
   if (mode === 'first') {
     if (k === 'escape') exitFirst();
@@ -1029,8 +1096,10 @@ addEventListener('mousemove', e => {
   if (down) {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) down.moved = true;
     if (down.kind === 'plate' && down.moved) {
-      if (down.slot && down.slot.state === 'cooking') { down.kind = 'fish'; carrySlot = down.slot; carrySlot.carry = true; }   // 불판은 돌아가지 않음
+      if (down.slot && down.slot.state === 'cooking') { down.kind = 'fish'; carrySlot = down.slot; carrySlot.carry = true; }
+      else down.kind = 'spin';   // 빈 곳을 끌면 불판이 돌아간다
     }
+    if (down.kind === 'spin') turn.rotation.y += e.movementX * 0.01;
   }
   if (mode === 'third' && dragging) { yaw -= e.movementX * 0.005; pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.004, 0.15, 1.2); }
 });
@@ -1111,10 +1180,55 @@ $('d-close').onclick = closeDetail; $('d-giveup').onclick = () => { confirmEl.hi
 $('c-yes').onclick = giveUp; $('c-no').onclick = () => { confirmEl.hidden = true; };
 veil.addEventListener('mousedown', e => { if (e.target === veil && confirmEl.hidden) closeDetail(); });
 
+// ---------- 레시피북 상점 팝업 (이미지는 assets/ui 그대로, 패널·버튼은 CSS border-image 9-slice) ----------
+const SHOP_BG = '';                                          // 배경 이미지 (예: 'assets/bg/winter_street.png'). 비우면 게임 화면이 비침
+const SHOP_FONT_URL = 'assets/fonts/NPSfont_extrabold.ttf';  // 상점 폰트 (둥글고 두꺼운 한글 폰트로 교체 가능)
+const SHOP_RECIPES = [
+  { id: 'pizza', name: '피자맛 레시피북', img: 'assets/ui/book_pizza.png', desc: '짭짤하고 든든한 레시피', price: 1200, hot: true },
+  { id: 'cream', name: '슈크림맛 레시피북', img: 'assets/ui/book_cream.png', desc: '부드럽고 달콤한 레시피', price: 900 },
+  { id: 'choco', name: '초코맛 레시피북', img: 'assets/ui/book_choco.png', desc: '진한 달콤함 레시피', price: 1000 },
+];
+const ownedRecipes = new Set();
+const shopEl = $('shop'), won = n => n.toLocaleString('ko-KR') + '원';
+new FontFace('ShopFont', `url("${SHOP_FONT_URL}")`).load().then(f => document.fonts.add(f)).catch(() => {});
+if (SHOP_BG) shopEl.style.setProperty('--shop-bg', `url("${SHOP_BG}")`);
+const fitShop = () => shopEl.style.setProperty('--s', Math.min(innerWidth / 1448, innerHeight / 1086));
+addEventListener('resize', fitShop);
+const shopCards = SHOP_RECIPES.map((r, i) => {
+  const c = document.createElement('div'); c.className = 'sh-card'; c.style.left = [172, 545, 915][i] + 'px';
+  c.innerHTML = `${r.hot ? '<span class="sh-hot">인기</span>' : ''}
+    <b class="sh-name"><i>❦</i>${r.name}<i>❦</i></b><img class="sh-book" src="${r.img}" alt="">
+    <span class="sh-desc">${r.desc}</span><span class="sh-price"><i class="sh-coin"></i>${won(r.price)}</span><button class="sh-buy"></button>`;
+  c.querySelector('.sh-buy').onclick = () => buyRecipe(r.id);
+  $('shop-stage').append(c); return c;
+});
+function updateShop() {
+  $('sh-money').textContent = won(money);
+  SHOP_RECIPES.forEach((r, i) => {
+    const c = shopCards[i], own = ownedRecipes.has(r.id), b = c.querySelector('.sh-buy');
+    c.classList.toggle('own', own);
+    b.disabled = own; b.textContent = own ? '구매완료' : '구매';
+  });
+}
+function buyRecipe(id) {
+  const i = SHOP_RECIPES.findIndex(r => r.id === id), r = SHOP_RECIPES[i];
+  if (!r || ownedRecipes.has(id)) return;
+  if (money < r.price) { say('돈이 부족해요', 1.5); return; }
+  money -= r.price; ownedRecipes.add(id); addSauce(id);
+  updateHUD(); updateShop(); say(`${r.name}을 샀어요!`, 2);
+}
+window.__dbg.money = n => { money = n; updateHUD(); };   // 개발용: 돈 설정
+function openShop() { if (ui) return; ui = 'shop'; fitShop(); updateShop(); shopEl.hidden = false; }
+function closeShop() { shopEl.hidden = true; ui = null; }
+$('sh-x').onclick = $('sh-close').onclick = closeShop;
+const shopFront = () => new THREE.Vector3(hC.userData.front[0], 0, hC.userData.front[1]);
+function nearShop() { return player.position.distanceTo(shopFront()) < 2.4; }
+
 function interact() {
   if (ui) return;
   const n = nearNpc();
   if (n && (quests.includes(n.userData.id) || !(questCool[n.userData.id] > 0))) startTalk(n);
+  else if (nearShop()) openShop();
   else if (nearStall()) enterFirst();
 }
 
@@ -1155,8 +1269,12 @@ function updateFirstPerson(dt) {
     if (best && best.open && (best.state === 'empty' || best.state === 'bean')) {   // 빈 틀엔 첫 반죽, 팥 올린 틀엔 덮는 반죽
       const second = best.state === 'bean';
       pouring = true; best.fill = Math.min(1, (best.fill || 0) + dt * 0.9);
-      if (!best.pour) { const g = new THREE.Group(), bm = new THREE.Mesh(batterShape, batterMaterial); if (second) bm.scale.y = 1.8; g.add(bm); g.position.set(best.x, second ? 0.175 : 0.155, best.z); g.rotation.y = best.rot; turn.add(g); best.pour = g; }
-      best.pour.scale.setScalar(0.25 + 0.75 * best.fill);
+      if (!best.pour) {
+        const g = new THREE.Group(), pm = makePourMat(), bm = new THREE.Mesh(batterShape, pm); bm.scale.set(0.92, second ? 1.8 : 1, 0.92); g.add(bm); g.position.set(best.x, second ? 0.175 : 0.155, best.z); g.rotation.y = best.rot; turn.add(g); best.pour = g; best.pourU = pm.userData.u;
+        best.pourU.uC.value.set(-0.08, 0);   // 틀 몸통 가운데부터 퍼진다
+      }
+      best.pourU.uR.value = 0.03 + 0.5 * best.fill; best.pourU.uT.value = clock.elapsedTime;
+      best.pour.scale.y = 0.35 + 0.65 * best.fill;   // 퍼지면서 높이도 서서히 차오름
       if (best.fill >= 1) setSlotState(best, second ? 'ready' : 'batter');
     }
   }
