@@ -25,7 +25,6 @@
       "assets/ui/*.png",
       "assets/ui/*.webp",
       "assets/characters/**/*",
-      "assets/fonts/*.otf",
       "assets/fonts/*.ttf",
       "assets/sky/*.png",
       "electron-main.js",
