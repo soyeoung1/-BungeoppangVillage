@@ -94,6 +94,8 @@ button.btn,#c-yes,#c-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110p
 </div>
 <div id="talk" hidden><div class="t-box"><span id="t-name"></span><img id="t-img" alt=""><p id="t-line"></p><div class="t-btns"><button id="t-a"></button><button id="t-b"></button></div></div></div>
 <div id="msg"></div>
+<button id="menu-btn" hidden style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:8px;padding:8px 18px;border:2px solid #c9600f;border-radius:22px;background:#fff6e0;color:#5a3210;font:bold 18px 'NPS','Malgun Gothic',sans-serif;cursor:pointer"></button>
+<style>#menu-btn[hidden]{display:none!important}#menu-btn img{width:40px;height:30px;object-fit:contain}#menu-btn small{font-size:13px;opacity:.75}</style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}
 </script>
