@@ -3,9 +3,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createCharacterFactory } from './characters.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { loadChars } from './chars3d.js';
 import { buildVillage } from './village.js';
 import { buildDecor } from './decor.js';
+
+await Promise.all([document.fonts.load('400 20px Dunggeunmiso'), document.fonts.load('700 20px Dunggeunmiso')]);   // 캔버스 글씨(간판 등)를 그리기 전에 글꼴 준비
 
 // ---------- 기본 세팅 (푸른 저녁 밤 분위기) ----------
 const scene = new THREE.Scene();
@@ -15,33 +18,57 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.2, 70
 camera.position.set(0, 6, 36);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const USE_BLOOM = !location.search.includes('nobloom');   // 느린 PC용: 주소 뒤에 ?nobloom
 // 후처리: 블룸(불빛 번짐). MSAA를 켜서 가장자리가 계단져 보이지 않게 함
 const composer = new EffectComposer(renderer);
-composer.renderTarget1.samples = 4; composer.renderTarget2.samples = 4;
+composer.renderTarget1.samples = 4; composer.renderTarget2.samples = 4;   // 가장자리 계단 방지
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.38, 0.55, 1.0);
-composer.addPass(bloom);
+// Cavitoon 방식의 툰 굴곡(cavity) 후처리를 three.js로 다시 구현: 깊이만 읽어서 튀어나온 모서리는 밝게, 움푹한 틈(돌바닥 틈·처마 밑)은 어둡게, 3단계로 끊어 툰 느낌
+for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
+const cavityPass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, res: { value: new THREE.Vector2(innerWidth, innerHeight) }, near: { value: camera.near }, far: { value: camera.far }, proj: { value: 800 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 res; uniform float near, far, proj; varying vec2 vUv;
+    float lin(float d){ return near*far/(far-(far-near)*d); }
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv); float d0 = texture2D(tDepth, vUv).x;
+      if (d0 >= 0.9999) { gl_FragColor = base; return; }
+      float z0 = lin(d0), Rw = 0.2, rpx = clamp(Rw*proj/z0, 1.0, 5.0), acc = 0.0, cnt = 0.0;
+      for (int i = 0; i < 4; i++) {
+        float a = float(i)*0.7853982 + 0.3; vec2 o = vec2(cos(a), sin(a))*rpx/res;
+        float z1 = lin(texture2D(tDepth, vUv+o).x), z2 = lin(texture2D(tDepth, vUv-o).x);
+        if (max(abs(z1-z0), abs(z2-z0)) < 0.6*Rw) { acc += (z1+z2-2.0*z0)/(2.0*Rw); cnt += 1.0; }
+      }
+      float cav = cnt > 0.0 ? acc/cnt : 0.0, q = clamp(cav*1.4, -1.0, 1.0), fade = 1.0 - smoothstep(18.0, 45.0, z0);
+      gl_FragColor = vec4(base.rgb*(1.0 + q*(q > 0.0 ? 0.12 : 0.3)*fade), base.a);
+    }`
+});
+composer.addPass(cavityPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 3, innerHeight / 3), 0.26, 0.4, 1.0);
+composer.addPass(bloom); bloom.setSize(innerWidth / 3, innerHeight / 3);   // 번짐은 낮은 해상도로 계산해 가볍게
 composer.addPass(new OutputPass());
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); cavityPass.uniforms.res.value.set(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); bloom.setSize(innerWidth / 3, innerHeight / 3);
 });
 
 scene.add(new THREE.HemisphereLight(0x8aa8f0, 0x7a6cae, 0.85));     // 푸른 밤하늘빛
 const sun = new THREE.DirectionalLight(0xb4c8ff, 0.65);              // 달빛
 sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
 sun.position.set(-14, 24, 10); sun.castShadow = true;
-sun.shadow.camera.left = -32; sun.shadow.camera.right = 32;
-sun.shadow.camera.top = 32; sun.shadow.camera.bottom = -32;
+sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
+sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
 sun.shadow.mapSize.set(2048, 2048);
-scene.add(sun);
-const warm = new THREE.PointLight(0xffaa55, 0, 14, 2); // 노점 불빛
-warm.position.set(0, 2.4, -5.0); scene.add(warm);
+sun.target.position.set(0, 0, -3);
+scene.add(sun, sun.target);
+const STALL = new THREE.Vector3(0, 0, -16);
+const stallPoint = (x, y, z) => new THREE.Vector3(x, y, z).add(STALL);
+const warm = new THREE.PointLight(0xffaa55, 14, 20, 2); // 노점 불빛
+warm.position.copy(stallPoint(0, 2.4, 1)); scene.add(warm);
 
 const $ = id => document.getElementById(id);
 // 카툰 느낌의 3단계 음영
@@ -96,26 +123,21 @@ const PLAZA = new THREE.Vector3(0, 0, 1), PLAZA_R = 9.6;     // 마을배치도:
 // 하늘: 카메라를 따라다니는 돔 + 별 + 달 (그래서 맵 끝이 보이지 않음)
 const skyGroup = new THREE.Group(); scene.add(skyGroup);
 {
+  const starCube = new THREE.CubeTextureLoader().setPath('assets/sky/').load([0, 1, 2, 3, 4, 5].map(i => `star_${i}.png`));
   const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { stars: { value: starCube } },
     vertexShader: 'varying vec3 vp; void main(){ vp=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vp; void main(){
+    fragmentShader: `uniform samplerCube stars; varying vec3 vp; void main(){
       float h = normalize(vp).y;
       vec3 top = vec3(0.03,0.06,0.18), mid = vec3(0.10,0.21,0.44), hor = vec3(0.42,0.54,0.76), warm = vec3(0.85,0.62,0.58);
       vec3 c = mix(hor, mid, smoothstep(0.0,0.32,h));
       c = mix(c, top, smoothstep(0.28,0.85,h));
       float band = exp(-pow((h-0.05)/0.05, 2.0)) * smoothstep(0.0,0.03,h);
       c = mix(c, warm, band*0.45);
-      gl_FragColor = vec4(pow(c, vec3(2.2)),1.0); }`
+      float st = textureCube(stars, normalize(vp)).r * smoothstep(0.04, 0.3, h);
+      gl_FragColor = vec4(pow(c, vec3(2.2)) + st*vec3(0.85,0.92,1.0), 1.0); }`
   }));
   sky.userData.noOutline = true; sky.renderOrder = -10; skyGroup.add(sky);
-  const N = 380, sp = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) {
-    const a = rng() * Math.PI * 2, y = 0.12 + rng() * 0.88, r = Math.sqrt(1 - y * y);
-    sp[i * 3] = Math.cos(a) * r * 380; sp[i * 3 + 1] = y * 380; sp[i * 3 + 2] = Math.sin(a) * r * 380;
-  }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  skyGroup.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false })));
   // 달
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
   const g = x.createRadialGradient(128, 128, 10, 128, 128, 128);
@@ -342,7 +364,7 @@ function signTexture(text) {
     x.fillStyle = '#9a6a38'; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 24; i++) { x.strokeStyle = `rgba(0,0,0,${0.06 + rng() * 0.12})`; x.lineWidth = 1 + rng() * 2; x.beginPath(); x.moveTo(0, rng() * H); x.lineTo(W, rng() * H); x.stroke(); }
     x.strokeStyle = '#4a2c18'; x.lineWidth = 8; x.strokeRect(4, 4, W - 8, H - 8);
-    x.fillStyle = '#3a2112'; x.font = 'bold 58px "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, W / 2, H / 2 + 4);
+    x.fillStyle = '#3a2112'; x.font = 'bold 58px "Dunggeunmiso", "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, W / 2, H / 2 + 4);
   });
 }
 const wt = (rgb, o) => mat(0xffffff, { map: woodTexture(rgb, o) });
@@ -551,6 +573,7 @@ const hTea = house(-14, -6, 0xdcb878, 1.57, { w: 5.8, d: 4.8, shutter: 0x2f5a7a 
 // 길 (광장 → 각 집 문 앞)
 // 길은 그리지 않는다. 눈에 보이지 않는 '다닌 흔적' 경로만 기록 → 징검돌·발자국·장식·나무 피하기에 사용
 function trail(pts, wd = 2.2) { const sm = catmull(pts, 12); PATHS.push({ pts: sm, wd }); sm.forEach(p => ROADPTS.push(p)); }
+trail([[4.2, 8], [4.5, 0], [3.6, -9], [2.4, -16], [STALL.x, STALL.z + 2]], 2.6);
 trail([[0, 30], [0, 25], [1.2, 18], [0, 10.5]], 2.4);                                          // 다리 → 광장
 for (const h of [hA, hB, hC, hD, hShop, hTea]) { const f = h.userData.front, dx = f[0] - PLAZA.x, dz = f[1] - PLAZA.z, l = Math.hypot(dx, dz); trail([[PLAZA.x + dx / l * 9.5, PLAZA.z + dz / l * 9.5], [PLAZA.x + dx * 0.72 + dz / l * 1.2, PLAZA.z + dz * 0.72 - dx / l * 1.2], f], 2.0); }
 
@@ -582,42 +605,154 @@ const STREAMPTS = catmull([[-37, 26], [-20, 22], [0, 24], [20, 21], [37, 25]], 1
 }
 
 // 소품/나무/눈사람/가로등/눈더미: Kenney Holiday Kit (village.js, decor.js)
-const village = await buildVillage({ THREE, scene, mat, toonGrad, rng, R, PLAZA, HOUSES, COLLIDERS, ROADPTS, PATHS, STREAMPTS, catmull, ribbonGeo, glow, glowTex, addOutlines, box, skyGroup, HOUSE_FRONTS: [hA, hB, hC, hD, hShop, hTea].map(h => h.userData.front), PLAZA_R,
+const village = await buildVillage({ STALL, THREE, scene, mat, toonGrad, rng, R, PLAZA, HOUSES, COLLIDERS, ROADPTS, PATHS, STREAMPTS, catmull, ribbonGeo, glow, glowTex, addOutlines, box, skyGroup, HOUSE_FRONTS: [hA, hB, hC, hD, hShop, hTea].map(h => h.userData.front), PLAZA_R,
   extra: (v, c) => buildDecor(v, c) });
 
 // ---------- 붕어빵 노점 ----------
-const STALL = new THREE.Vector3(0, 0, -6);
-box(5, 1, 1.8, 0x9b6a3c, STALL.x, 0.5, STALL.z);          // 카운터
-box(5.2, 0.1, 2, 0x6b4526, STALL.x, 1.03, STALL.z);        // 상판
-[-2.4, 2.4].forEach(x => box(0.12, 3, 0.12, 0x6b4526, x, 2.4, STALL.z - 0.8));
-[-2.4, 2.4].forEach(x => box(0.12, 3, 0.12, 0x6b4526, x, 2.4, STALL.z + 0.8));
-const awning = box(5.6, 0.2, 2.6, 0xd9453d, STALL.x, 3.9, STALL.z);
-awning.rotation.x = 0.12;
-for (let i = -2; i <= 2; i++) box(0.5, 0.21, 2.62, 0xffffff, i * 1.1, 3.9, STALL.z).rotation.x = 0.12;
-const sign = box(2.6, 0.7, 0.1, 0xfff1c9, 0, 3.3, STALL.z + 1.0);
-{
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
-  const x = c.getContext('2d'); x.fillStyle = '#fff1c9'; x.fillRect(0, 0, 512, 128);
-  x.fillStyle = '#b5483d'; x.font = 'bold 70px "Malgun Gothic"'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('🐟 붕어빵', 256, 68);
-  sign.material = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
+// 한국식 겨울 포장마차. 앞쪽(+z)은 광장, 뒤쪽은 판매자 통로.
+const cart = new THREE.Group();
+cart.position.copy(STALL);
+scene.add(cart);
+function cartPart(geometry, material, x, y, z, parent = cart) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.userData.noOutline = true;
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh); return mesh;
 }
-
-// ---------- 붕어빵 틀 ----------
-const MOLD_Y = 1.1;
-const mold = new THREE.Group(); mold.position.set(STALL.x, MOLD_Y, STALL.z); scene.add(mold);
-box(2.2, 0.16, 1.1, 0x2b2b30, 0, 0.08, 0, mold);
-const slots = [];
-const cols = [-0.7, 0, 0.7], rows = [-0.25, 0.25];
-const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-for (const rz of rows) for (const cx of cols) {
-  const hole = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.34), mat(0x111114));
-  hole.userData.noOutline = true;
-  hole.position.set(cx, 0.17, rz); mold.add(hole);
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.4), hitMat);
-  hit.position.set(cx, 0.3, rz); mold.add(hit);
-  const slot = { x: cx, z: rz, state: 'empty', d: [0, 0], down: 0, flip: 0, flipT: 1, group: null, hit, batter: null };
-  hit.userData.slot = slot; slots.push(slot);
+const steel = new THREE.MeshStandardMaterial({color:0xa89f91, roughness:0.52, metalness:0.15});
+const enamel = mat(0xa63229), rubber = mat(0x3e3632);
+function panel(w,h,d,m,x,y,z) { return cartPart(new THREE.BoxGeometry(w,h,d),m,x,y,z); }
+panel(4.95,0.61,1.72,enamel,0,0.69,0);
+panel(5.12,0.09,2.36,steel,0,1.035,0);
+for(const x of [-1.87,1.87]) for(const z of [-0.80,0.80]) {
+  const tire=cartPart(new THREE.CylinderGeometry(0.28,0.28,0.12,20),rubber,x,0.28,z);
+  tire.rotation.x=Math.PI/2;
+  const hub=cartPart(new THREE.CylinderGeometry(0.16,0.16,0.14,16),steel,x,0.28,z);
+  hub.rotation.x=Math.PI/2;
+}
+for(const x of [-2.42,2.42]) for(const z of [-2.30,1.12])
+  panel(0.065,3.65,0.065,steel,x,1.84,z);
+const vinyl=new THREE.MeshStandardMaterial({color:0xf3d5ad,transparent:true,opacity:0.12,depthWrite:false,side:THREE.DoubleSide,roughness:0.38});
+for(const x of [-2.44,2.44]){
+  const window=panel(0.015,1.87,3.22,vinyl,x,2.24,-0.61); window.castShadow=false;
+  panel(0.045,0.73,3.3,enamel,x,0.92,-0.61);
+  panel(0.05,0.06,3.3,enamel,x,1.30,-0.61);
+  for(const z of [-1.52,-0.38,0.72]) panel(0.027,1.86,0.018,steel,x,2.24,z);
+}
+// 인접한 천 조각의 끝을 같은 지점에 맞춰 천막이 한 장처럼 이어지게 한다.
+const redCloth=mat(0xbd4031,{side:THREE.DoubleSide}), creamCloth=mat(0xffebcd,{side:THREE.DoubleSide});
+for(let i=0;i<14;i++){
+  const x=-2.75+i*5.5/14, width=5.5/14;
+  const vertices=[],indices=[];
+  for(let j=0;j<=6;j++){
+    const t=j/6, xx=x+t*width;
+    for(const [z,y] of [[-2.54,3.68],[-0.66,4.04],[1.44,3.69],[1.44,3.50-0.09*Math.sin(t*Math.PI)]])
+      vertices.push(xx,y,z);
+    if(j) for(let k=0;k<3;k++){const a=(j-1)*4+k;indices.push(a,a+1,a+4,a+1,a+5,a+4);}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
+  cartPart(g,i%2?creamCloth:redCloth,0,0,0);
+}
+function cartSign(text,w,h,x,y,z) {
+  const c=document.createElement('canvas');c.width=768;c.height=192;
+  const pen=c.getContext('2d');pen.fillStyle='#f5d278';pen.fillRect(0,0,768,192);
+  pen.strokeStyle='#85392b';pen.lineWidth=7;pen.strokeRect(13,13,742,166);
+  pen.fillStyle='#793128';pen.font='bold 95px "Dunggeunmiso","Malgun Gothic",sans-serif';pen.textAlign='center';pen.textBaseline='middle';pen.fillText(text,384,101,690);
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  return cartPart(new THREE.PlaneGeometry(w,h),mat(0xffffff,{map,emissive:0x33200c,emissiveMap:map}),x,y,z);
+}
+cartSign('옛날 붕어빵',2.05,0.51,0,0.71,0.871);
+cartSign('따끈한 팥붕어빵',1.44,0.36,-1.64,3.26,1.47);
+panel(0.25,1.60,0.25,steel,-2.08,3.82,-1.61);
+panel(0.34,0.08,0.34,steel,-2.08,4.64,-1.61);
+addSmoke(cart,-2.08,4.71,-1.61);
+for(const x of [-1.15,1.15]){
+ panel(0.025,0.30,0.025,rubber,x,3.57,-0.65);
+ cartPart(new THREE.SphereGeometry(0.105,12,8),MATS.glassWarm,x,3.36,-0.65);
+}
+const MOLD_Y=1.08, mold=new THREE.Group();
+mold.position.set(STALL.x,MOLD_Y,STALL.z);scene.add(mold);
+const slots=[],hitMat=new THREE.MeshBasicMaterial({visible:false});
+const iron=mat(0x35323a), cavity=mat(0x1c1a1f), detail=mat(0x4a4650);
+const turn=new THREE.Group();mold.add(turn);   // 드래그로 돌아가는 불판
+const fishSilhouette=new THREE.Shape();
+// 동글동글 귀여운 붕어빵: 통통한 몸 + 둥근 두 갈래 꼬리 (머리는 +x)
+fishSilhouette.moveTo(0.16,0.02);
+fishSilhouette.bezierCurveTo(0.22,0.15,0.35,0.16,0.35,0.07);
+fishSilhouette.bezierCurveTo(0.35,0.03,0.31,0,0.29,0);
+fishSilhouette.bezierCurveTo(0.31,0,0.35,-0.03,0.35,-0.07);
+fishSilhouette.bezierCurveTo(0.35,-0.16,0.22,-0.15,0.16,-0.02);
+fishSilhouette.bezierCurveTo(0.12,-0.13,0.04,-0.21,-0.1,-0.21);
+fishSilhouette.bezierCurveTo(-0.26,-0.21,-0.34,-0.11,-0.34,0);
+fishSilhouette.bezierCurveTo(-0.34,0.11,-0.26,0.21,-0.1,0.21);
+fishSilhouette.bezierCurveTo(0.04,0.21,0.12,0.13,0.16,0.02);
+const centers=[[-0.5,-0.46],[0.5,-0.46],[-0.5,0.46],[0.5,0.46]];   // 영상처럼 4칸
+const plate=new THREE.Shape();plate.absarc(0,0,1.04,0,Math.PI*2,false);
+const outline=fishSilhouette.getPoints(16);
+for(const [x,z] of centers){
+ const cut=new THREE.Path();
+ outline.forEach((p,i)=>{if(i)cut.lineTo(p.x+x,p.y-z);else cut.moveTo(p.x+x,p.y-z);});
+ cut.closePath();plate.holes.push(cut);
+}
+cartPart(new THREE.CylinderGeometry(1.06,1.03,0.12,64),cavity,0,0.06,0,mold);
+const topPlate=new THREE.ExtrudeGeometry(plate,{depth:0.05,bevelEnabled:false,curveSegments:32});topPlate.rotateX(-Math.PI/2);
+cartPart(topPlate,iron,0,0.121,0,turn);
+const rim=cartPart(new THREE.TorusGeometry(1.04,0.04,8,80),mat(0x24222a),0,0.17,0,mold);rim.rotation.x=Math.PI/2;
+cartPart(new THREE.CylinderGeometry(0.1,0.12,0.09,16),steel,0,0.19,0,mold);   // 가운데 축
+const lidGeo=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.035,bevelEnabled:false});lidGeo.rotateX(-Math.PI/2);lidGeo.scale(1.12,1,1.12);const lidGeoR=lidGeo.clone();lidGeo.translate(0.39,0,0);lidGeoR.translate(-0.39,0,0);   // 바깥쪽 가장자리를 경첩으로: 왼쪽 틀은 왼쪽, 오른쪽 틀은 오른쪽으로 열린다
+const lidMat=mat(0x3b423b),lids=[];
+for(const [cx,rz] of centers){
+ const eye=cartPart(new THREE.SphereGeometry(0.017,8,5),iron,cx-0.2,0.129,rz-0.028,turn);
+ const hit=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.11,0.46),hitMat);hit.position.set(cx,0.20,rz);turn.add(hit);
+ const slot={x:cx,z:rz,state:'empty',d:[0,0],down:0,flip:0,flipT:1,group:null,hit,batter:null};
+ hit.userData.slot=slot;slots.push(slot);
+ const sg=cx<0?1:-1,lid=new THREE.Group();lid.position.set(cx-sg*0.39,0.2,rz);turn.add(lid);
+ const lm=new THREE.Mesh(sg>0?lidGeo:lidGeoR,lidMat);lm.userData.slot=slot;lm.castShadow=true;lid.add(lm);lids.push(lm);
+ cartPart(new THREE.SphereGeometry(0.03,10,8),mat(0x1f221f),sg*0.39,0.06,0,lid);
+ slot.lid=lid;slot.open=true;slot.lidSign=sg;
+}
+const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.032,bevelEnabled:false});batterShape.rotateX(-Math.PI/2);
+const batterMaterial=mat(0xf4e3a1);
+let fishGeo = null;
+// 오른쪽 반죽 주전자: 드래그해서 틀 위로 가져가면 기울어지며 반죽이 부어진다
+const KETTLE_HOME = new THREE.Vector3(-1.6, 0, -0.15), kOrange = mat(0xf2a31c), kDark = mat(0x2b2623);
+const pitcher = new THREE.Group(); pitcher.position.copy(KETTLE_HOME); pitcher.scale.setScalar(1.1); mold.add(pitcher);
+cartPart(new THREE.LatheGeometry([[0.001, 0], [0.2, 0], [0.26, 0.05], [0.3, 0.15], [0.29, 0.26], [0.22, 0.34], [0.13, 0.38], [0.1, 0.385]].map(p => new THREE.Vector2(p[0], p[1])), 28), kOrange, 0, 0, 0, pitcher);   // 몸통
+const lid = cartPart(new THREE.SphereGeometry(0.115, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), kOrange, 0, 0.385, 0, pitcher); lid.scale.y = 0.7;                                                        // 뚜껑
+cartPart(new THREE.SphereGeometry(0.034, 10, 8), kDark, 0, 0.47, 0, pitcher);                                                                                                                      // 꼭지
+const spoutCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0.26, 0.1, 0), new THREE.Vector3(0.36, 0.18, 0), new THREE.Vector3(0.44, 0.3, 0), new THREE.Vector3(0.5, 0.38, 0)]);
+cartPart(new THREE.TubeGeometry(spoutCurve, 14, 0.036, 10), kOrange, 0, 0, 0, pitcher);                                                                                                            // 주둥이
+const handleArc = cartPart(new THREE.TorusGeometry(0.2, 0.02, 8, 24, Math.PI), kDark, 0, 0.34, 0, pitcher); handleArc.rotation.y = Math.PI / 2;                                                       // 손잡이
+cartPart(new THREE.BoxGeometry(0.1, 0.035, 0.07), kDark, 0, 0.545, 0, pitcher);                                                                                                                    // 손잡이 검은 띠
+const spoutTip = new THREE.Object3D(); spoutTip.position.set(0.5, 0.38, 0); pitcher.add(spoutTip);
+const pitcherHit = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.7), hitMat); pitcherHit.position.set(0.1, 0.3, 0); pitcher.add(pitcherHit);
+// 팥 통 + 숟가락: 통을 누른 채 드래그하면 숟가락이 팥을 퍼서 따라온다
+const steelM = steel, pasteM = mat(0x7a1f2b);
+function makeSpoon(withPaste) {
+  const g = new THREE.Group();
+  cartPart(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 8), steelM, 0, 0, -0.23, g).rotation.x = Math.PI / 2;
+  cartPart(new THREE.SphereGeometry(0.075, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steelM, 0, 0, 0, g);
+  if (withPaste) { const p = cartPart(new THREE.SphereGeometry(0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), pasteM, 0, 0, 0, g); p.scale.y = 0.65; }
+  return g;
+}
+const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); mold.add(beanBowl);
+cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, beanBowl);
+const mound = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
+const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
+const activeSpoon = makeSpoon(true); activeSpoon.visible = false; mold.add(activeSpoon);
+const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
+// 타공 진열 선반: 처음엔 비어 있고, 다 구운 붕어빵을 끌어다 놓으면 쌓인다 (보유 개수와 같이 움직임)
+panel(1.05, 0.065, 0.65, steel, 1.66, 1.16, -0.64);
+for (let i = 0; i < 7; i++) panel(0.035, 0.04, 0.60, iron, 1.23 + i * 0.14, 1.22, -0.64);
+const shelfHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.5, 0.75), hitMat); shelfHit.position.set(1.66, 1.4, -0.64); cart.add(shelfHit);
+const shelfBreads = new THREE.Group(); cart.add(shelfBreads);
+function renderShelf() {
+  while (shelfBreads.children.length) shelfBreads.remove(shelfBreads.children[0]);
+  tray.slice(0, 6).forEach((q, i) => {
+    const bread = makeFish(); bread.position.set(1.35 + (i % 3) * 0.31, 1.35, -0.8 + Math.floor(i / 3) * 0.3); bread.rotation.y = 1.14; bread.scale.setScalar(0.79);
+    bread.userData.top.material.color.setHex(q > 0.5 ? 0xcd8a40 : 0xe3c27a); bread.userData.bot.material.color.setHex(q > 0.5 ? 0xb46e31 : 0xd2ad66); shelfBreads.add(bread);
+  });
 }
 
 function cookColor(d) {
@@ -632,63 +767,74 @@ function cookColor(d) {
 
 function makeFish() {
   const g = new THREE.Group();
-  const geo = new THREE.SphereGeometry(1, 16, 10);
-  const top = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0 }));
-  const bot = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0 }));
-  top.scale.set(0.27, 0.07, 0.15); top.position.y = 0.045;
-  bot.scale.set(0.27, 0.07, 0.15); bot.position.y = -0.045;
-  const tailGeo = new THREE.ConeGeometry(0.11, 0.18, 3);
-  const tail = new THREE.Mesh(tailGeo, bot.material); tail.rotation.z = Math.PI / 2; tail.scale.set(1, 1, 0.5); tail.position.x = -0.32;
-  const tail2 = new THREE.Mesh(tailGeo, top.material); tail2.rotation.z = Math.PI / 2; tail2.scale.set(1, 1, 0.5); tail2.position.set(-0.32, 0.06, 0);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), mat(0x222222)); eye.position.set(0.17, 0.11, 0.07);
-  const eye2 = eye.clone(); eye2.position.z = -0.07;
-  g.add(top, bot, tail, tail2, eye, eye2);
-  g.userData = { top, bot, tail, tail2 };
-  [top, bot].forEach(m => m.castShadow = true);
+  // 둥글게 부푼 두 쪽(위/아래)을 맞붙인 귀여운 붕어빵. 위/아래 색은 따로 익는다.
+  const geo = fishGeo || (fishGeo = new THREE.ExtrudeGeometry(fishSilhouette, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.03, bevelSegments: 4, curveSegments: 20 }), fishGeo.rotateX(-Math.PI / 2), fishGeo);
+  const top = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.55 }));
+  const bot = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.55 }));
+  bot.rotation.x = Math.PI;
+  const dark = new THREE.MeshBasicMaterial({ color: 0x7a4a14, transparent: true, opacity: 0.55 });
+  for (const half of [top, bot]) {
+    half.castShadow = true;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), dark); eye.scale.y = 0.5; eye.position.set(-0.23, 0.083, -0.05); half.add(eye);   // 눈
+    for (const gx of [0.04, 0.10, 0.16]) {                                                                                                         // 아가미 줄
+      const l = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.008, 5, 10, Math.PI), dark); l.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); l.position.set(-(gx - 0.03), 0.081, 0.0); l.scale.set(0.5, 1, 1); half.add(l);
+    }
+  }
+  g.add(top, bot);
+  g.userData = { top, bot, tail: bot, tail2: top };
   return g;
 }
 
 function setSlotState(s, st) {
   s.state = st;
-  if (s.group) { mold.remove(s.group); s.group = null; }
-  if (st === 'batter' || st === 'bean') {
+  if (st === 'empty') s.d = [0, 0];
+  if (s.pour) { turn.remove(s.pour); s.pour = null; s.fill = 0; }
+  if (s.group) { turn.remove(s.group); s.group = null; }
+  if (st === 'batter' || st === 'bean' || st === 'ready') {
     const g = new THREE.Group();
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 16), mat(0xf4e3a1));
-    b.scale.set(1.15, 1, 0.65); g.add(b);
+    const b = new THREE.Mesh(batterShape, batterMaterial);
+    b.scale.set(0.92, st === 'ready' ? 1.8 : 1, 0.92); g.add(b);
+    if (st === 'ready') { b.material = batterMaterial.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
       const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0x6b1f2a));
-      bean.scale.set(1.4, 0.5, 0.9); bean.position.y = 0.04; g.add(bean);
+      bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, 0.04, 0); g.add(bean);
     }
-    g.position.set(s.x, 0.21, s.z); mold.add(g); s.group = g;
+    g.position.set(s.x, st === 'ready' ? 0.175 : 0.155, s.z); turn.add(g); s.group = g;
   } else if (st === 'cooking') {
-    const f = makeFish(); f.position.set(s.x, 0.3, s.z); mold.add(f);
-    s.group = f; s.d = [0, 0]; s.down = 1; s.flip = 0; s.flipT = 1;
+    const f = makeFish(); f.position.set(s.x, 0.3, s.z); turn.add(f);
+    s.group = f;   // 뚜껑을 열어 드러난 붕어빵 (익은 정도 s.d는 유지)
   }
 }
 
 // ---------- 플레이어 / 손님 ----------
 // 2등신 겨울 캐릭터 (characters.js: 옵션 조합식)
-const { chubby, PRESETS, setOutfit } = createCharacterFactory({ THREE, mat, addOutlines, scene });
-const player = chubby(PRESETS.player);
-player.position.set(0, 0, 28.5);   // 마을배치도: 다리 건너편 스폰 (0,29)
-const customer = chubby(PRESETS.kid);
-const CUST_POS = new THREE.Vector3(3.8, 0, -3.4);
-customer.position.copy(CUST_POS); customer.rotation.y = Math.PI;
+const CH = await loadChars({ THREE, toonGrad });   // 에셋스토어 캐릭터 (히어로 2, 유령 2, 양, 눈 소녀 2)
+const player = CH.heroM();
+player.position.set(5.2, 0, 8);   // 광장 남동쪽: 트리 너머 북쪽 노점이 보인다
+const customer = CH.sheepCry();   // 민수: 우는 표정의 흰 피부 양
+const CUST_POS = new THREE.Vector3(0.9, 0, 5.4);   // 민수: 광장 앞쪽 (사용자 지정 자리)
+customer.userData.id = 'kid'; customer.position.copy(CUST_POS); customer.rotation.y = Math.atan2(PLAZA.x - CUST_POS.x, PLAZA.z - CUST_POS.z);
 
-window.__dbg = window.__dbg || {}; window.__dbg.player = player; window.__dbg.chubby = chubby; window.__dbg.PRESETS = PRESETS; window.__dbg.setOutfit = setOutfit;   // 개발용
+window.__dbg = window.__dbg || {}; window.__dbg.THREE = THREE; window.__dbg.player = player;
 // 마을 주민 5명 (손님 자리의 꼬마 포함 총 6명 + 플레이어): 집 앞/광장에 배치, 각자 다른 대기 모션
 const NPC_LIST = [customer];
-const NPC_SPOTS = { grandma: [-10.5, -9.2], postman: [12.2, 4.2], cafe: [-12.6, 2.4], prankster: [-4.6, 6.4] };
+const NPC_SPOTS = { grandma: [-4.6, 0.1], postman: [10.0, 2.5], cafe: [-5.2, 8.8], prankster: [7.8, -7.7] };   // 사용자가 화면에 동그라미 친 자리 (민수는 CUST_POS)
 for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
-  const n = chubby(PRESETS[id]); n.position.set(x, 0, z);
+  const n = ({ grandma: CH.sheepA, postman: CH.ghostBlue, cafe: CH.sheepB, prankster: CH.ghostRed })[id](); n.position.set(x, 0, z);
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
 }
+scene.add(player, ...NPC_LIST);
+// 노점 주변 장식 양들 (말은 못 검): 산타모자 / 보라 스웨터 / 큰 양 / 기본 양
+const PETS = [[CH.sheepSanta, -2.4, -11.8], [CH.sheepPurple, 3.2, -11.6], [CH.sheepBig, 6.6, -11.0], [CH.sheep, -5.4, -12.4]].map(([mk, x, z]) => {
+  const p = mk(); p.position.set(x, 0, z); p.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); scene.add(p); return p;
+});
 window.__dbg.npcs = NPC_LIST;   // 개발용
+window.__dbg.bake = () => ({ slots, setSlotState });   // 개발용
 
 addOutlines(scene);
 
 // ---------- 눈 ----------
-const SN = 1500;
+const SN = 600;
 const snowGeo = new THREE.BufferGeometry();
 const sp = new Float32Array(SN * 3), sv = new Float32Array(SN);
 for (let i = 0; i < SN; i++) { sp[i * 3] = (Math.random() - .5) * 60; sp[i * 3 + 1] = Math.random() * 25; sp[i * 3 + 2] = (Math.random() - .5) * 60; sv[i] = 1 + Math.random() * 1.5; }
@@ -708,8 +854,6 @@ snow.frustumCulled = false; scene.add(snow);
 let mode = 'third';           // 'third' | 'first'
 let money = 0;
 let tray = [];                // 구운 붕어빵 품질(0~1) 목록
-let order = null;             // {n}
-let orderTimer = 0;
 const keys = {};
 let yaw = 0, pitch = 0.45, camDist = 7, camDistTarget = 7;   // 휠로 camDistTarget을 바꾸면 camDist가 부드럽게 따라감 (3.5~16)
 window.__dbg = Object.assign(window.__dbg || {}, { tp: (x, z, y = yaw, d = camDist, p = pitch) => { player.position.set(x, 0, z); yaw = y; camDist = camDistTarget = d; pitch = p; } });  // 개발용: 위치/시점 이동
@@ -718,37 +862,89 @@ let hoverSlot = null;
 const mouse = new THREE.Vector2();
 const ray = new THREE.Raycaster();
 
-function newOrder() {
-  order = { n: 1 + Math.floor(Math.random() * 3) };
-  customer.visible = true;
-  const cols = [0x7bbf6a, 0xbf7bb6, 0xbfa24a, 0x6aa6bf];
-  updateHUD();
+// ---------- 퀘스트: NPC별 주문 카드 (데이터만 바꾸면 NPC 추가·수정 가능) ----------
+const NPC_QUESTS = {
+  kid:       { dName: '', dLine: '', name: '동네 주민 민수', line: '“추운 날에는 역시 따뜻한 붕어빵이지!”', n: 3, reward: 1500 },
+  grandma:   { dName: '', dLine: '', name: '할머니', line: '“손주 줄 간식이 필요해서 왔다우.”', n: 2, reward: 1000 },
+  postman:   { dName: '', dLine: '', name: '우체부 아저씨', line: '“배달하다 보니 출출하네요.”', n: 4, reward: 2000 },
+  cafe:      { dName: '', dLine: '', name: '카페 사장님', line: '“문 열기 전에 한 입 먹고 싶어요.”', n: 1, reward: 600 },
+  prankster: { dName: '', dLine: '', name: '장난꾸러기', line: '“히히, 제일 맛있는 걸로 주세요!”', n: 3, reward: 1400 },
+};
+const quests = [], questCool = {};   // 수락한 퀘스트 id 목록 / 완료 후 다시 주문하기까지 남은 초
+const fishIcon = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d');
+  x.fillStyle = '#f2a33a'; x.beginPath(); x.ellipse(36, 24, 22, 17, 0, 0, 7); x.fill();
+  x.beginPath(); x.moveTo(18, 24); x.bezierCurveTo(10, 10, 2, 12, 5, 22); x.bezierCurveTo(7, 24, 7, 24, 5, 26); x.bezierCurveTo(2, 36, 10, 38, 18, 24); x.fill();
+  x.fillStyle = '#5a3210'; x.beginPath(); x.arc(48, 19, 2.6, 0, 7); x.fill();
+  x.strokeStyle = '#c47a1e'; x.lineWidth = 2; for (const gx of [30, 36]) { x.beginPath(); x.arc(gx, 24, 8, 1.9, 4.4); x.stroke(); }
+  x.fillStyle = '#7a2431'; x.beginPath(); x.ellipse(40, 30, 6, 3.6, 0, 0, 7); x.fill();   // 팥
+  return c.toDataURL();
+})();
+// 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
+const bubble = document.createElement('div');
+bubble.style.cssText = 'position:fixed;display:none;align-items:center;gap:4px;padding:6px 14px 6px 10px;background:#fff;border-radius:22px;box-shadow:0 3px 10px #0006;transform:translate(-50%,-100%);pointer-events:none;font:bold 24px "Dunggeunmiso","Malgun Gothic",sans-serif;color:#5a3210;z-index:10';
+bubble.innerHTML = `<img src="${fishIcon}" width="52" height="39"><span></span>`;
+document.body.append(bubble);
+const markers = {};
+for (const id in NPC_QUESTS) {
+  const d = document.createElement('div');   // 반짝이는 주황빛 느낌표 (둥근 점 + 위가 굵은 막대)
+  d.innerHTML = `<svg class="qmark" width="30" height="54" viewBox="0 0 36 64"><defs><linearGradient id="qg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="0.55" stop-color="#ffb02e"/><stop offset="1" stop-color="#f07a14"/></linearGradient></defs><path d="M5 9 Q5 2 18 2 Q31 2 31 9 L24.5 41 Q18 46 11.5 41 Z" fill="url(#qg${id})" stroke="#c9600f" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="56" r="6.5" fill="url(#qg${id})" stroke="#c9600f" stroke-width="2"/><ellipse cx="12.5" cy="14" rx="2.6" ry="7" fill="#fff" opacity=".6"/></svg>`;
+  d.style.cssText = 'position:fixed;display:none;transform:translate(-50%,-100%);pointer-events:none;z-index:9';
+  document.body.append(d); markers[id] = d;
 }
+const _bp = new THREE.Vector3();
+function project(obj, up, el, show) {
+  obj.getWorldPosition(_bp); _bp.y += up; _bp.project(camera);
+  if (_bp.z > 1) { el.style.display = 'none'; return; }
+  el.style.display = show; el.style.left = (_bp.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = Math.max(70, (-_bp.y * 0.5 + 0.5) * innerHeight) + 'px';
+}
+function updateBubble() {
+  for (const n of NPC_LIST) {
+    const id = n.userData.id, el = markers[id];
+    if (mode === 'third' && !ui && (quests.includes(id) || !(questCool[id] > 0))) { project(n, 2.3, el, 'block'); el.style.filter = quests.includes(id) ? 'grayscale(1) brightness(.85)' : ''; } else el.style.display = 'none';   // 받은 주문은 회색 느낌표
+  }
+}
+const questBox = $('quest-list');
 function updateHUD() {
-  $('money').textContent = `💰 ${money}원`;
-  $('inv').textContent = `🐟 쟁반: ${tray.length}개`;
-  const o = $('order');
-  if (order) { o.style.display = 'block'; o.innerHTML = `🧑 손님 주문<br><b>붕어빵 ${order.n}개</b> 주세요!`; }
-  else o.style.display = 'none';
+  $('money').textContent = money.toLocaleString('ko-KR') + '원';
+  renderShelf();
+  questBox.replaceChildren();
+  if (!quests.length) { const e = document.createElement('div'); e.className = 'q-empty'; e.textContent = '아직 받은 주문이 없어요!'; questBox.append(e); }
+  for (const id of quests) {
+    const q = NPC_QUESTS[id], ok = tray.length >= q.n, card = document.createElement('div');
+    card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => openDetail(id);
+    card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>
+      <div class="q-mid"><img src="${fishIcon}" alt=""><div class="q-info"><strong>붕어빵 ${q.n}개</strong><em>${Math.min(tray.length, q.n)}/${q.n}</em></div></div>
+      <div class="q-foot"><span>보상</span><span class="q-pay"><i class="coin"></i>${q.reward.toLocaleString('ko-KR')}원</span></div>`;
+    questBox.append(card);
+  }
+  bubble.lastChild.textContent = quests.includes('kid') && NPC_QUESTS.kid.n > 1 ? 'x' + NPC_QUESTS.kid.n : '';
 }
 let msgT = 0;
 function say(t, sec = 2) { const m = $('msg'); m.textContent = t; m.style.display = 'block'; msgT = sec; }
-function setHelp() {
-  $('help').textContent = mode === 'third'
-    ? 'WASD / 방향키: 이동   마우스 드래그: 카메라   휠: 확대/축소   노점 앞에서 E: 붕어빵 굽기   손님 앞에서 E: 판매'
-    : '🖱 좌클릭: 반죽 붓기 → 팥 넣기 → 뒤집기\n🖱 우클릭(또는 X): 꺼내기   ESC: 돌아가기\n앞뒤 모두 황금색일 때 꺼내면 최고!';
-}
+function setHelp() {}   // 하단 조작 안내 바는 제거함
 
 function enterFirst() {
+  returnSpot.copy(player.position);
+  player.position.copy(sellerFloor);
+  customer.position.copy(customerWindow); customer.rotation.y = Math.PI;
+  camera.position.copy(FP_POS); camera.lookAt(FP_LOOK); camera.updateMatrixWorld(true);
+  dragging = false;
   mode = 'first'; player.visible = false; warm.intensity = 26; setHelp(); $('msg').style.display = 'none';
 }
 function exitFirst() {
+  player.position.copy(returnSpot); customer.position.copy(CUST_POS);
+  customer.rotation.y = Math.atan2(PLAZA.x - CUST_POS.x, PLAZA.z - CUST_POS.z);
+  camera.position.set(returnSpot.x + Math.sin(yaw)*Math.cos(pitch)*camDist,
+    1 + Math.sin(pitch)*camDist,returnSpot.z + Math.cos(yaw)*Math.cos(pitch)*camDist);
+  camera.lookAt(returnSpot.x,1.2,returnSpot.z);
   mode = 'third'; player.visible = true; warm.intensity = 14; hoverSlot = null; setHelp();
 }
 
 // ---------- 입력 ----------
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k] = true;
+  if (ui) { if (k === 'escape') { if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
   if (mode === 'third' && k === 'e') interact();
   if (mode === 'first') {
     if (k === 'escape') exitFirst();
@@ -757,45 +953,204 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+// 1인칭 마우스: 주전자 클릭=반죽 붓기 / 팥 그릇 드래그→반죽 위에 놓기 / 불판 드래그=돌리기 / 불판 클릭=굽기·뒤집기 / 우클릭=꺼내기
+let down = null, hoverTool = false, curKind = '';
+const cur = (n, x, y, fb) => `image-set(url(assets/ui/${n}_2x.png) 1.54x) ${x} ${y}, ${fb}`;   // 64px 이미지를 1.54배율로 → 약 1.3배 크기
+const CURSORS = { arrow: cur('pointer_a', 7, 4, 'auto'), point: cur('hand_point', 13, 4, 'pointer'), closed: cur('hand_closed', 21, 21, 'grabbing') };
+function setCursor(k) { if (k !== curKind) { curKind = k; renderer.domElement.style.cursor = CURSORS[k]; } }
+let kettleDrag = false, spoonDrag = false, carrySlot = null, lookX = 0, lookY = 0;
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 1, 8), new THREE.MeshBasicMaterial({ color: 0xf6e7a6 })), tipW = new THREE.Vector3();
+stream.visible = false; stream.userData.noOutline = true; scene.add(stream);
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitPt = new THREE.Vector3(), tmpV = new THREE.Vector3();
+function cursorOnPlane(h) { ray.setFromCamera(mouse, camera); dragPlane.constant = -(mold.position.y + h); return ray.ray.intersectPlane(dragPlane, hitPt); }
 renderer.domElement.addEventListener('mousedown', e => {
+  if (ui) return;
   if (mode === 'third') { dragging = true; return; }
-  if (!hoverSlot) return;
-  if (e.button === 0) clickSlot(hoverSlot);
-  else if (e.button === 2) takeOut(hoverSlot);
+  mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+  hoverSlot = pointedSlot();
+  if (e.button === 2) { if (hoverSlot) takeOut(hoverSlot); return; }
+  ray.setFromCamera(mouse, camera);
+  const lh = ray.intersectObjects(lids, false)[0];
+  if (lh) { down = { kind: 'lid', x: e.clientX, y: e.clientY, moved: false, slot: lh.object.userData.slot }; return; }
+  const t = ray.intersectObjects([pitcherHit, trayHit], false)[0];
+  down = { kind: t ? (t.object === pitcherHit ? 'kettle' : 'spoon') : 'plate', x: e.clientX, y: e.clientY, moved: false, slot: hoverSlot };
+  if (down.kind === 'kettle') kettleDrag = true;
+  if (down.kind === 'spoon') { spoonDrag = true; activeSpoon.visible = true; restSpoon.visible = false; }
 });
-addEventListener('mouseup', () => dragging = false);
+addEventListener('mouseup', e => {
+  dragging = false;
+  if (!down) return;
+  const d = down; down = null;
+  mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+  if (d.kind === 'kettle') kettleDrag = false;
+  else if (d.kind === 'lid') {
+    if (!d.moved) { const s = d.slot; s.open = !s.open; if (s.open && s.state === 'ready' && s.d[0] > 0.04) { const v = s.d[0]; setSlotState(s, 'cooking'); s.d = [v, v]; } }   // 뚜껑을 열면 붕어빵이 드러난다
+  }   // 뚜껑을 누르면 닫혔다 열렸다
+  else if (d.kind === 'spoon') {   // 숟가락을 반죽이 담긴 틀 위에서 놓으면 팥이 올라간다
+    spoonDrag = false; activeSpoon.visible = false; restSpoon.visible = true;
+    turn.worldToLocal(activeSpoon.getWorldPosition(tmpV));
+    let best = null, bd = 0.3; for (const s of slots) { const dd = Math.hypot(s.x - tmpV.x, s.z - tmpV.z); if (dd < bd) { bd = dd; best = s; } }
+    if (best && best.open && best.state === 'batter') setSlotState(best, 'bean');
+  } else if (d.kind === 'fish') {   // 다 구운 붕어빵을 선반 위에서 놓으면 선반으로 옮겨진다
+    const s = carrySlot; carrySlot = null; s.carry = false;
+    ray.setFromCamera(mouse, camera);
+    if (ray.intersectObject(shelfHit, false).length) takeOut(s); else if (s.group) s.group.position.set(s.x, s.group.position.y, s.z);
+  } else if (!d.moved) { if (d.slot) clickSlot(d.slot); }
+});
 addEventListener('contextmenu', e => e.preventDefault());
 // 휠/터치패드 핀치(ctrl+휠로 들어옴): 3인칭에서만 확대·축소
 addEventListener('wheel', e => {
+  if (e.target.closest && e.target.closest('#order')) return;   // 퀘스트 창 안에서는 목록 스크롤
   e.preventDefault();
-  if (mode === 'first') return;
+  if (mode === 'first' || ui) return;
   camDistTarget = THREE.MathUtils.clamp(camDistTarget + e.deltaY * (e.ctrlKey ? 0.03 : 0.006), 3.5, 16);
 }, { passive: false });
 addEventListener('mousemove', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (down) {
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) down.moved = true;
+    if (down.kind === 'plate' && down.moved) {
+      if (down.slot && down.slot.state === 'cooking') { down.kind = 'fish'; carrySlot = down.slot; carrySlot.carry = true; }   // 불판은 돌아가지 않음
+    }
+  }
   if (mode === 'third' && dragging) { yaw -= e.movementX * 0.005; pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.004, 0.15, 1.2); }
 });
 
-function nearStall() { return player.position.distanceTo(new THREE.Vector3(0, 0, -4.3)) < 2.4; }
-function nearCustomer() { return customer.visible && player.position.distanceTo(CUST_POS) < 2.2; }
+const stallEntrance = stallPoint(0, 0, 1.7);
+function nearStall() { return player.position.distanceTo(stallEntrance) < 2.4; }
+function nearNpc() { let best = null, bd = 2.4; for (const n of NPC_LIST) { const d = player.position.distanceTo(n.position); if (d < bd) { bd = d; best = n; } } return best; }
+function pointedSlot() {
+  ray.setFromCamera(mouse,camera);
+  const hit = ray.intersectObjects(slots.map(s => s.hit),false)[0];
+  return hit ? hit.object.userData.slot : null;
+}
+// ---------- 공통 UI: 퀘스트 상세 팝업 / 포기 확인 / 1인칭 NPC 대화 ----------
+let ui = null, talk = null, detailId = null;   // ui: null | 'detail' | 'talk' (열려 있으면 이동·다른 조작 잠금)
+const portraits = {};
+function portrait(id) {   // NPC 상반신을 한 번 찍어서 캐시 (상세 팝업 캐릭터 이미지)
+  if (portraits[id]) return portraits[id];
+  const n = NPC_LIST.find(o => o.userData.id === id); if (!n) return '';
+  const f = new THREE.Vector3(Math.sin(n.rotation.y), 0, Math.cos(n.rotation.y));
+  const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
+  cam.position.copy(n.position).addScaledVector(f, 2.2); cam.position.y = 1.2; cam.lookAt(n.position.x, 1.05, n.position.z);
+  const wasVis = player.visible, sp = skyGroup.position.clone(); player.visible = false; skyGroup.position.copy(cam.position);
+  renderer.render(scene, cam);
+  const cv = renderer.domElement, s = Math.min(cv.width, cv.height) * 0.8, out = document.createElement('canvas'); out.width = out.height = 128;
+  out.getContext('2d').drawImage(cv, (cv.width - s) / 2, (cv.height - s) / 2, s, s, 0, 0, 128, 128);
+  player.visible = wasVis; skyGroup.position.copy(sp);
+  return portraits[id] = out.toDataURL();
+}
+$('d-fish').src = fishIcon;
+const veil = $('veil'), detailEl = $('detail'), confirmEl = $('confirm'), talkEl = $('talk');
+function openDetail(id) {
+  if (ui) return;
+  const q = NPC_QUESTS[id], ok = tray.length >= q.n; ui = 'detail'; detailId = id;
+  $('d-img').src = portrait(id); $('d-name').textContent = q.dName; $('d-line').textContent = q.dLine;
+  $('d-req').textContent = `붕어빵 ${q.n}개를 만들어 전달해 주세요`; $('d-n').textContent = `${q.n}개`;
+  $('d-have').textContent = `${Math.min(tray.length, q.n)}/${q.n}`; $('d-state').textContent = ok ? '전달 가능' : '제작 중';
+  $('d-pay').textContent = q.reward.toLocaleString('ko-KR') + '원';
+  veil.hidden = detailEl.hidden = false; confirmEl.hidden = true;
+}
+function closeDetail() { veil.hidden = true; detailEl.hidden = confirmEl.hidden = true; ui = null; detailId = null; }
+function giveUp() {   // 포기: 목록에서 제거 → NPC 머리 위 !가 바로 다시 뜸. 만든 붕어빵·돈은 그대로, 보상 없음
+  const i = quests.indexOf(detailId); if (i < 0) return;
+  quests.splice(i, 1); delete questCool[detailId]; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
+}
+function acceptQuest(id) { if (quests.includes(id)) return; quests.push(id); say(`${NPC_QUESTS[id].name}의 주문을 받았어요!`, 2.5); updateHUD(); }
+function deliver(id) {
+  const q = NPC_QUESTS[id], i = quests.indexOf(id);
+  if (i < 0 || tray.length < q.n) return;   // 중복 보상 방지
+  const used = tray.splice(0, q.n), avg = used.reduce((a, b) => a + b, 0) / used.length;
+  money += q.reward;
+  const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 숯인데요… 😢';
+  say(`${word}  +${q.reward}원`, 3);
+  quests.splice(i, 1); questCool[id] = 25; updateHUD();
+}
+function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플레이어는 숨김
+  if (ui) return;
+  const id = n.userData.id, q = NPC_QUESTS[id], acc = quests.includes(id);
+  const ht = new THREE.Box3().setFromObject(n).max.y / 1.85;   // 키에 비례해서 카메라 거리·높이를 맞춤 (양은 작고 큰 양은 큼)
+  let pos = null;   // NPC 정면에서 시작해, 나무·소품이 시야를 가리면 옆쪽 각도로 비켜서 카메라 위치를 고른다
+  const head = new THREE.Vector3(n.position.x, 1.3, n.position.z), isNpc = o => { for (; o; o = o.parent) if (NPC_LIST.includes(o)) return true; return false; };
+  for (const off of [0, 0.3, -0.3, 0.6, -0.6]) {   // 정면 또는 살짝 옆에서만 (바스트샷)
+    const p = new THREE.Vector3(n.position.x + Math.sin(n.rotation.y + off) * 2.2 * ht, 1.05 * ht, n.position.z + Math.cos(n.rotation.y + off) * 2.2 * ht);
+    ray.set(head, p.clone().sub(head).normalize()); ray.camera = camera; ray.far = 2.4 * ht;
+    const blocked = ray.intersectObjects(scene.children, true).some(h => h.object.isMesh && !h.object.userData.isOutline && !isNpc(h.object));
+    ray.far = Infinity; if (!blocked && COLLIDERS.every(c => Math.hypot(p.x - c.x, p.z - c.z) > c.r + 0.5)) { pos = p; break; }
+  }
+  talk = { pos: pos || new THREE.Vector3(n.position.x + Math.sin(n.rotation.y) * 2.2 * ht, 1.05 * ht, n.position.z + Math.cos(n.rotation.y) * 2.2 * ht), look: new THREE.Vector3(n.position.x, 1.15 * ht, n.position.z) };
+  ui = 'talk'; player.visible = false;
+  $('t-name').textContent = q.dName; $('t-line').textContent = q.dLine;
+  const A = $('t-a'), B = $('t-b'), ok = tray.length >= q.n;
+  if (!acc) { A.textContent = '수락'; B.textContent = '거절'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; }
+  else { A.textContent = ok ? '전달' : `전달 (${tray.length}/${q.n})`; B.textContent = '닫기'; A.disabled = !ok; A.onclick = () => { deliver(id); endTalk(); }; }
+  B.onclick = endTalk; talkEl.hidden = false;
+}
+function endTalk() { talk = null; ui = null; player.visible = true; talkEl.hidden = true; }
+$('d-close').onclick = closeDetail; $('d-giveup').onclick = () => { confirmEl.hidden = false; };
+$('c-yes').onclick = giveUp; $('c-no').onclick = () => { confirmEl.hidden = true; };
+veil.addEventListener('mousedown', e => { if (e.target === veil && confirmEl.hidden) closeDetail(); });
+
 function interact() {
-  if (nearCustomer() && order) {
-    if (tray.length < order.n) { say(`붕어빵이 부족해요! (${tray.length}/${order.n})`); return; }
-    const used = tray.splice(0, order.n);
-    const avg = used.reduce((a, b) => a + b, 0) / used.length;
-    const pay = Math.round((300 + avg * 700) * used.length / 10) * 10;
-    money += pay;
-    const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 숯인데요… 😢';
-    say(`${word}  +${pay}원`, 3);
-    order = null; customer.visible = false; orderTimer = 2.5; updateHUD();
-  } else if (nearStall()) enterFirst();
+  if (ui) return;
+  const n = nearNpc();
+  if (n && (quests.includes(n.userData.id) || !(questCool[n.userData.id] > 0))) startTalk(n);
+  else if (nearStall()) enterFirst();
 }
 
 function clickSlot(s) {
-  if (s.state === 'empty') setSlotState(s, 'batter');
-  else if (s.state === 'batter') setSlotState(s, 'bean');
-  else if (s.state === 'bean') setSlotState(s, 'cooking');
-  else if (s.state === 'cooking' && s.flipT >= 1) { s.flip = 1 - s.flip; s.down = 1 - s.down; s.flipT = 0; }
+  if (s.state === 'empty') say('오른쪽 주전자를 끌어다 틀 위에서 반죽을 부어요', 1.5);
+  else if (s.state === 'batter') say('팥 통에서 숟가락을 끌어다 반죽 위에 놓아요', 1.5);
+  else if (s.state === 'bean') say('주전자로 반죽을 한 번 더 부어 덮어요', 1.5);
+}
+// 익은 붕어빵 연기: 하얀 연기가 폴폴, 너무 익으면 서서히 검게
+const SMOKE = [];
+for (let i = 0; i < 60; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false, opacity: 0 })); sp.visible = false; sp.userData = { life: 0, max: 1 }; scene.add(sp); SMOKE.push(sp); }
+function emitSmoke(s, dt) {
+  s.smokeT = (s.smokeT || 0) + dt; if (s.smokeT < 0.14) return; s.smokeT = 0;
+  const p = SMOKE.find(q => !q.visible); if (!p) return;
+  s.hit.getWorldPosition(p.position); p.position.x += (Math.random() - 0.5) * 0.3; p.position.z += (Math.random() - 0.5) * 0.2; p.position.y += 0.25;
+  const dark = Math.min(1, Math.max(0, (s.d[0] - 1.12) / 0.5)), c = 0.94 * (1 - dark) + 0.08 * dark; p.material.color.setRGB(c, c, c);
+  p.userData.life = 0; p.userData.max = 1.6 + Math.random() * 0.6; p.scale.setScalar(0.12); p.visible = true;
+}
+function updateBakeSmoke(dt) {
+  for (const p of SMOKE) if (p.visible) {
+    const u = p.userData; u.life += dt; const t = u.life / u.max; if (t >= 1) { p.visible = false; continue; }
+    p.position.y += dt * (0.35 + 0.2 * t); p.position.x += Math.sin(u.life * 3 + p.id) * dt * 0.05; p.scale.setScalar(0.12 + 0.4 * t); p.material.opacity = 0.75 * (1 - t) * Math.min(1, t * 6);
+  }
+}
+// 1인칭: 마우스에 따라 화면이 살짝 움직이고, 주전자·숟가락·구운 붕어빵이 마우스를 따라온다
+function updateFirstPerson(dt) {
+  updateBakeSmoke(dt);
+  const k = 1 - Math.pow(0.002, dt);
+  if (mode === 'first') { lookX += (-mouse.x * 0.35 - lookX) * k; lookY += (mouse.y * 0.2 - lookY) * k; }
+  // 주전자
+  let pouring = false, tx = KETTLE_HOME.x, ty = KETTLE_HOME.y, tz = KETTLE_HOME.z;
+  if (mode === 'first' && kettleDrag) { const p = cursorOnPlane(0.2); if (p) { mold.worldToLocal(tmpV.copy(p)); tx = tmpV.x - 0.5; ty = 0.42; tz = tmpV.z; } }
+  pitcher.position.x += (tx - pitcher.position.x) * k; pitcher.position.y += (ty - pitcher.position.y) * k; pitcher.position.z += (tz - pitcher.position.z) * k;
+  pitcher.updateMatrixWorld(true);
+  if (kettleDrag) {
+    turn.worldToLocal(spoutTip.getWorldPosition(tmpV));
+    let best = null, bd = 0.28; for (const s of slots) { const dd = Math.hypot(s.x - tmpV.x, s.z - tmpV.z); if (dd < bd) { bd = dd; best = s; } }
+    if (best && best.open && (best.state === 'empty' || best.state === 'bean')) {   // 빈 틀엔 첫 반죽, 팥 올린 틀엔 덮는 반죽
+      const second = best.state === 'bean';
+      pouring = true; best.fill = Math.min(1, (best.fill || 0) + dt * 0.9);
+      if (!best.pour) { const g = new THREE.Group(), bm = new THREE.Mesh(batterShape, batterMaterial); if (second) bm.scale.y = 1.8; g.add(bm); g.position.set(best.x, second ? 0.175 : 0.155, best.z); turn.add(g); best.pour = g; }
+      best.pour.scale.setScalar(0.25 + 0.75 * best.fill);
+      if (best.fill >= 1) setSlotState(best, second ? 'ready' : 'batter');
+    }
+  }
+  if (pouring) {   // 주둥이에서 틀로 떨어지는 반죽 줄기
+    spoutTip.getWorldPosition(tipW); const ty = turn.getWorldPosition(tmpV).y + 0.2, L = Math.max(0.02, tipW.y - ty), w = 1 + 0.25 * Math.sin(clock.elapsedTime * 30);
+    stream.position.set(tipW.x, ty + L / 2, tipW.z); stream.scale.set(w, L, w); stream.visible = true;
+  } else stream.visible = false;
+  const tilt = pouring ? -0.85 : kettleDrag ? -0.2 : 0;
+  pitcher.rotation.z += (tilt - pitcher.rotation.z) * k;
+  for (const s of slots) s.lid.rotation.z += ((s.open ? 2.7 * s.lidSign : 0) - s.lid.rotation.z) * k;   // 뚜껑 여닫기
+  // 숟가락
+  if (spoonDrag) { const p = cursorOnPlane(0.3); if (p) { mold.worldToLocal(tmpV.copy(p)); activeSpoon.position.set(tmpV.x, tmpV.y + 0.12, tmpV.z); } }
+  // 구운 붕어빵 들고 있기
+  if (carrySlot && carrySlot.group) { const p = cursorOnPlane(0.3); if (p) { turn.worldToLocal(tmpV.copy(p)); carrySlot.group.position.x = tmpV.x; carrySlot.group.position.z = tmpV.z; } }
 }
 function quality(d) { return Math.max(0, 1 - Math.abs(d - 1.0) / 0.7); }
 function takeOut(s) {
@@ -810,10 +1165,12 @@ function takeOut(s) {
 // ---------- 루프 ----------
 const clock = new THREE.Clock();
 const camTarget = new THREE.Vector3();
-const FP_POS = new THREE.Vector3(0, 2.15, -4.7), FP_LOOK = new THREE.Vector3(0, 1.15, -6.0);
+const FP_POS = stallPoint(0, 2.75, -2.2), FP_LOOK = stallPoint(0, 1.0, -0.2);   // 더 넓고 내려다보는 시점(불판 + 아래 팥 그릇 + 오른쪽 주전자)
+const sellerFloor = stallPoint(0, 0, -1.94), customerWindow = stallPoint(0.63, 0, 3.3);
+const returnSpot = new THREE.Vector3();
 const desired = new THREE.Vector3();
 
-setHelp(); newOrder();
+setHelp(); updateHUD();
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   let moving = false;
@@ -830,10 +1187,12 @@ function tick() {
   }
   p.needsUpdate = true;
 
-  if (mode === 'third') {
+  if (talk) { camera.position.copy(talk.pos); camera.lookAt(talk.look); }
+  else if (mode === 'third') {
     let mx = 0, mz = 0;
     if (keys['w'] || keys['arrowup']) mz -= 1; if (keys['s'] || keys['arrowdown']) mz += 1;
     if (keys['a'] || keys['arrowleft']) mx -= 1; if (keys['d'] || keys['arrowright']) mx += 1;
+    if (ui) mx = mz = 0;
     if (mx || mz) {
       const len = Math.hypot(mx, mz); mx /= len; mz /= len;
       const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -844,7 +1203,12 @@ function tick() {
     }
     // 충돌(카운터, 맵 경계)
     const pp = player.position;
-    if (Math.abs(pp.x) < 2.9 && pp.z < -4.8 && pp.z > -7.4) pp.z = pp.z > -6 ? -4.8 : -7.4;
+    const dxCart = pp.x - STALL.x, dzCart = pp.z - STALL.z;
+    const gapX = 2.9 - Math.abs(dxCart), gapZ = 1.4 - Math.abs(dzCart);
+    if (gapX > 0 && gapZ > 0) {
+      if (gapX < gapZ) pp.x = STALL.x + (dxCart >= 0 ? 2.9 : -2.9);
+      else pp.z = STALL.z + (dzCart >= 0 ? 1.4 : -1.4);
+    }
     const r = Math.hypot(pp.x, pp.z); if (r > 34) { pp.x *= 34 / r; pp.z *= 34 / r; }
     for (const c of COLLIDERS) { const dx = pp.x - c.x, dz = pp.z - c.z, dd = Math.hypot(dx, dz); if (dd < c.r) { pp.x = c.x + dx / dd * c.r; pp.z = c.z + dz / dd * c.r; } }
     // 카메라 (줌: camDist가 목표값을 부드럽게 따라가고, 멀리 볼수록 안개도 늘려서 먼 곳이 하얗게 안 날아감)
@@ -853,50 +1217,39 @@ function tick() {
     desired.set(pp.x + Math.sin(yaw) * Math.cos(pitch) * camDist, pp.y + 1 + Math.sin(pitch) * camDist, pp.z + Math.cos(yaw) * Math.cos(pitch) * camDist);
     camera.position.lerp(desired, 1 - Math.pow(0.0005, dt));
     camTarget.set(pp.x, 1.2, pp.z); camera.lookAt(camTarget);
-    if (!msgT) {
-      if (nearCustomer() && order) say('E: 손님에게 붕어빵 건네기', 0.1);
-      else if (nearStall()) say('E: 붕어빵 굽기 시작!', 0.1);
-    }
     if (msgT === 0) $('msg').style.display = 'none';
   } else {
-    camera.position.lerp(FP_POS, 1 - Math.pow(0.001, dt));
-    camera.lookAt(FP_LOOK);
-    ray.setFromCamera(mouse, camera);
-    const hits = ray.intersectObjects(slots.map(s => s.hit), false);
-    hoverSlot = hits.length ? hits[0].object.userData.slot : null;
+    camera.position.set(FP_POS.x - lookX * 0.3, FP_POS.y, FP_POS.z);
+    camera.lookAt(FP_LOOK.x + lookX, FP_LOOK.y + lookY, FP_LOOK.z);
+    hoverSlot = pointedSlot();
   }
 
-  // 굽기
+  // 굽기: 뚜껑이 닫혀 있는 동안에만 익는다(안 덮으면 타지 않음). 다 익으면 하얀 연기, 더 익히면 서서히 검은 연기
   for (const s of slots) {
+    const baking = !s.open && (s.state === 'ready' || s.state === 'cooking');
+    if (baking) s.d[0] = s.d[1] = s.d[0] + dt / 6;
+    if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(cookColor(s.d[0]));
     if (s.state === 'cooking') {
-      s.d[s.down] += dt / 6;
-      if (s.flipT < 1) s.flipT = Math.min(1, s.flipT + dt * 3);
-      const f = s.group, ud = f.userData;
-      const e = s.flipT, ang = (s.flip - (1 - e) * (s.flip ? 1 : -1)) * Math.PI;
-      f.rotation.x = s.flip === 1 ? Math.PI * (s.flipT < 1 ? s.flipT : 1) : Math.PI * (1 - (s.flipT < 1 ? s.flipT : 1));
-      f.position.y = 0.3 + Math.sin(Math.min(1, s.flipT) * Math.PI) * 0.35;
-      // 위쪽 면(top)은 flip=0일 때 d[0], 아래(bot)는 d[1]
-      ud.top.material.color.copy(cookColor(s.d[0]));
-      ud.tail2.material.color.copy(cookColor(s.d[0]));
-      ud.bot.material.color.copy(cookColor(s.d[1]));
-      ud.tail.material.color.copy(cookColor(s.d[1]));
-      if ((s.d[0] > 1.1 || s.d[1] > 1.1) && Math.random() < dt * 3) { /* 연기 효과 자리 */ }
+      const f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : 0.3; f.rotation.x = 0;
+      ud.top.material.color.copy(cookColor(s.d[0])); ud.tail2.material.color.copy(cookColor(s.d[0]));
+      ud.bot.material.color.copy(cookColor(s.d[1])); ud.tail.material.color.copy(cookColor(s.d[1]));
     }
+    if (baking && s.d[0] > 0.95) emitSmoke(s, dt);
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
-    else if (s.group) { /* 호버 강조 */ }
   }
-  // 호버 하이라이트(틀 구멍)
-  slots.forEach(s => s.hit.parent.children.forEach(() => { }));
-  renderer.domElement.style.cursor = mode === 'first' && hoverSlot ? 'pointer' : 'default';
+  if (mode === 'first') { ray.setFromCamera(mouse, camera); hoverTool = !down && ray.intersectObjects([pitcherHit, trayHit, ...lids], false).length > 0; }
+  setCursor(down || dragging ? 'closed' : (mode === 'first' && (hoverSlot || hoverTool)) ? 'point' : 'arrow');
 
   // 텍스트/주문
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { msgT = 0; $('msg').style.display = 'none'; } }
-  if (!order) { orderTimer -= dt; if (orderTimer <= 0) newOrder(); }
+  for (const k in questCool) if (questCool[k] > 0) questCool[k] -= dt;
   if (mode === 'third') warm.intensity = 14;
+  updateFirstPerson(dt);
+  updateBubble();
 
   village.update(dt, clock.elapsedTime, player, moving);
-  player.userData.update(dt, clock.elapsedTime, moving); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, false);
-  if (USE_BLOOM) composer.render(); else renderer.render(scene, camera);
+  player.userData.update(dt, clock.elapsedTime, moving); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, false); for (const p of PETS) p.userData.update(dt, clock.elapsedTime, false);
+  if (USE_BLOOM) { cavityPass.uniforms.tDepth.value = composer.readBuffer.depthTexture; cavityPass.uniforms.proj.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); cavityPass.uniforms.res.value.set(renderer.domElement.width, renderer.domElement.height); composer.render(); } else renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
 tick();

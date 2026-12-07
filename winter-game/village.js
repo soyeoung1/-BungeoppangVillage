@@ -64,7 +64,8 @@ export async function buildVillage(ctx) {
     if (!has(name)) return null;
     const g = kit[name].clone(true), s = (o.s ?? 1) * (o.fixed ? 1 : R(0.88, 1.14)), tilt = o.fixed ? 0 : R(-0.035, 0.035);
     g.scale.setScalar(s); g.position.set(x, o.y ?? 0, z); g.rotation.set(tilt, o.rot ?? R(0, Math.PI * 2), tilt * 0.7);
-    scene.add(g); if (o.out !== false) addKitOutline(g);
+    const NO_OUTLINE = /^(tree|bench|snowman|snow-|reindeer|lantern|candy-cane)/;   // 나무·벤치·눈사람·눈더미는 외곽선 없이 배경과 어우러지게
+    scene.add(g); if (o.out !== false && !NO_OUTLINE.test(name)) addKitOutline(g);
     if (o.collide) COLLIDERS.push({ x, z, r: o.collide * s });
     if (o.sway) sway.push({ g, ph: R(0, 6), amp: o.sway });
     return g;
@@ -88,10 +89,10 @@ export async function buildVillage(ctx) {
   const fallbackTree = (x, z, s) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s * 1.2); scene.add(g);
     const t = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.8, 8), mat(0x6b4a2b)); t.position.y = 0.4; g.add(t);
     for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.0 - i * 0.25, 1.3, 9), mat(0x2f6b4a)); c.position.y = 1.3 + i * 0.8; g.add(c);
-      const sn = new THREE.Mesh(new THREE.ConeGeometry(0.85 - i * 0.22, 0.9, 9), mat(0xf4f8ff)); sn.position.y = 1.55 + i * 0.8; g.add(sn); } return g; };
+      const sn = new THREE.Mesh(new THREE.ConeGeometry(0.85 - i * 0.22, 0.9, 9), mat(0xf4f8ff)); sn.position.y = 1.55 + i * 0.8; g.add(sn); } g.traverse(o => { if (o.isMesh) o.userData.noOutline = true; }); return g; };
 
   // 공통 판정
-  const KEEP = [[0, 1, 10.5], [0, -6, 5], [0, -24, 4.5], [0, 29.5, 6.5], [0, 24, 5.5], [3.4, 13, 1], [-3, 19, 1]];
+  const KEEP = [[0, 1, 10.5], [ctx.STALL.x, ctx.STALL.z, 8], [0, 29.5, 6.5], [0, 24, 5.5], [3.4, 13, 1], [-3, 19, 1]];
   const dPath = (x, z) => { let d = 1e9; for (const p of ROADPTS) { const e = Math.hypot(x - p[0], z - p[1]); if (e < d) d = e; } return d; };
   const dStream = (x, z) => { let d = 1e9; for (const p of STREAMPTS) { const e = Math.hypot(x - p[0], z - p[1]); if (e < d) d = e; } return d; };
   const nearHouse = (x, z, r) => HOUSES.some(h => Math.hypot(h.x - x, h.z - z) < r);

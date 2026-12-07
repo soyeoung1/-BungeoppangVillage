@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>붕어빵 마을 — 마을 배치도</title>
+<style>
+  body{margin:0;background:#2b2a3d;color:#3a3347;font-family:"Malgun Gothic",sans-serif;display:flex;gap:20px;padding:20px;flex-wrap:wrap;justify-content:center}
+  #wrap{background:#fff7ec;border-radius:18px;padding:12px;box-shadow:0 6px 24px #0006}
+  svg{width:min(88vh,92vw);height:min(88vh,92vw);display:block;border-radius:12px}
+  aside{background:#fff7ec;border-radius:18px;padding:18px 22px;width:400px;max-width:92vw;box-shadow:0 6px 24px #0006;font-size:14px;line-height:1.6}
+  h1{font-size:20px;margin:0 0 4px;color:#b5483d} h2{font-size:15px;margin:16px 0 4px;color:#b5483d;border-bottom:2px dotted #e8c9a8}
+  ol,ul{margin:4px 0;padding-left:20px} li{margin:2px 0}
+  .tag{display:inline-block;padding:0 7px;border-radius:9px;color:#fff;font-size:12px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px} td{padding:1px 4px;border-bottom:1px solid #eadcc8} td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  small{color:#8a7a70}
+</style>
+</head>
+<body>
+<div id="wrap"><svg id="map" viewBox="-38 -38 76 76"></svg></div>
+<aside>
+  <h1>🐟 붕어빵 마을 배치도</h1>
+  <small>위쪽 = 북(-z) / 단위 = 게임 좌표(m). 노점 (0,-6)과 기존 집 4채는 현재 코드 그대로 둔 배치입니다.</small>
+
+  <h2>이 배치가 "가득 찬 따뜻함"을 만드는 5가지</h2>
+  <ol>
+    <li><b>마을은 작게, 숲은 두껍게.</b> 걸어 다니는 반경 ≈ 22m만 마을로 꽉 채우고, 그 바깥 22~34m는 빽빽한 숲 + 얼어붙은 연못/개울로 막아서 "빈 땅"과 "투명 벽"이 안 느껴지게 해요.</li>
+    <li><b>중심이 하나.</b> 광장 한가운데 불 켜진 큰 트리, 그 북쪽 끝에 붕어빵 노점. 어디서든 노점의 주황 불빛과 굴뚝 연기가 길잡이가 돼요.</li>
+    <li><b>휘어진 길 + 8m마다 불빛.</b> 직선 격자 대신 구불구불한 눈길, 길마다 가로등/창문 불빛 웅덩이를 겹쳐서 어두운 구석이 없게.</li>
+    <li><b>한 장면에 3겹.</b> 가까이(벤치·우체통·장작) / 중간(집·상점) / 멀리(숲·산). 겹이 많을수록 꽉 찬 느낌.</li>
+    <li><b>도착 연출.</b> 남쪽 다리에서 시작 → 다리 위에선 작은 길만 보이다가 건너면 광장이 확 열려요. "새로운 세계에 들어왔다" 순간.</li>
+  </ol>
+
+  <h2>걷는 순서(감정선)</h2>
+  <ol>
+    <li>① 눈 덮인 다리 도착 — 멀리 노점 불빛만 보임</li>
+    <li>② 등불 길 따라 북쪽으로 (눈사람, 우체통 발견)</li>
+    <li>③ 광장이 열림 — 큰 트리, 벤치, 사람 있는 분위기</li>
+    <li>④ 정면 끝에 붕어빵 노점 (연기 + 따뜻한 빛)</li>
+    <li>⑤ 곁가지 길로 이웃집/상점 → 퀘스트 받으러</li>
+    <li>⑥ 더 가면 숲속 연못·언덕 (조용한 "나만의 장소")</li>
+  </ol>
+
+  <h2>구역 좌표 (코드에 옮길 값)</h2>
+  <table id="tbl"></table>
+
+  <h2>다음에 해볼 것</h2>
+  <ul>
+    <li>main.js에 이 좌표대로 <code>house()</code>, <code>lamp()</code>, 광장 트리, 다리, 연못 추가</li>
+    <li>숲 나무는 지금처럼 랜덤이되 <b>길·건물 근처는 피하도록</b> 거리 검사</li>
+    <li>맵 반경 40 → 36 정도로 줄이면 더 아늑해요</li>
+  </ul>
+</aside>
+
+<script>
+const NS='http://www.w3.org/2000/svg', M=document.getElementById('map');
+const el=(t,a={},p=M,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e};
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(7);
+function cr(p,n=10){const o=[];for(let i=0;i<p.length-1;i++){const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],d=p[Math.min(p.length-1,i+2)];
+  for(let k=0;k<n;k++){const t=k/n,t2=t*t,t3=t2*t;o.push([0,1].map(j=>.5*((2*b[j])+(-a[j]+c[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t2+(-a[j]+3*b[j]-3*c[j]+d[j])*t3)))}}
+  o.push(p[p.length-1]);return o}
+const D=pts=>pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(2)+' '+q[1].toFixed(2)).join(' ');
+
+// 바탕
+el('rect',{x:-40,y:-40,width:80,height:80,fill:'#c9d8ea'});
+el('circle',{cx:0,cy:0,r:36,fill:'#f3f8ff'});
+el('circle',{cx:0,cy:0,r:34,fill:'none',stroke:'#9db7d6','stroke-width':.15,'stroke-dasharray':'.8 .8'});
+
+// 개울 + 다리
+const stream=cr([[-37,26],[-20,22],[0,24],[20,21],[37,25]]);
+el('path',{d:D(stream),stroke:'#a9cdea','stroke-width':3.2,fill:'none','stroke-linecap':'round'});
+el('path',{d:D(stream),stroke:'#d6ecfb','stroke-width':2,fill:'none','stroke-linecap':'round'});
+el('rect',{x:-2.2,y:22,width:4.4,height:3.6,fill:'#9b6a3c',stroke:'#4a3220','stroke-width':.18,rx:.3});
+for(let i=-1.5;i<=1.5;i+=1)el('line',{x1:i,y1:22,x2:i,y2:25.6,stroke:'#6b4526','stroke-width':.12});
+
+// 연못
+el('ellipse',{cx:-24,cy:-8,rx:6,ry:4.2,fill:'#a9cdea',stroke:'#7aa6cc','stroke-width':.25});
+el('ellipse',{cx:-24.6,cy:-8.4,rx:3.4,ry:2,fill:'#d6ecfb',opacity:.8});
+el('rect',{x:-19.2,y:-8.8,width:2.6,height:1.1,fill:'#9b6a3c',stroke:'#4a3220','stroke-width':.12});
+
+// 길
+const paths={
+  main:  cr([[0,30],[0,25],[1.2,18],[0,10]]),
+  west:  cr([[-9,2],[-13,5],[-15.5,6.5]]),
+  east:  cr([[9,1],[13,3.5],[15,4.5]]),
+  nw:    cr([[-6,-8],[-9,-11],[-11,-12.5]]),
+  ne:    cr([[6,-8],[9,-11],[11.5,-12.5]]),
+  shop:  cr([[8.5,-3],[10.5,-5],[12,-5.5]]),
+  tea:   cr([[-8.5,-3],[-10.5,-5],[-12,-5.5]]),
+  hill:  cr([[0,-9],[-2,-14],[1,-19],[0,-23]]),
+  pond:  cr([[-9,-3],[-14,-8.5],[-18,-8.5]]),
+  snow:  cr([[11,6],[17,10],[23,10]]),
+  ring:  Array.from({length:49},(_,i)=>{const a=i/48*Math.PI*2;return[Math.cos(a)*11.5,Math.sin(a)*11.5+1]})
+};
+for(const k in paths){
+  const w=k==='main'?3.2:k==='ring'?2:1.8;
+  el('path',{d:D(paths[k]),stroke:'#e9d9c1',fill:'none','stroke-width':w+.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+  el('path',{d:D(paths[k]),stroke:'#f6ecd9',fill:'none','stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'});
+}
+// 광장
+el('circle',{cx:0,cy:1,r:9,fill:'#f6ecd9',stroke:'#e0c9a6','stroke-width':.3});
+el('circle',{cx:0,cy:1,r:6.2,fill:'none',stroke:'#e0c9a6','stroke-width':.18,'stroke-dasharray':'.6 .5'});
+
+// 불빛 웅덩이
+const glows=[];
+const lamp=(x,z)=>glows.push([x,z,6,'#ffd68a',.28]);
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2+.4;lamp(Math.cos(a)*11.5,Math.sin(a)*11.5+1)}
+[[-2.2,19],[2.2,15],[-2.2,27.5],[2.2,27.5]].forEach(p=>lamp(...p));
+glows.push([0,-6,9,'#ff9a3c',.38]); // 노점
+glows.push([0,1,7,'#ffe9a0',.35]);  // 트리
+const defs=el('defs');
+const gr=el('radialGradient',{id:'g'},defs);el('stop',{offset:0,'stop-color':'#fff','stop-opacity':1},gr);el('stop',{offset:1,'stop-color':'#fff','stop-opacity':0},gr);
+glows.forEach(([x,z,r,c,o])=>{ // 색은 마스크 대신 개별 그라데이션
+  const id='g'+Math.random().toString(36).slice(2);
+  const g=el('radialGradient',{id},defs);el('stop',{offset:0,'stop-color':c,'stop-opacity':o},g);el('stop',{offset:1,'stop-color':c,'stop-opacity':0},g);
+  el('circle',{cx:x,cy:z,r,fill:`url(#${id})`});
+});
+
+// 장애물 목록(나무 배치 거리 검사용)
+const keep=[];
+const addKeep=(x,z,r)=>keep.push([x,z,r]);
+const pathPts=[].concat(...Object.values(paths),stream);
+const bld=[ // x,z,ry,색,라벨,선택여부
+  [-16,4,1.4,'#e9c5c5','집A',0],[-12,-14,.2,'#f2d6a2','집B',0],[12,-14,-.2,'#c9e0c4','집C',0],[16,2,-1.4,'#c5d6e9','집D',0],
+  [14,-6,-1.57,'#ffd9a8','🛍 상점',0],[-14,-6,1.57,'#d9c5e9','🍵 찻집(선택)',1]
+];
+bld.forEach(b=>addKeep(b[0],b[1],5));
+addKeep(-24,-8,8);addKeep(0,1,10.5);addKeep(0,-6,5);addKeep(0,-24,4);addKeep(22,10,6);addKeep(0,28,3);
+
+// 나무
+let trees=0;
+for(let i=0;i<1400&&trees<210;i++){
+  const a=R()*Math.PI*2, r=Math.sqrt(R())*35;
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(r<14&&R()<.85)continue;                    // 마을 안쪽은 드물게
+  if(r<22&&R()<(22-r)/9*.6)continue;            // 22m 안쪽 점점 성기게
+  if(keep.some(k=>Math.hypot(x-k[0],z-k[1])<k[2]))continue;
+  if(pathPts.some(p=>Math.hypot(x-p[0],z-p[1])<2.6))continue;
+  const s=.9+R()*.7+(r>26?.3:0);
+  el('circle',{cx:x,cy:z,r:s,fill:'#2f6b4a',stroke:'#1d3f2c','stroke-width':.12});
+  el('circle',{cx:x-s*.25,cy:z-s*.25,r:s*.5,fill:'#fff',opacity:.9});
+  trees++;
+}
+// 광장 트리 / 언덕 큰 나무
+const bigTree=(x,z,s,lights)=>{
+  el('circle',{cx:x,cy:z,r:s,fill:'#2f6b4a',stroke:'#1d3f2c','stroke-width':.2});
+  el('circle',{cx:x,cy:z,r:s*.62,fill:'#3d8a5f'});
+  el('circle',{cx:x-s*.15,cy:z-s*.15,r:s*.28,fill:'#fff'});
+  if(lights)for(let i=0;i<12;i++){const a=i/12*Math.PI*2;el('circle',{cx:x+Math.cos(a)*s*.85,cy:z+Math.sin(a)*s*.85,r:.22,fill:['#ffd54a','#ff6b6b','#7ad7ff'][i%3]})}
+  el('text',{x,y:z+.4,'text-anchor':'middle','font-size':1.6},M,'⭐');
+};
+bigTree(0,1,2.6,true); bigTree(0,-24,3.4,false);
+
+// 건물
+bld.forEach(([x,z,ry,c,label,opt])=>{
+  const g=el('g',{transform:`translate(${x} ${z}) rotate(${-ry*180/Math.PI})`});
+  el('rect',{x:-2.5,y:-2,width:5,height:4,fill:c,stroke:'#2a2438','stroke-width':.18,rx:.25,'stroke-dasharray':opt?'.5 .3':'none'},g);
+  el('rect',{x:-2.1,y:-1.6,width:4.2,height:3.2,fill:'#b5483d',opacity:opt?.55:.9,rx:.2},g);
+  el('rect',{x:-1.3,y:-.9,width:2.6,height:1.8,fill:'#fff',opacity:.95,rx:.2},g);
+  el('rect',{x:-.45,y:1.55,width:.9,height:.5,fill:'#7a4b2a'},g); // 문(+z)
+  el('rect',{x:1.1,y:1.6,width:.6,height:.35,fill:'#ffe9a0'},g);
+  // 굴뚝 연기
+  [[-1.6,-1.2],[-1.9,-2.2],[-2.3,-3.1]].forEach(([dx,dz],i)=>el('circle',{cx:x+dx*.5+i*.2,cy:z+dz-.3,r:.35+i*.15,fill:'#fff',opacity:.7-i*.2}));
+  el('text',{x,y:z+4.4,'text-anchor':'middle','font-size':1.25,fill:'#3a3347','paint-order':'stroke',stroke:'#fff','stroke-width':.35},M,label);
+  lamp(x,z+3.5);
+});
+// 노점
+el('rect',{x:-2.8,y:-7,width:5.6,height:2.4,fill:'#d9453d',stroke:'#2a2438','stroke-width':.2,rx:.3});
+for(let i=-2;i<=2;i++)el('rect',{x:i*1.1-.25,y:-7,width:.5,height:2.4,fill:'#fff',opacity:.9});
+el('text',{x:0,y:-7.6,'text-anchor':'middle','font-size':1.6,'paint-order':'stroke',stroke:'#fff','stroke-width':.4,'font-weight':'bold',fill:'#b5483d'},M,'🐟 붕어빵 노점');
+[[-1.5,-8.6],[-.8,-9.6],[-1.4,-10.6]].forEach(([x,z],i)=>el('circle',{cx:x,cy:z,r:.4+i*.15,fill:'#fff',opacity:.8-i*.2}));
+
+// 손님/플레이어 자리, 눈사람, 소품
+el('circle',{cx:3.8,cy:-3.4,r:.55,fill:'#7bbf6a',stroke:'#2a2438','stroke-width':.12});
+el('text',{x:5,y:-3.2,'font-size':1,fill:'#3a3347'},M,'손님 자리');
+const prop=(x,z,t,l)=>{el('text',{x,y:z,'text-anchor':'middle','dominant-baseline':'middle','font-size':1.6},M,t);if(l)el('text',{x,y:z+1.9,'text-anchor':'middle','font-size':.95,'paint-order':'stroke',stroke:'#fff','stroke-width':.3},M,l)};
+prop(-6,7,'⛄');prop(21,9,'⛄','눈사람 놀이터');prop(23,11.5,'⛄');prop(24.5,8.5,'⛄');
+prop(-6.5,-1,'🪑');prop(6.5,-1,'🪑');prop(-6.5,4,'🪑');prop(6.5,4,'🪑');
+prop(-3,19,'📮');prop(3.4,13,'🪵');prop(-17,2,'📦');prop(-10,-12,'🪵');
+prop(0,-21.5,'🪑','전망 언덕');prop(-21,-7.5,'⛸','얼음 연못');
+prop(0,29.2,'🧍','');
+// 시작점 + 시선
+el('path',{d:'M0 27 L0 -4',stroke:'#e06a3a','stroke-width':.18,'stroke-dasharray':'.7 .5',fill:'none'});
+el('polygon',{points:'0,-4.6 -.5,-3.5 .5,-3.5',fill:'#e06a3a'});
+el('text',{x:2.2,y:30.6,'font-size':1.3,fill:'#b5483d','font-weight':'bold','paint-order':'stroke',stroke:'#fff','stroke-width':.4},M,'시작(스폰) · 다리 건너편');
+el('text',{x:5.5,y:23.9,'font-size':1.1,'paint-order':'stroke',stroke:'#fff','stroke-width':.3},M,'눈 쌓인 나무다리');
+el('text',{x:2.3,y:14,'font-size':1.0,fill:'#e06a3a','paint-order':'stroke',stroke:'#fff','stroke-width':.3},M,'← 첫 시선: 노점 불빛');
+
+// 구역 이름
+const zone=(x,z,rx,ry,c,t,bot)=>{el('ellipse',{cx:x,cy:z,rx,ry,fill:c,opacity:.13,stroke:c,'stroke-width':.2,'stroke-dasharray':'1 .7'});el('text',{x,y:bot?z+ry-.6:z-ry+1.5,'text-anchor':'middle','font-size':1.5,'font-weight':'bold',fill:c,'paint-order':'stroke',stroke:'#fff','stroke-width':.4},M,t)};
+zone(0,1,10.5,10.5,'#d98a1f','중앙 광장',1);
+zone(-11,-11,9,8,'#8a5bb5','주택가 서');
+zone(13,-11,9,8,'#3a8a5f','상점가·주택 동');
+zone(0,-25,8,5,'#3a6fb5','조용한 언덕');
+zone(-25,-8,8,6,'#3a6fb5','연못');
+zone(23,10,6,5,'#d9453d','놀이터');
+el('text',{x:-30,y:-24,'font-size':2,fill:'#2f6b4a','font-weight':'bold','paint-order':'stroke',stroke:'#fff','stroke-width':.5},M,'🌲 숲 띠 (22~34m)');
+el('text',{x:-37,y:-36.2,'font-size':1.1,fill:'#fff'},M,'북쪽 먼 배경: 눈 덮인 산 실루엣 (맵 밖 이미지/큰 원뿔)');
+
+// 표
+const rows=[['노점 (붕어빵)','0, -6'],['광장 중심 트리','0, 1'],['집A / 집D','-16,4 / 16,2'],['집B / 집C','-12,-14 / 12,-14'],
+ ['상점 (레시피·포장지·옷)','14, -6'],['찻집(선택)','-14, -6'],['얼음 연못','-24, -8'],['전망 언덕 큰 나무','0, -24'],
+ ['눈사람 놀이터','22, 10'],['다리 / 개울','0, 24'],['스폰','0, 29']];
+const tb=document.getElementById('tbl');rows.forEach(r=>{const tr=el('tr',{},tb);el('td',{},tr,r[0]);el('td',{},tr,r[1])});
+</script>
+</body>
+</html>

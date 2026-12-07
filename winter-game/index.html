@@ -4,25 +4,87 @@
 <meta charset="utf-8">
 <title>겨울 붕어빵 가게</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f2;font-family:'Malgun Gothic',sans-serif}
-  canvas{display:block}
-  #hud{position:fixed;left:0;top:0;right:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000a}
-  #top{display:flex;justify-content:space-between;padding:12px 18px;font-size:20px}
-  #msg{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:#000a;color:#fff;padding:10px 20px;border-radius:12px;font-size:18px;display:none}
-  #order{position:fixed;right:18px;top:60px;background:#fffd;color:#333;padding:10px 16px;border-radius:14px;font-size:17px;text-shadow:none;display:none}
-  #help{position:fixed;left:18px;bottom:14px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000;white-space:pre-line}
-  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#16233f;color:#fff;font-size:26px;z-index:50;letter-spacing:1px}
-  #cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff8;display:none}
+@font-face{font-family:"Dunggeunmiso";src:url(assets/fonts/Dunggeunmiso-R.otf);font-weight:400;font-display:block}
+@font-face{font-family:"Dunggeunmiso";src:url(assets/fonts/Dunggeunmiso-B.otf);font-weight:700;font-display:block}
+:root{--ink:#35231c;--gold:#e7bf77;--edge:#6e4729;--ivory:#fff2ce;--serif:"Dunggeunmiso","Dunggeunmiso","Malgun Gothic",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f2;font-family:"Dunggeunmiso","Malgun Gothic",sans-serif;cursor:image-set(url(assets/ui/pointer_a_2x.png) 1.54x) 7 4,auto}
+canvas{display:block}
+#hud,#help,#msg{position:fixed;z-index:5;pointer-events:none}
+#hud{top:clamp(10px,2.4vh,20px);left:clamp(10px,1.7vw,24px);display:grid;justify-items:start;gap:9px;color:var(--ink)}
+#purse{display:flex;align-items:center;gap:9px;min-width:105px;padding:3px 14px 3px 5px;color:var(--ivory);border:1px solid #f1cb84;border-radius:20px 7px 7px 20px;background:linear-gradient(#5d4431,#34241e);box-shadow:inset 0 0 0 2px #73563c,0 2px 5px #22181170}
+.coin{display:grid;place-items:center;width:25px;height:25px;border:2px solid #ffe5a0;border-radius:50%;background:linear-gradient(135deg,#ffdf7e,#dc9335);box-shadow:inset 0 0 0 2px #ba782e,0 1px 2px #201714}
+.coin:after{content:"";width:6px;height:9px;transform:skew(-10deg);background:#8e5829;border:1px solid #ffda76}
+#money{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+#order{width:min(300px,calc(100vw - 24px));pointer-events:auto;border-style:solid;border-width:14px;border-image:url(assets/ui/panel_brown_dark.png) 20 fill/14px stretch;filter:drop-shadow(0 3px 6px #22170f80)}
+.quest-head{display:flex;align-items:center;gap:9px;margin:-4px 0 6px;color:#ffebbe;font:700 15px var(--serif);letter-spacing:.06em}
+.quest-head:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#c49660,transparent)}
+.seal{width:13px;height:18px;background:linear-gradient(90deg,#9b3d35,#b95746);border-top:2px solid #e3bd76;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+#quest-list{max-height:min(48vh,420px);overflow-y:auto;margin:0 -6px;padding:0 6px;scrollbar-width:thin;scrollbar-color:#b98a4e #3a2a20}
+.q-empty{padding:18px 6px;text-align:center;color:#e8cf9d;font-size:14px}
+.q-card{border-style:solid;border-width:12px;border-image:url(assets/ui/panel_brown.png) 20 fill/12px stretch;margin-bottom:6px;padding:0 2px;color:var(--ink)}
+.q-top{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}.q-top span{font-size:12px;color:#7a5a3a}
+.q-card.ready .q-top span{color:#2f6a24;font-weight:700}
+.q-line{margin:5px 0 7px;font-size:12px;color:#5a4028}
+.q-mid{display:flex;align-items:center;gap:10px}.q-mid img{width:58px;height:44px;object-fit:contain}
+.q-info{flex:1;display:flex;flex-direction:column;align-items:flex-end}.q-info strong{align-self:flex-start;font:700 17px var(--serif)}.q-info em{font:700 15px "Dunggeunmiso","Malgun Gothic",sans-serif;font-style:normal}
+.q-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid #c9a56f;font-size:13px}
+.q-pay{display:flex;align-items:center;gap:6px;color:#9a6416;font-weight:700;font-size:15px}.q-pay .coin{width:18px;height:18px}
+.q-pay .coin:after{width:4px;height:6px}
+#help,#msg{background:linear-gradient(110deg,#30261fee,#44352be8);color:var(--ivory);border:1px solid #c5a36e;border-radius:5px;box-shadow:0 2px 6px #21191050}
+#help{left:clamp(10px,1.7vw,24px);bottom:12px;max-width:calc(100vw - 28px);display:flex;gap:4px 13px;flex-wrap:wrap;align-items:center;padding:6px 10px;font-size:12px}
+#help span{white-space:nowrap}kbd{font:700 .92em "Dunggeunmiso","Malgun Gothic",sans-serif;color:#ffdf9b;margin-right:4px}
+#msg{left:50%;bottom:85px;transform:translateX(-50%);max-width:85vw;width:max-content;padding:7px 16px;text-align:center;font-size:14px;display:none}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#16233f;color:#fff;font-size:24px;z-index:50}
+@media(max-height:480px){#hud{gap:5px}#help{bottom:6px}#msg{bottom:64px}}
+.qmark{display:block}
+
+#veil{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#0a0814a6}
+#veil[hidden],#talk[hidden],.pop[hidden]{display:none}
+.pop{grid-area:1/1;width:min(330px,92vw);color:var(--ink);border-style:solid;border-width:14px;border-image:url(assets/ui/panel_brown.png) 20 fill/14px stretch;padding:0 4px 2px}
+.pop header{display:flex;justify-content:center;position:relative;padding-bottom:6px;border-bottom:1px solid #b99359;font:700 17px var(--serif)}
+#d-close{position:absolute;right:-6px;top:-8px;width:26px;height:26px;border:0;background:none;font:700 18px var(--serif);color:var(--ink);cursor:inherit}
+.d-npc{display:flex;gap:10px;align-items:center;margin:10px 0 4px}.d-npc img{width:64px;height:64px;border-radius:8px;background:#e9d2a0;object-fit:cover}
+.d-npc b{display:block;min-height:20px;font:700 15px var(--serif)}.d-npc p{margin:3px 0 0;min-height:18px;font-size:13px;color:#5a4028}
+#d-req{margin:8px 0;font-size:14px}.d-item{display:flex;align-items:center;gap:12px;margin:4px 0 10px}.d-item img{width:84px;height:63px;object-fit:contain}.d-item strong{font:700 22px var(--serif)}
+.d-row{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid #d6b982;font-size:14px}
+button.btn,#d-giveup,#c-yes,#c-no,#t-a,#t-b{font:700 15px "Dunggeunmiso","Malgun Gothic",sans-serif;color:#fff7e0;border:0;border-radius:6px;padding:8px 18px;cursor:inherit;background:#8a6a45;box-shadow:inset 0 -3px 0 #0003}
+#d-giveup{display:block;width:100%;margin-top:10px;background:#b6675a}
+#confirm{text-align:center}#confirm p{margin:8px 0 12px;font:700 15px var(--serif)}#confirm div{display:flex;gap:10px;justify-content:center}
+#c-yes{background:#b6675a}#c-no{background:#8a6a45}
+#talk{position:fixed;left:0;right:0;bottom:4vh;z-index:30;display:flex;justify-content:center;pointer-events:none}
+.t-box{position:relative;pointer-events:auto;width:min(1000px,96vw);min-height:180px;border-style:solid;border-width:16px;border-image:url(assets/ui/panel_brown.png) 20 fill/16px stretch;color:var(--ink);padding:0 6px}
+#t-name{position:absolute;left:-6px;top:-48px;min-width:130px;min-height:34px;padding:6px 18px;border-radius:7px;background:#6e4a30;color:#fff2ce;font:700 17px var(--serif);box-shadow:inset 0 0 0 2px #a8804f}
+#t-line{margin:6px 0 14px;min-height:64px;font-size:19px}.t-btns{display:flex;gap:10px;justify-content:flex-end}
+#t-a,#t-b{font-size:17px;padding:9px 24px}
+#t-a{background:#7f8f5a}#t-b{background:#bfae93;color:#4a3a28}#t-a:disabled{background:#a9a28f;color:#e6e0d0}
+.q-card{cursor:inherit}
 </style>
 </head>
 <body>
 <div id="loading">마을 불러오는 중...</div>
-<div id="hud">
-  <div id="top"><div id="money">💰 0원</div><div id="inv">🐟 쟁반: 0개</div></div>
+<aside id="hud" aria-label="게임 정보">
+  <div id="purse" aria-label="보유 현금"><i class="coin" aria-hidden="true"></i><span id="money">0원</span></div>
+  <section id="order" aria-labelledby="quest-heading">
+    <header class="quest-head" id="quest-heading"><i class="seal" aria-hidden="true"></i>받은 주문</header>
+    <div id="quest-list"></div>
+  </section>
+</aside>
+<div id="veil" hidden>
+  <section id="detail" class="pop" hidden>
+    <header><span>붕어빵 주문</span><button id="d-close" aria-label="닫기">✕</button></header>
+    <div class="d-npc"><img id="d-img" alt=""><div><b id="d-name"></b><p id="d-line"></p></div></div>
+    <p id="d-req"></p>
+    <div class="d-item"><img id="d-fish" alt=""><strong id="d-n"></strong></div>
+    <div class="d-row"><span>보유 수량</span><b id="d-have"></b></div>
+    <div class="d-row"><span>진행 상태</span><b id="d-state"></b></div>
+    <div class="d-row"><span>보상</span><b id="d-pay"></b></div>
+    <button id="d-giveup">퀘스트 포기</button>
+  </section>
+  <section id="confirm" class="pop" hidden><p>정말 이 퀘스트를 포기하시겠습니까?</p><div><button id="c-yes">확인</button><button id="c-no">취소</button></div></section>
 </div>
-<div id="order"></div>
+<div id="talk" hidden><div class="t-box"><span id="t-name"></span><p id="t-line"></p><div class="t-btns"><button id="t-a"></button><button id="t-b"></button></div></div></div>
 <div id="msg"></div>
-<div id="help"></div>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}
 </script>

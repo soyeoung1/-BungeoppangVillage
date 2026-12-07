@@ -14,12 +14,16 @@
     "files": [
       "index.html",
       "main.js",
-      "characters.js",
+      "chars3d.js",
       "audio.js",
       "save.js",
       "village.js",
       "decor.js",
       "assets/holiday/*.glb",
+      "assets/ui/*.png",
+      "assets/characters/**/*",
+      "assets/fonts/*.otf",
+      "assets/sky/*.png",
       "electron-main.js",
       "vendor/**/*",
       "package.json"

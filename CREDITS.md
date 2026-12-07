@@ -15,3 +15,15 @@
 
 ## 라이브러리
 - three.js r160 (MIT) — `winter-game/vendor/`
+
+## UI·커서: Kenney UI Pack Adventure / Cursor Pack
+- 작가: Kenney (www.kenney.nl), 라이선스: CC0 1.0
+- 위치: `winter-game/assets/ui/` (퀘스트 창 패널 `panel_brown*.png`, 마우스 커서 `pointer_a`, `hand_point`, `hand_closed`)
+
+## 캐릭터: Unity Asset Store (My Assets에서 받은 FBX/텍스처만 사용)
+- RPG Tiny Hero Duo (히어로 2종, 무기·방패 제외), Little Ghost LP (유령 2종, 모자 색만 변경), Cozy Sheep (양, 눈 하이라이트 제거), Snow Girl (눈 소녀 2종)
+- 위치: `winter-game/assets/characters/` — 사용 전 각 에셋의 라이선스 조건 확인 필요
+
+## 셰이더·하늘: Unity Asset Store
+- Cavitoon (DanilBond): 화면 굴곡(cavity) 아이디어를 three.js 후처리로 다시 구현 (`winter-game/main.js`의 `cavityPass`) — 에셋 파일 자체는 사용하지 않음
+- FREE Skybox Extended Shader (BOXOPHOBIC): 포함된 Night Sky 큐브맵에서 별만 뽑아 작은 이미지 6장으로 변환 (`winter-game/assets/sky/star_*.png`)

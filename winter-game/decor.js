@@ -47,7 +47,7 @@ export async function buildDecor(v, ctx) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.3, 0.6), mat(0xd9453d)); box.position.y = 1.1;
     const flag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.2), mat(0xffd23f)); flag.position.set(0.31, 1.3, 0);
     const snow = new THREE.Mesh(ballGeo, snowMat); snow.scale.set(0.34, 0.07, 0.36); snow.position.y = 1.27; snow.userData.noOutline = true;
-    g.add(box, flag, snow); COLLIDERS.push({ x, z, r: 0.3 }); return g;
+    g.add(box, flag, snow); g.traverse(o => { if (o.isMesh) o.userData.noOutline = true; }); COLLIDERS.push({ x, z, r: 0.3 }); return g;
   }
   function fenceLine(x1, z1, x2, z2) {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.1)), a = Math.atan2(z2 - z1, x2 - x1);
@@ -108,38 +108,38 @@ export async function buildDecor(v, ctx) {
     
   }
 
-  // ───────── 노점 주변 (0,-6): 전구줄·양말·화환·장식을 달아 따뜻하게 ─────────
+  // ───────── 전망 언덕 노점 주변: 전구줄·양말·화환·장식을 달아 따뜻하게 ─────────
   {
     const lt = ['lights-colored', 'lights-green', 'lights-red', 'lights-colored', 'lights-red', 'lights-green'];
-    lt.forEach((n, i) => prop(n, -2.6 + i * 1.04, -4.64, { s: 1.05, y: 3.47, fixed: true, rot: 0, out: false }));
-    [[-1.9, 'sock-red-cane'], [-0.6, 'sock-green'], [0.7, 'sock-red'], [1.9, 'sock-green-cane']].forEach(([x, n]) => prop(n, x, -4.6, { s: 1.15, y: 2.78, fixed: true, rot: 0 }));
+    lt.forEach((n, i) => prop(n, -2.6 + i * 1.04, (ctx.STALL.z + 1.36), { s: 1.05, y: 3.47, fixed: true, rot: 0, out: false }));
+    [[-1.9, 'sock-red-cane'], [-0.6, 'sock-green'], [0.7, 'sock-red'], [1.9, 'sock-green-cane']].forEach(([x, n]) => prop(n, x, (ctx.STALL.z + 1.4), { s: 1.15, y: 2.78, fixed: true, rot: 0 }));
     for (const s of [-1, 1]) {
-      prop('wreath-decorated', s * 2.42, -5.15, { s: 1.5, y: 2.1, fixed: true, rot: 0, out: false });
-      hang('lantern-hanging', s * 2.7, 3.78, -4.8, 1.3, 0.05);
-      glow(scene, s * 2.7, 3.55, -4.5, 3, 0.7);
+      prop('wreath-decorated', s * 2.42, (ctx.STALL.z + 0.85), { s: 1.5, y: 2.1, fixed: true, rot: 0, out: false });
+      hang('lantern-hanging', s * 2.7, 3.78, (ctx.STALL.z + 1.2), 1.3, 0.05);
+      glow(scene, s * 2.7, 3.55, (ctx.STALL.z + 1.5), 3, 0.7);
     }
-    ['snowflake-a', 'snowflake-b', 'snowflake-c', 'snowflake-b'].forEach((n, i) => hang(n, -2.1 + i * 1.4, 3.62, -4.66, 1.6, 0.18, -0.35));
+    ['snowflake-a', 'snowflake-b', 'snowflake-c', 'snowflake-b'].forEach((n, i) => hang(n, -2.1 + i * 1.4, 3.62, (ctx.STALL.z + 1.34), 1.6, 0.18, -0.35));
     // 카운터 위
     const cy = 1.08;
-    prop('nutcracker', -2.2, -6.3, { s: 0.85, y: cy, fixed: true, rot: 0.1 });
-    prop('hanukkah-menorah-candles', -1.65, -5.5, { s: 1.0, y: cy, fixed: true, rot: 0 });
-    prop('kwanzaa-kinara', 1.9, -6.3, { s: 1.0, y: cy, fixed: true, rot: 0 });
-    prop('kwanzaa-kikombe', 1.6, -5.45, { s: 1.6, y: cy, fixed: true });
-    prop('hanukkah-dreidel', -2.3, -5.45, { s: 1.6, y: cy, fixed: true });
-    prop('hanukkah-menorah', 2.35, -5.6, { s: 0.9, y: cy, fixed: true, rot: 0 });
-    prop('gingerbread-man', 1.0, -5.5, { s: 1.5, y: cy, fixed: true, rot: 0.15 });
-    prop('gingerbread-woman', -1.0, -5.45, { s: 1.5, y: cy, fixed: true, rot: -0.15 });
-    prop('candy-cane-red', 2.6, -5.0, { s: 1.5, y: cy, rot: 0.6 }); prop('candy-cane-green', -2.6, -5.1, { s: 1.5, y: cy, rot: -0.4 });
+    prop('nutcracker', -2.2, (ctx.STALL.z - 0.3), { s: 0.85, y: cy, fixed: true, rot: 0.1 });
+    prop('hanukkah-menorah-candles', -1.65, (ctx.STALL.z + 0.5), { s: 1.0, y: cy, fixed: true, rot: 0 });
+    prop('kwanzaa-kinara', 1.9, (ctx.STALL.z - 0.3), { s: 1.0, y: cy, fixed: true, rot: 0 });
+    prop('kwanzaa-kikombe', 1.6, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true });
+    prop('hanukkah-dreidel', -2.3, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true });
+    prop('hanukkah-menorah', 2.35, (ctx.STALL.z + 0.4), { s: 0.9, y: cy, fixed: true, rot: 0 });
+    prop('gingerbread-man', 1.0, (ctx.STALL.z + 0.5), { s: 1.5, y: cy, fixed: true, rot: 0.15 });
+    prop('gingerbread-woman', -1.0, (ctx.STALL.z + 0.55), { s: 1.5, y: cy, fixed: true, rot: -0.15 });
+    prop('candy-cane-red', 2.6, (ctx.STALL.z + 1), { s: 1.5, y: cy, rot: 0.6 }); prop('candy-cane-green', -2.6, (ctx.STALL.z + 0.9), { s: 1.5, y: cy, rot: -0.4 });
     // 바닥
-    ['present-a-cube', 'present-b-round', 'present-a-rectangle'].forEach((n, i) => prop(n, -3.5 + i * 0.35, -4.4 - i * 0.4, { s: 2.0 + i * 0.1 }));
-    ['present-b-cube', 'present-a-round'].forEach((n, i) => prop(n, 3.5 + i * 0.4, -4.5 - i * 0.2, { s: 2.1 }));
-    prop('present-b-rectangle', 3.9, -4.1, { s: 1.5, y: 0.55 + 0.0 });
-    woodPile(-3.7, -7.3, 0.1); woodPile(3.8, -7.4, -0.2);
-    prop('candy-cane-red', -3.1, -3.9, { s: 2.2 }); prop('candy-cane-green', 3.2, -3.8, { s: 2.2 });
-    snowballs(-4.4, -5.0, 3); snowballs(4.5, -5.4, 3); drift(-4.4, -7, 3.5); drift(4.5, -7.2, 3.5); drift(0, -8.4, 7, 0, 0.3);
+    ['present-a-cube', 'present-b-round', 'present-a-rectangle'].forEach((n, i) => prop(n, -3.5 + i * 0.35, (ctx.STALL.z + 1.6) - i * 0.4, { s: 2.0 + i * 0.1 }));
+    ['present-b-cube', 'present-a-round'].forEach((n, i) => prop(n, 3.5 + i * 0.4, (ctx.STALL.z + 1.5) - i * 0.2, { s: 2.1 }));
+    prop('present-b-rectangle', 3.9, (ctx.STALL.z + 1.9), { s: 1.5, y: 0.55 + 0.0 });
+    woodPile(-3.7, (ctx.STALL.z - 1.3), 0.1); woodPile(3.8, (ctx.STALL.z - 1.4), -0.2);
+    prop('candy-cane-red', -3.1, (ctx.STALL.z + 2.1), { s: 2.2 }); prop('candy-cane-green', 3.2, (ctx.STALL.z + 2.2), { s: 2.2 });
+    snowballs(-4.4, (ctx.STALL.z + 1), 3); snowballs(4.5, (ctx.STALL.z + 0.6), 3); drift(-4.4, (ctx.STALL.z - 1), 3.5); drift(4.5, (ctx.STALL.z - 1.2), 3.5); drift(0, (ctx.STALL.z - 2.4), 7, 0, 0.3);
     // 순록 + 썰매
-    prop('reindeer', -4.8, -2.4, { s: 1.7, collide: 0.5, rot: faceTo(-4.8, -2.4, 0, 1) + 0.3 });
-    prop('sled-long', -6.6, -3.6, { s: 2.0, rot: 0.5, collide: 0.5 }); prop('present-b-cube', -6.6, -3.5, { s: 1.5, y: 0.5 }); prop('present-a-round', -6.35, -3.9, { s: 1.4, y: 0.5 });
+    prop('reindeer', -4.8, (ctx.STALL.z + 3.6), { s: 1.7, collide: 0.5, rot: faceTo(-4.8, (ctx.STALL.z + 3.6), 0, 1) + 0.3 });
+    prop('sled-long', -6.6, (ctx.STALL.z + 2.4), { s: 2.0, rot: 0.5, collide: 0.5 }); prop('present-b-cube', -6.6, (ctx.STALL.z + 2.5), { s: 1.5, y: 0.5 }); prop('present-a-round', -6.35, (ctx.STALL.z + 2.1), { s: 1.4, y: 0.5 });
     prop('festivus-pole', 8.7, 6.9, { s: 1.8, collide: 0.3 }); snowballs(8.0, 6.2, 3);
   }
 
@@ -156,12 +156,32 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 전망 언덕 (0,-24): 큰 나무 + 벤치 + 눈더미 + 썰매 ─────────
   {
-    mound(0, -24, 7.5, 1.7);
-    prop('tree-snow-b', 0, -25.5, { s: 5.4, collide: 0.3, sway: 0.01 });
-    prop('bench', 0, -21.6, { s: 1.8, rot: Math.PI, fixed: true, collide: 0.45 }); prop('bench-short', 2.6, -22.4, { s: 1.8, rot: Math.PI + 0.4, fixed: true });
-    prop('sled', -2.7, -22.6, { s: 2.0, rot: 0.9 }); prop('sled-long', 3.4, -24.5, { s: 2.0, rot: -0.5 });
-    [[-3.5, -26], [3.8, -27], [-1.5, -21], [2.3, -20.5]].forEach(([x, z]) => { prop('snow-pile', x, z, { s: 2.8 }); drift(x, z, 3); });
-    snowballs(-1.8, -23.2, 4); snowballs(1.2, -22.8, 3); prop('rocks-medium', 5.2, -26.5, { s: 1.3 });
+    const { x, z } = ctx.STALL;
+    mound(x - 3, z - 6, 4.4, 1.4);
+    prop('tree-snow-b', x - 4.2, z - 6, { s: 4.6, y: 0.94, fixed: true, sway: 0.01 });
+    prop('bench', x + 5.6, z - 2.5, { s: 1.8, rot: -0.6, fixed: true, collide: 0.45 });
+    prop('sled', x + 6.8, z - 4.5, { s: 1.6, rot: -0.5 });
+    drift(x + 6.3, z - 5.2, 2.8); snowballs(x - 6, z - 4, 3);
+
+  }
+
+  // ───────── 가까운 배경층: 마을 둘레의 낮은 눈 언덕 · 바위 · 눈 쌓인 돌담 · 울타리 (이동 경계 r=34를 자연스럽게 가림) ─────────
+  {
+    const N = 26;
+    for (let i = 0; i < N; i++) { const a = (i + R(-0.3, 0.3)) / N * Math.PI * 2, r = R(39, 45); mound(Math.cos(a) * r, Math.sin(a) * r, R(8, 14), R(2.6, 4.4)); }
+    // 돌담: 박스 + 눈 얹은 덮개를 인스턴싱 (일부 구간은 나무 울타리로)
+    const boxG = new THREE.BoxGeometry(2.1, 1, 0.6), capG = new THREE.SphereGeometry(1, 10, 6), WN = 120, wallM = [], capM = [], fenceM = [], tmp = new THREE.Matrix4();
+    for (let i = 0; i < WN; i++) {
+      const a = i / WN * Math.PI * 2, r = 35.6 + R(-0.25, 0.25), x = Math.cos(a) * r, z = Math.sin(a) * r, rot = -a + Math.PI / 2, h = R(0.55, 1.0);
+      if (Math.abs(Math.sin(i * 0.37) + Math.cos(i * 0.11)) > 1.35) { fenceM.push(v.xf(x, z, 1.9, rot)); continue; }          // 울타리 구간
+      wallM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1, h, 1)));
+      capM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h + 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1.25, 0.26, 0.5)));
+    }
+    const wi = new THREE.InstancedMesh(boxG, mat(0x8d8a99), wallM.length), ci = new THREE.InstancedMesh(capG, snowSoft, capM.length);
+    wallM.forEach((m, i) => wi.setMatrixAt(i, m)); capM.forEach((m, i) => ci.setMatrixAt(i, m)); wi.userData.noOutline = ci.userData.noOutline = true; wi.frustumCulled = ci.frustumCulled = false; scene.add(wi, ci);
+    if (fenceM.length) v.instanced('cabin-fence', fenceM, true);
+    const rocks = []; for (let i = 0; i < 26; i++) { const a = R(0, 6.28), r = R(36.5, 46); rocks.push(v.xf(Math.cos(a) * r, Math.sin(a) * r, R(1.6, 3.4), R(0, 6))); }
+    v.instanced('rocks-large', rocks.filter((_, i) => i % 3 === 0), true); v.instanced('rocks-medium', rocks.filter((_, i) => i % 3 === 1), true); v.instanced('rocks-small', rocks.filter((_, i) => i % 3 === 2), true);
   }
 
   // ───────── 가까운 배경층: 마을 둘레의 낮은 눈 언덕 · 바위 · 눈 쌓인 돌담 · 울타리 (이동 경계 r=34를 자연스럽게 가림) ─────────
