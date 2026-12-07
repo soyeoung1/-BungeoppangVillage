@@ -73,18 +73,16 @@ button.btn,#c-yes,#c-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110p
 #shop::before{content:"";position:absolute;inset:0;background:rgba(40,18,70,.3)}
 #shop[hidden]{display:none}
 #msg{z-index:40}
-#shop-stage{position:absolute;left:50%;top:50%;width:1448px;height:1086px;transform:translate(-50%,-50%) scale(var(--s,1))}
+#shop-stage{position:absolute;left:50%;top:50%;width:1448px;height:1086px;transform:translate(-50%,-50%);zoom:var(--s,1)}
 #shop-stage>*,.sh-card>*{position:absolute;box-sizing:border-box;margin:0;padding:0}
 #shop button{border:0;background:none;font-family:inherit;cursor:inherit}
-.sh-panel{left:105px;top:105px;width:1225px;height:945px;border-image:url(assets/ui/panel_horizontal_plain.png) 70 fill/70px stretch}
+.sh-panel{left:105px;top:105px;width:1225px;height:945px;border-image:url(assets/ui/panel_horizontal_plain.png) 70 140 100 140 fill/70px 140px 100px 140px stretch}
 .sh-sign{left:400px;top:85px;width:640px;height:120px;display:grid;place-items:center;padding-top:6px;border-image:url(assets/ui/money_frame.png) 40 110 fill/40px 110px stretch;color:#FFF1C7;font-size:64px;font-weight:800;letter-spacing:-1px;white-space:nowrap;-webkit-text-stroke:12px #5A2E14;paint-order:stroke fill}
 .sh-fish{left:645px;top:0;width:150px;height:auto}
 .sh-spark{width:7px;height:24px;border-radius:4px;background:#FFC83D}
 .sh-coin{display:block;background:url(assets/ui/coin.png) center/contain no-repeat}
 .sh-purse{left:165px;top:182px;width:230px;height:56px;display:flex;align-items:center;justify-content:center;padding-left:34px!important;border-image:url(assets/ui/badge_cream.png) 36 fill/28px stretch;color:#6B3F1E;font-size:32px;font-weight:800}
 .sh-purse .sh-coin{position:absolute;left:-33px;top:-5px;width:66px;height:66px}
-#sh-x{left:1195px;top:170px;width:82px;height:76px;border-image:url(assets/ui/button_cream.png) 40 fill/38px stretch!important}
-#sh-x i{position:absolute;left:23px;top:34px;width:36px;height:8px;border-radius:4px;background:#5A3A1E;transform:rotate(45deg)}#sh-x i+i{transform:rotate(-45deg)}
 .sh-card{position:absolute;top:275px;width:362px;height:595px;border-image:url(assets/ui/detail_panel.png) 60 fill/60px stretch}
 .sh-name{left:0;top:45px;width:100%;height:45px;display:flex;align-items:center;justify-content:center;gap:4px;color:#6B3F1E;font-size:36px;font-weight:800;letter-spacing:-2px;white-space:nowrap}
 .sh-name i{font-style:normal;font-size:26px;color:#b08a4a}
@@ -94,7 +92,6 @@ button.btn,#c-yes,#c-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110p
 .sh-price .sh-coin{width:45px;height:45px}
 .sh-buy{left:38.5px;top:493px;width:285px;height:72px;border-image:url(assets/ui/button_red.png) 40 fill/36px stretch!important;color:#fff;font-size:36px!important;font-weight:800;text-shadow:2px 0 #8e1d14,-2px 0 #8e1d14,0 2px #8e1d14,0 -2px #8e1d14,2px 2px #8e1d14,-2px 2px #8e1d14,2px -2px #8e1d14,-2px -2px #8e1d14}
 .sh-card.own{filter:grayscale(1) brightness(.85)}
-.sh-hot{left:-28px;top:-4px;width:105px;height:40px;display:grid;place-items:center;transform:rotate(-15deg);border-image:url(assets/ui/button_red.png) 40 fill/20px stretch;color:#fff;font-size:24px;font-weight:800}
 #sh-close{left:587px;top:900px;width:262px;height:93px;border-image:url(assets/ui/button_cream.png) 40 fill/40px stretch!important;color:#6B3F1E;font-size:40px;font-weight:800}
 </style>
 </head>
@@ -128,7 +125,6 @@ button.btn,#c-yes,#c-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110p
   <i class="sh-spark" style="left:832px;top:34px;transform:rotate(40deg)"></i><i class="sh-spark" style="left:846px;top:66px;transform:rotate(70deg)"></i><i class="sh-spark" style="left:809px;top:12px;transform:rotate(15deg)"></i>
   <img class="sh-fish" src="assets/ui/bungeoppang.png" alt="">
   <div class="sh-purse"><i class="sh-coin"></i><span id="sh-money">0원</span></div>
-  <button id="sh-x" aria-label="닫기"><i></i><i></i></button>
   <button id="sh-close">닫기</button>
 </div></div>
 <div id="msg"></div>

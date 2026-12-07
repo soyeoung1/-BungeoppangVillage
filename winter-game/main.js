@@ -364,7 +364,7 @@ function signTexture(text) {
     x.fillStyle = '#9a6a38'; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 24; i++) { x.strokeStyle = `rgba(0,0,0,${0.06 + rng() * 0.12})`; x.lineWidth = 1 + rng() * 2; x.beginPath(); x.moveTo(0, rng() * H); x.lineTo(W, rng() * H); x.stroke(); }
     x.strokeStyle = '#4a2c18'; x.lineWidth = 8; x.strokeRect(4, 4, W - 8, H - 8);
-    x.fillStyle = '#3a2112'; x.font = 'bold 58px "NPS", "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, W / 2, H / 2 + 4);
+    x.fillStyle = '#3a2112'; x.font = 'bold 58px "NPS", "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, W / 2, H / 2 + 4, W - 28);
   });
 }
 const wt = (rgb, o) => mat(0xffffff, { map: woodTexture(rgb, o) });
@@ -600,8 +600,8 @@ function recipeShop(x, z) {
     const bx = -W / 2 + 0.2 + i * (W - 0.4) / 6, by = 2.45 - Math.sin(i / 6 * Math.PI) * 0.18;
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), bulbM); b.position.set(bx, by, fz + 0.05); g.add(b); glow(g, bx, by, fz + 0.1, 0.8, 0.7);
   }
-  const board = part(1.9, 0.62, 0.1, MATS.timberLight, 0, 4.35, fz + 0.45, g, { out: true }); board.material = mat(0xffffff, { map: signTexture('레시피') });
-  blob(g, 1.0, 0.1, 0.12, 0, 4.68, fz + 0.45);
+  const board = part(2.4, 0.62, 0.1, MATS.timberLight, 0, 4.35, fz + 0.45, g, { out: true }); board.material = mat(0xffffff, { map: signTexture('붕어빵 상점') });
+  blob(g, 1.25, 0.1, 0.12, 0, 4.68, fz + 0.45);
   part(0.8, 0.6, 0.6, wood, W / 2 + 0.75, 0.55, fz - 0.2, g, { out: true, shadow: true }); blob(g, 0.42, 0.08, 0.32, W / 2 + 0.75, 0.86, fz - 0.2);   // 나무 상자
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 14), MATS.log); bar.position.set(-W / 2 - 0.7, 0.65, fz - 0.3); bar.castShadow = true; g.add(bar); blob(g, 0.34, 0.08, 0.34, -W / 2 - 0.7, 1.05, fz - 0.3);   // 나무 통
   const pl = new THREE.PointLight(0xffa04a, 9, 10, 2); pl.position.set(0, 2.2, fz + 1.4); g.add(pl);
@@ -609,7 +609,7 @@ function recipeShop(x, z) {
   const dist = fz + 1.8; g.userData.front = [x + Math.sin(phi) * dist, z + Math.cos(phi) * dist];
   return g;
 }
-const hC = recipeShop(12, -14);
+const hC = recipeShop(8.5, -15.5);   // 노점 쪽(왼쪽)으로 당김
 const hD = house(16, 2, 0xe0bf8a, -1.4, { w: 6, d: 4.6, shutter: 0x8a3f5a });
 const hShop = house(14, -6, 0xd9b27a, -1.57, { w: 6.2, d: 4.8, sign: '상점', shutter: 0xb5483d });
 const hTea = house(-14, -6, 0xdcb878, 1.57, { w: 5.8, d: 4.8, shutter: 0x2f5a7a });
@@ -907,23 +907,56 @@ const CH = await loadChars({ THREE, toonGrad });   // 에셋스토어 캐릭터 
 const player = CH.heroM();
 player.position.set(5.2, 0, 8);   // 광장 남동쪽: 트리 너머 북쪽 노점이 보인다
 const customer = CH.sheepCry();   // 민수: 우는 표정의 흰 피부 양
-const CUST_POS = new THREE.Vector3(-2.2, 0, 17.4);   // 민수: 우체통 옆 가로등 앞 (현재 유일한 NPC)
+const CUST_POS = new THREE.Vector3(-1.8, 0, 8.6);   // 민수: 광장 남쪽 가장자리 (트리 앞)
 customer.userData.id = 'kid'; customer.position.copy(CUST_POS); customer.rotation.y = Math.atan2(PLAZA.x - CUST_POS.x, PLAZA.z - CUST_POS.z);
 
 window.__dbg = window.__dbg || {}; window.__dbg.THREE = THREE; window.__dbg.player = player;
 // 마을 주민 5명 (손님 자리의 꼬마 포함 총 6명 + 플레이어): 집 앞/광장에 배치, 각자 다른 대기 모션
 const NPC_LIST = [customer];
 // 주민 6명: kid=모모(양, 위 customer) · postman=루루(흰 유령) · grandma=북극곰 · cafe=토끼 · prankster=다람쥐 · popo=눈사람
-const NPC_SPOTS = { grandma: [-4.6, 0.1], postman: [10.0, 2.5], cafe: [-5.2, 8.8], prankster: [7.8, -7.7], popo: [4.8, 12.2] };
+const NPC_SPOTS = { grandma: [-4.6, 0.1], postman: [5.2, 1.6], cafe: [-4.2, 5.4], prankster: [3.8, -4.6], popo: [3.4, 7.2] };   // 모두 트리 광장 둘레
 for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const n = ({ grandma: CH.sheepA, postman: CH.sheepPurple, cafe: CH.sheepSanta, prankster: CH.sheepB, popo: CH.sheep })[id](); n.position.set(x, 0, z);
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
 }
 scene.add(player, ...NPC_LIST);
 // 노점 주변 장식 양들 (말은 못 검): 산타모자 / 보라 스웨터 / 큰 양 / 기본 양
-const PETS = [[CH.sheepSanta, -2.4, -11.8], [CH.sheepPurple, 3.2, -11.6], [CH.sheepBig, 6.6, -11.0], [CH.sheep, -5.4, -12.4]].map(([mk, x, z]) => {
+const PETS = [[CH.sheepSanta, -2.4, -11.8], [CH.sheepPurple, -7.6, -10.6], [CH.sheepBig, 12.6, -11.2], [CH.sheep, -5.4, -12.4]].map(([mk, x, z]) => {
   const p = mk(); p.position.set(x, 0, z); p.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); scene.add(p); return p;
 });
+// 어슬렁 걷기: 주민은 마을을 돌아다니며 이 집 저 집 문 앞을 오가고, 양은 노점 근처를 어슬렁. 플레이어가 가까이 오거나 대화 중이면 멈춤
+const DOORS = [hA, hB, hC, hD, hShop, hTea].map(h => { const [fx, fz] = h.userData.front, hx = h.position.x, hz = h.position.z, l = Math.hypot(fx - hx, fz - hz); return new THREE.Vector3(fx + (fx - hx) / l * 0.7, 0, fz + (fz - hz) / l * 0.7); });
+const WALKERS = [...NPC_LIST.map(o => ({ o, r: 4, sp: 1.1, roam: true })), ...PETS.map(o => ({ o, r: 2.5, sp: 0.6 }))]
+  .map(w => ({ ...w, home: w.o.position.clone(), to: null, wait: Math.random() * 2, moving: false }));
+const walkFree = (x, z) => COLLIDERS.every(c => Math.hypot(x - c.x, z - c.z) > c.r + 0.6) && Math.hypot(x - STALL.x, z - STALL.z) > 4.2 && Math.hypot(x, z) < 31;
+function pickTarget(w) {
+  const k = Math.random();
+  if (w.roam && k < 0.25) { const d = DOORS[Math.floor(Math.random() * DOORS.length)]; return d.clone().add(new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5)); }   // 가끔 아무 집 문 앞
+  if (w.roam && k < 0.65) for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = 3.2 + Math.random() * 5, x = PLAZA.x + Math.cos(a) * r, z = PLAZA.z + Math.sin(a) * r; if (walkFree(x, z)) return new THREE.Vector3(x, 0, z); }   // 주로 트리 광장 둘레
+  if (w.roam && k < 0.8) return w.home.clone();                                                                                   // 제자리로 돌아오기
+  for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = w.r * Math.sqrt(Math.random()), x = w.home.x + Math.cos(a) * r, z = w.home.z + Math.sin(a) * r; if (walkFree(x, z)) return new THREE.Vector3(x, 0, z); }
+  return null;
+}
+function updateWalkers(dt) {
+  for (const w of WALKERS) {
+    const p = w.o.position; w.moving = false;
+    if (ui || player.position.distanceTo(p) < 3) {                               // 멈춰서 플레이어 쪽 보기 (대화 중엔 그대로)
+      if (!ui) { const a = Math.atan2(player.position.x - p.x, player.position.z - p.z), d = Math.atan2(Math.sin(a - w.o.rotation.y), Math.cos(a - w.o.rotation.y)); w.o.rotation.y += d * Math.min(1, dt * 6); }
+      continue;
+    }
+    if (w.wait > 0) { w.wait -= dt; continue; }
+    if (!w.to) { w.to = pickTarget(w); w.stuck = 0; if (!w.to) { w.wait = 1; continue; } }
+    const dx = w.to.x - p.x, dz = w.to.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.15) { w.to = null; w.wait = 1 + Math.random() * 2.5; continue; }
+    const st = Math.min(d, w.sp * dt), base = Math.atan2(dx, dz);
+    let dir = null;
+    for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const a = base + off; if (walkFree(p.x + Math.sin(a) * st, p.z + Math.cos(a) * st)) { dir = a; break; } }   // 막히면 옆으로 돌아가기
+    if (dir === null || (w.stuck += dt) > 25) { w.to = null; w.wait = 0.5; continue; }
+    p.x += Math.sin(dir) * st; p.z += Math.cos(dir) * st; w.moving = true;
+    const da = Math.atan2(Math.sin(dir - w.o.rotation.y), Math.cos(dir - w.o.rotation.y)); w.o.rotation.y += da * Math.min(1, dt * 8);
+  }
+}
+const walking = o => WALKERS.find(w => w.o === o)?.moving || false;
 window.__dbg.npcs = NPC_LIST;   // 개발용
 window.__dbg.bake = () => ({ slots, setSlotState });   // 개발용
 
@@ -1187,7 +1220,7 @@ veil.addEventListener('mousedown', e => { if (e.target === veil && confirmEl.hid
 const SHOP_BG = '';                                          // 배경 이미지 (예: 'assets/bg/winter_street.png'). 비우면 게임 화면이 비침
 const SHOP_FONT_URL = 'assets/fonts/NPSfont_extrabold.ttf';  // 상점 폰트 (둥글고 두꺼운 한글 폰트로 교체 가능)
 const SHOP_RECIPES = [
-  { id: 'pizza', name: '피자맛 레시피북', img: 'assets/ui/book_pizza.png', desc: '짭짤하고 든든한 레시피', price: 1200, hot: true },
+  { id: 'pizza', name: '피자맛 레시피북', img: 'assets/ui/book_pizza.png', desc: '짭짤하고 든든한 레시피', price: 1200 },
   { id: 'cream', name: '슈크림맛 레시피북', img: 'assets/ui/book_cream.png', desc: '부드럽고 달콤한 레시피', price: 900 },
   { id: 'choco', name: '초코맛 레시피북', img: 'assets/ui/book_choco.png', desc: '진한 달콤함 레시피', price: 1000 },
 ];
@@ -1195,11 +1228,11 @@ const ownedRecipes = new Set();
 const shopEl = $('shop'), won = n => n.toLocaleString('ko-KR') + '원';
 new FontFace('ShopFont', `url("${SHOP_FONT_URL}")`).load().then(f => document.fonts.add(f)).catch(() => {});
 if (SHOP_BG) shopEl.style.setProperty('--shop-bg', `url("${SHOP_BG}")`);
-const fitShop = () => shopEl.style.setProperty('--s', Math.min(innerWidth / 1448, innerHeight / 1086));
+const fitShop = () => shopEl.style.setProperty('--s', Math.min(innerWidth / 1448, innerHeight / 1086) * 0.85);
 addEventListener('resize', fitShop);
 const shopCards = SHOP_RECIPES.map((r, i) => {
   const c = document.createElement('div'); c.className = 'sh-card'; c.style.left = [172, 545, 915][i] + 'px';
-  c.innerHTML = `${r.hot ? '<span class="sh-hot">인기</span>' : ''}
+  c.innerHTML = `
     <b class="sh-name"><i>❦</i>${r.name}<i>❦</i></b><img class="sh-book" src="${r.img}" alt="">
     <span class="sh-desc">${r.desc}</span><span class="sh-price"><i class="sh-coin"></i>${won(r.price)}</span><button class="sh-buy"></button>`;
   c.querySelector('.sh-buy').onclick = () => buyRecipe(r.id);
@@ -1223,7 +1256,7 @@ function buyRecipe(id) {
 window.__dbg.money = n => { money = n; updateHUD(); };   // 개발용: 돈 설정
 function openShop() { if (ui) return; ui = 'shop'; fitShop(); updateShop(); shopEl.hidden = false; }
 function closeShop() { shopEl.hidden = true; ui = null; }
-$('sh-x').onclick = $('sh-close').onclick = closeShop;
+$('sh-close').onclick = closeShop;
 const shopFront = () => new THREE.Vector3(hC.userData.front[0], 0, hC.userData.front[1]);
 function nearShop() { return player.position.distanceTo(shopFront()) < 2.4; }
 
@@ -1389,7 +1422,7 @@ function tick() {
   updateBubble();
 
   village.update(dt, clock.elapsedTime, player, moving);
-  player.userData.update(dt, clock.elapsedTime, moving); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, false); for (const p of PETS) p.userData.update(dt, clock.elapsedTime, false);
+  player.userData.update(dt, clock.elapsedTime, moving); updateWalkers(dt); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, walking(n)); for (const p of PETS) p.userData.update(dt, clock.elapsedTime, walking(p));
   if (USE_BLOOM) { cavityPass.uniforms.tDepth.value = composer.readBuffer.depthTexture; cavityPass.uniforms.proj.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); cavityPass.uniforms.res.value.set(renderer.domElement.width, renderer.domElement.height); composer.render(); } else renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }

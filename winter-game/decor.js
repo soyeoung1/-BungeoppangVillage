@@ -67,7 +67,7 @@ export async function buildDecor(v, ctx) {
 
   // ───────── ③ 가로등: 광장 둘레 8개 + 다리 4개 ─────────
   const lampSpots = [];
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4; lampSpots.push([Math.cos(a) * 13.7, Math.sin(a) * 13.7 + 1, i % 2 === 0]); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4 + (i === 6 ? 0.4 : 0); /* 6번은 상점 앞을 막지 않게 옆으로 */ lampSpots.push([Math.cos(a) * 13.7, Math.sin(a) * 13.7 + 1, i % 2 === 0]); }
   [[-2.2, 19], [2.2, 15], [-2.2, 27.5], [2.2, 27.5]].forEach(([x, z], i) => lampSpots.push([x, z, i % 2 === 0]));
   const lamps = [];
   for (const [x, z, lit] of lampSpots) {
