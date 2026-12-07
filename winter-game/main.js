@@ -1166,7 +1166,7 @@ function updateFirstPerson(dt) {
   } else stream.visible = false;
   const tilt = pouring ? -0.85 : kettleDrag ? -0.2 : 0;
   pitcher.rotation.z += (tilt - pitcher.rotation.z) * k;
-  for (const s of slots) s.ang += ((s.open ? 2.0 : 0) - s.ang) * k; s.lid.quaternion.setFromAxisAngle(s.hAxis, s.ang);   // 뚜껑 여닫기
+  for (const s of slots) { s.ang += ((s.open ? 2.0 : 0) - s.ang) * k; s.lid.quaternion.setFromAxisAngle(s.hAxis, s.ang); }   // 뚜껑 여닫기
   // 숟가락
   if (spoonDrag) { const p = cursorOnPlane(0.3); if (p) { mold.worldToLocal(tmpV.copy(p)); activeSpoon.position.set(tmpV.x, tmpV.y + 0.12, tmpV.z); } }
   // 구운 붕어빵 들고 있기
