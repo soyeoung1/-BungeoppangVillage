@@ -800,27 +800,30 @@ const spoutTip = new THREE.Object3D(); spoutTip.position.set(0.5, 0.38, 0); pitc
 const pitcherHit = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.7), hitMat); pitcherHit.position.set(0.1, 0.3, 0); pitcher.add(pitcherHit);
 // 팥 통 + 숟가락: 통을 누른 채 드래그하면 숟가락이 팥을 퍼서 따라온다
 const steelM = steel, pasteM = mat(0x7a1f2b);
-function makeSpoon(withPaste) {
+function makeSpoon(withPaste, pm = pasteM) {
   const g = new THREE.Group();
   cartPart(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 8), steelM, 0, 0, -0.23, g).rotation.x = Math.PI / 2;
   cartPart(new THREE.SphereGeometry(0.075, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steelM, 0, 0, 0, g);
-  if (withPaste) { const p = cartPart(new THREE.SphereGeometry(0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), pasteM, 0, 0, 0, g); p.scale.y = 0.65; }
+  if (withPaste) { const p = cartPart(new THREE.SphereGeometry(0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), pm, 0, 0, 0, g); p.scale.y = 0.65; }
   return g;
 }
 const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); mold.add(beanBowl);
 cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, beanBowl);
 const mound = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
-const activeSpoon = makeSpoon(true); activeSpoon.visible = false; mold.add(activeSpoon);
+const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; mold.add(activeSpoon);
 const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
-// 레시피북을 사면 팥 통 옆에 그 맛의 소스통이 하나씩 놓인다
-const SAUCE_COLOR = { pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 };
+trayHit.userData = { flavor: 'red', rest: restSpoon };
+let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 통 것인지 (맛·내려놓을 숟가락)
+// 레시피북을 사면 팥 통 옆에 그 맛의 소스통이 하나씩 놓인다 (팥 통처럼 숟가락을 끌어다 반죽 위에 올림)
+const SAUCE_COLOR = { red: 0x6b1f2a, pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 }, SAUCE_HITS = [];
 let sauceN = 0;
 function addSauce(id) {
   const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, -1.3); mold.add(g);
   cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);                      // 팥 통과 같은 그릇
   const m = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(SAUCE_COLOR[id]), 0, 0.14, 0, g); m.scale.y = 0.4;
   const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); hit.userData = { flavor: id, rest: sp }; g.add(hit); SAUCE_HITS.push(hit);
 }
 // 타공 진열 선반: 처음엔 비어 있고, 다 구운 붕어빵을 끌어다 놓으면 쌓인다 (보유 개수와 같이 움직임)
 panel(1.05, 0.065, 0.65, steel, 1.66, 1.16, -0.64);
@@ -888,7 +891,7 @@ function setSlotState(s, st) {
     if (st === 'ready') { b.material = batterMaterial.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
       b.material = beanBaseMat;   // 아래 반죽은 살짝 익어 색이 진해짐 → 위에 붓는 새 반죽이 퍼지는 게 보인다
-      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0x6b1f2a));
+      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(SAUCE_COLOR[s.flavor || 'red']));
       bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, 0.04, 0); g.add(bean);
     }
     g.position.set(s.x, st === 'ready' ? 0.175 : 0.155, s.z); g.rotation.y = s.rot; turn.add(g); s.group = g;
@@ -1058,10 +1061,10 @@ renderer.domElement.addEventListener('mousedown', e => {
   ray.setFromCamera(mouse, camera);
   const lh = ray.intersectObjects(lids, false)[0];
   if (lh) { down = { kind: 'lid', x: e.clientX, y: e.clientY, moved: false, slot: lh.object.userData.slot }; return; }
-  const t = ray.intersectObjects([pitcherHit, trayHit], false)[0];
+  const t = ray.intersectObjects([pitcherHit, trayHit, ...SAUCE_HITS], false)[0];
   down = { kind: t ? (t.object === pitcherHit ? 'kettle' : 'spoon') : 'plate', x: e.clientX, y: e.clientY, moved: false, slot: hoverSlot };
   if (down.kind === 'kettle') kettleDrag = true;
-  if (down.kind === 'spoon') { spoonDrag = true; activeSpoon.visible = true; restSpoon.visible = false; }
+  if (down.kind === 'spoon') { spoonFrom = t.object.userData; spoonPasteM.color.setHex(SAUCE_COLOR[spoonFrom.flavor]); spoonDrag = true; activeSpoon.visible = true; spoonFrom.rest.visible = false; }
 });
 addEventListener('mouseup', e => {
   dragging = false;
@@ -1073,10 +1076,10 @@ addEventListener('mouseup', e => {
     if (!d.moved) { const s = d.slot; s.open = !s.open; if (s.open && s.state === 'ready' && s.d[0] > 0.04) { const v = s.d[0]; setSlotState(s, 'cooking'); s.d = [v, v]; } }   // 뚜껑을 열면 붕어빵이 드러난다
   }   // 뚜껑을 누르면 닫혔다 열렸다
   else if (d.kind === 'spoon') {   // 숟가락을 반죽이 담긴 틀 위에서 놓으면 팥이 올라간다
-    spoonDrag = false; activeSpoon.visible = false; restSpoon.visible = true;
+    spoonDrag = false; activeSpoon.visible = false; spoonFrom.rest.visible = true;
     turn.worldToLocal(activeSpoon.getWorldPosition(tmpV));
     let best = null, bd = 0.3; for (const s of slots) { const dd = Math.hypot(s.x - tmpV.x, s.z - tmpV.z); if (dd < bd) { bd = dd; best = s; } }
-    if (best && best.open && best.state === 'batter') setSlotState(best, 'bean');
+    if (best && best.open && best.state === 'batter') { best.flavor = spoonFrom.flavor; setSlotState(best, 'bean'); }
   } else if (d.kind === 'fish') {   // 다 구운 붕어빵을 선반 위에서 놓으면 선반으로 옮겨진다
     const s = carrySlot; carrySlot = null; s.carry = false;
     ray.setFromCamera(mouse, camera);
@@ -1375,7 +1378,7 @@ function tick() {
     if (baking && s.d[0] > 0.95) emitSmoke(s, dt);
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
-  if (mode === 'first') { ray.setFromCamera(mouse, camera); hoverTool = !down && ray.intersectObjects([pitcherHit, trayHit, ...lids], false).length > 0; }
+  if (mode === 'first') { ray.setFromCamera(mouse, camera); hoverTool = !down && ray.intersectObjects([pitcherHit, trayHit, ...SAUCE_HITS, ...lids], false).length > 0; }
   setCursor(down || dragging ? 'closed' : (mode === 'first' && (hoverSlot || hoverTool)) ? 'point' : 'arrow');
 
   // 텍스트/주문
