@@ -871,15 +871,7 @@ const NPC_QUESTS = {
   prankster: { dName: '', dLine: '', name: '장난꾸러기', line: '“히히, 제일 맛있는 걸로 주세요!”', n: 3, reward: 1400 },
 };
 const quests = [], questCool = {};   // 수락한 퀘스트 id 목록 / 완료 후 다시 주문하기까지 남은 초
-const fishIcon = (() => {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d');
-  x.fillStyle = '#f2a33a'; x.beginPath(); x.ellipse(36, 24, 22, 17, 0, 0, 7); x.fill();
-  x.beginPath(); x.moveTo(18, 24); x.bezierCurveTo(10, 10, 2, 12, 5, 22); x.bezierCurveTo(7, 24, 7, 24, 5, 26); x.bezierCurveTo(2, 36, 10, 38, 18, 24); x.fill();
-  x.fillStyle = '#5a3210'; x.beginPath(); x.arc(48, 19, 2.6, 0, 7); x.fill();
-  x.strokeStyle = '#c47a1e'; x.lineWidth = 2; for (const gx of [30, 36]) { x.beginPath(); x.arc(gx, 24, 8, 1.9, 4.4); x.stroke(); }
-  x.fillStyle = '#7a2431'; x.beginPath(); x.ellipse(40, 30, 6, 3.6, 0, 0, 7); x.fill();   // 팥
-  return c.toDataURL();
-})();
+const fishIcon = 'assets/ui/bungeoppang.png';
 // 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
 const bubble = document.createElement('div');
 bubble.style.cssText = 'position:fixed;display:none;align-items:center;gap:4px;padding:6px 14px 6px 10px;background:#fff;border-radius:22px;box-shadow:0 3px 10px #0006;transform:translate(-50%,-100%);pointer-events:none;font:bold 24px "Dunggeunmiso","Malgun Gothic",sans-serif;color:#5a3210;z-index:10';
@@ -888,7 +880,7 @@ document.body.append(bubble);
 const markers = {};
 for (const id in NPC_QUESTS) {
   const d = document.createElement('div');   // 반짝이는 주황빛 느낌표 (둥근 점 + 위가 굵은 막대)
-  d.innerHTML = `<svg class="qmark" width="30" height="54" viewBox="0 0 36 64"><defs><linearGradient id="qg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="0.55" stop-color="#ffb02e"/><stop offset="1" stop-color="#f07a14"/></linearGradient></defs><path d="M5 9 Q5 2 18 2 Q31 2 31 9 L24.5 41 Q18 46 11.5 41 Z" fill="url(#qg${id})" stroke="#c9600f" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="56" r="6.5" fill="url(#qg${id})" stroke="#c9600f" stroke-width="2"/><ellipse cx="12.5" cy="14" rx="2.6" ry="7" fill="#fff" opacity=".6"/></svg>`;
+  d.innerHTML = `<img class="qmark" src="assets/ui/exclamation.png" width="25" height="54" alt="">`;
   d.style.cssText = 'position:fixed;display:none;transform:translate(-50%,-100%);pointer-events:none;z-index:9';
   document.body.append(d); markers[id] = d;
 }
@@ -915,7 +907,7 @@ function updateHUD() {
     card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => openDetail(id);
     card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>
       <div class="q-mid"><img src="${fishIcon}" alt=""><div class="q-info"><strong>붕어빵 ${q.n}개</strong><em>${Math.min(tray.length, q.n)}/${q.n}</em></div></div>
-      <div class="q-foot"><span>보상</span><span class="q-pay"><i class="coin"></i>${q.reward.toLocaleString('ko-KR')}원</span></div>`;
+      <div class="q-foot"><span>보상</span><span class="q-pay"><img class="coin" src="assets/ui/coin.png" alt="">${q.reward.toLocaleString('ko-KR')}원</span></div>`;
     questBox.append(card);
   }
   bubble.lastChild.textContent = quests.includes('kid') && NPC_QUESTS.kid.n > 1 ? 'x' + NPC_QUESTS.kid.n : '';

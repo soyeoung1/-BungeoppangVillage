@@ -6,67 +6,76 @@
 <style>
 @font-face{font-family:"Dunggeunmiso";src:url(assets/fonts/Dunggeunmiso-R.otf);font-weight:400;font-display:block}
 @font-face{font-family:"Dunggeunmiso";src:url(assets/fonts/Dunggeunmiso-B.otf);font-weight:700;font-display:block}
-:root{--ink:#35231c;--gold:#e7bf77;--edge:#6e4729;--ivory:#fff2ce;--serif:"Dunggeunmiso","Dunggeunmiso","Malgun Gothic",sans-serif}
+:root{--ink:#684026;--hi:#FFF2D4;--serif:"Dunggeunmiso","Malgun Gothic",sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f2;font-family:"Dunggeunmiso","Malgun Gothic",sans-serif;cursor:image-set(url(assets/ui/pointer_a_2x.png) 1.54x) 7 4,auto}
 canvas{display:block}
 #hud,#help,#msg{position:fixed;z-index:5;pointer-events:none}
-#hud{top:clamp(10px,2.4vh,20px);left:clamp(10px,1.7vw,24px);display:grid;justify-items:start;gap:9px;color:var(--ink)}
-#purse{display:flex;align-items:center;gap:9px;min-width:105px;padding:3px 14px 3px 5px;color:var(--ivory);border:1px solid #f1cb84;border-radius:20px 7px 7px 20px;background:linear-gradient(#5d4431,#34241e);box-shadow:inset 0 0 0 2px #73563c,0 2px 5px #22181170}
-.coin{display:grid;place-items:center;width:25px;height:25px;border:2px solid #ffe5a0;border-radius:50%;background:linear-gradient(135deg,#ffdf7e,#dc9335);box-shadow:inset 0 0 0 2px #ba782e,0 1px 2px #201714}
-.coin:after{content:"";width:6px;height:9px;transform:skew(-10deg);background:#8e5829;border:1px solid #ffda76}
-#money{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-#order{width:min(300px,calc(100vw - 24px));pointer-events:auto;border-style:solid;border-width:14px;border-image:url(assets/ui/panel_brown_dark.png) 20 fill/14px stretch;filter:drop-shadow(0 3px 6px #22170f80)}
-.quest-head{display:flex;align-items:center;gap:9px;margin:-4px 0 6px;color:#ffebbe;font:700 15px var(--serif);letter-spacing:.06em}
-.quest-head:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#c49660,transparent)}
-.seal{width:13px;height:18px;background:linear-gradient(90deg,#9b3d35,#b95746);border-top:2px solid #e3bd76;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
-#quest-list{max-height:min(48vh,420px);overflow-y:auto;margin:0 -6px;padding:0 6px;scrollbar-width:thin;scrollbar-color:#b98a4e #3a2a20}
-.q-empty{padding:18px 6px;text-align:center;color:#e8cf9d;font-size:14px}
-.q-card{border-style:solid;border-width:12px;border-image:url(assets/ui/panel_brown.png) 20 fill/12px stretch;margin-bottom:6px;padding:0 2px;color:var(--ink)}
-.q-top{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}.q-top span{font-size:12px;color:#7a5a3a}
-.q-card.ready .q-top span{color:#2f6a24;font-weight:700}
-.q-line{margin:5px 0 7px;font-size:12px;color:#5a4028}
-.q-mid{display:flex;align-items:center;gap:10px}.q-mid img{width:58px;height:44px;object-fit:contain}
-.q-info{flex:1;display:flex;flex-direction:column;align-items:flex-end}.q-info strong{align-self:flex-start;font:700 17px var(--serif)}.q-info em{font:700 15px "Dunggeunmiso","Malgun Gothic",sans-serif;font-style:normal}
-.q-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid #c9a56f;font-size:13px}
-.q-pay{display:flex;align-items:center;gap:6px;color:#9a6416;font-weight:700;font-size:15px}.q-pay .coin{width:18px;height:18px}
-.q-pay .coin:after{width:4px;height:6px}
-#help,#msg{background:linear-gradient(110deg,#30261fee,#44352be8);color:var(--ivory);border:1px solid #c5a36e;border-radius:5px;box-shadow:0 2px 6px #21191050}
+#hud{top:clamp(8px,2vh,18px);left:clamp(8px,1.5vw,22px);display:grid;justify-items:start;gap:4px;color:var(--ink)}
+/* 화폐: money_frame.png 고정 비율 */
+#purse{display:flex;align-items:center;gap:10px;width:196px;aspect-ratio:366/127;padding:17px 18px 4px 20px;color:var(--hi);background:url(assets/ui/money_frame.png) center/100% 100% no-repeat}
+.coin{width:30px;height:30px;object-fit:contain;flex:none}
+#money{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 0 #3a2216}
+/* 받은 주문: quest_panel.png 9-slice (눈·열매·소나무 모서리 유지) */
+.frame-q{border:0 solid transparent;border-image:url(assets/ui/quest_panel.png) 72 140 74 130 fill/45px 87px 46px 81px}
+#order{width:min(320px,calc(100vw - 20px));pointer-events:auto;padding:30px 20px 28px}
+.quest-head{display:flex;align-items:center;gap:8px;margin:0 0 4px;color:var(--ink);font:700 17px var(--serif);letter-spacing:.04em}
+.quest-head img{width:24px;height:26px;object-fit:contain}
+#quest-list{max-height:min(46vh,400px);overflow-y:auto;margin:0 -6px;padding:0 6px;scrollbar-width:thin;scrollbar-color:#c99a62 transparent}
+.q-empty{padding:12px 6px 6px;text-align:center;color:var(--ink);font-size:15px}
+.q-card{padding:6px 2px 10px;color:var(--ink);background:url(assets/ui/divider.png) center bottom/92% 5px no-repeat;cursor:inherit}
+.q-card:last-child{background:none;padding-bottom:2px}
+.q-top{display:flex;justify-content:space-between;align-items:baseline;font-size:16px}.q-top span{font-size:12px;color:#8a6440}
+.q-card.ready .q-top span{color:#4f7a2c;font-weight:700}
+.q-line{margin:3px 0 5px;font-size:12px;color:#7a5638}
+.q-mid{display:flex;align-items:center;gap:10px}.q-mid img{width:54px;height:41px;object-fit:contain}
+.q-info{flex:1;display:flex;justify-content:space-between;align-items:center}.q-info strong{font:700 16px var(--serif)}
+.q-info em,#d-have{display:inline-grid;place-items:center;min-width:62px;height:24px;padding:0 10px;font:700 14px var(--serif);font-style:normal;color:var(--hi);background:url(assets/ui/badge_brown.png) center/100% 100% no-repeat}
+.q-foot{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:13px}
+.q-pay{display:flex;align-items:center;gap:5px;color:#9a6416;font-weight:700;font-size:15px}.q-pay .coin{width:20px;height:20px}
+#help,#msg{background:linear-gradient(110deg,#30261fee,#44352be8);color:var(--hi);border:1px solid #c5a36e;border-radius:5px;box-shadow:0 2px 6px #21191050}
 #help{left:clamp(10px,1.7vw,24px);bottom:12px;max-width:calc(100vw - 28px);display:flex;gap:4px 13px;flex-wrap:wrap;align-items:center;padding:6px 10px;font-size:12px}
 #help span{white-space:nowrap}kbd{font:700 .92em "Dunggeunmiso","Malgun Gothic",sans-serif;color:#ffdf9b;margin-right:4px}
 #msg{left:50%;bottom:85px;transform:translateX(-50%);max-width:85vw;width:max-content;padding:7px 16px;text-align:center;font-size:14px;display:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#16233f;color:#fff;font-size:24px;z-index:50}
-@media(max-height:480px){#hud{gap:5px}#help{bottom:6px}#msg{bottom:64px}}
+@media(max-height:480px){#hud{gap:2px}#help{bottom:6px}#msg{bottom:64px}}
 .qmark{display:block}
 
 #veil{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#0a0814a6}
 #veil[hidden],#talk[hidden],.pop[hidden]{display:none}
-.pop{grid-area:1/1;width:min(330px,92vw);color:var(--ink);border-style:solid;border-width:14px;border-image:url(assets/ui/panel_brown.png) 20 fill/14px stretch;padding:0 4px 2px}
-.pop header{display:flex;justify-content:center;position:relative;padding-bottom:6px;border-bottom:1px solid #b99359;font:700 17px var(--serif)}
-#d-close{position:absolute;right:-6px;top:-8px;width:26px;height:26px;border:0;background:none;font:700 18px var(--serif);color:var(--ink);cursor:inherit}
-.d-npc{display:flex;gap:10px;align-items:center;margin:10px 0 4px}.d-npc img{width:64px;height:64px;border-radius:8px;background:#e9d2a0;object-fit:cover}
-.d-npc b{display:block;min-height:20px;font:700 15px var(--serif)}.d-npc p{margin:3px 0 0;min-height:18px;font-size:13px;color:#5a4028}
-#d-req{margin:8px 0;font-size:14px}.d-item{display:flex;align-items:center;gap:12px;margin:4px 0 10px}.d-item img{width:84px;height:63px;object-fit:contain}.d-item strong{font:700 22px var(--serif)}
-.d-row{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid #d6b982;font-size:14px}
-button.btn,#d-giveup,#c-yes,#c-no,#t-a,#t-b{font:700 15px "Dunggeunmiso","Malgun Gothic",sans-serif;color:#fff7e0;border:0;border-radius:6px;padding:8px 18px;cursor:inherit;background:#8a6a45;box-shadow:inset 0 -3px 0 #0003}
-#d-giveup{display:block;width:100%;margin-top:10px;background:#b6675a}
-#confirm{text-align:center}#confirm p{margin:8px 0 12px;font:700 15px var(--serif)}#confirm div{display:flex;gap:10px;justify-content:center}
-#c-yes{background:#b6675a}#c-no{background:#8a6a45}
-#talk{position:fixed;left:0;right:0;bottom:4vh;z-index:30;display:flex;justify-content:center;pointer-events:none}
-.t-box{position:relative;pointer-events:auto;width:min(1000px,96vw);min-height:180px;border-style:solid;border-width:16px;border-image:url(assets/ui/panel_brown.png) 20 fill/16px stretch;color:var(--ink);padding:0 6px}
-#t-name{position:absolute;left:-6px;top:-48px;min-width:130px;min-height:34px;padding:6px 18px;border-radius:7px;background:#6e4a30;color:#fff2ce;font:700 17px var(--serif);box-shadow:inset 0 0 0 2px #a8804f}
-#t-line{margin:6px 0 14px;min-height:64px;font-size:19px}.t-btns{display:flex;gap:10px;justify-content:flex-end}
-#t-a,#t-b{font-size:17px;padding:9px 24px}
-#t-a{background:#7f8f5a}#t-b{background:#bfae93;color:#4a3a28}#t-a:disabled{background:#a9a28f;color:#e6e0d0}
-.q-card{cursor:inherit}
+/* 상세 팝업: detail_panel.png 9-slice */
+.pop{grid-area:1/1;width:min(420px,94vw);max-height:94vh;overflow:auto;color:var(--ink);border:0 solid transparent;border-image:url(assets/ui/detail_panel.png) 80 150 110 150 fill/54px 101px 74px 101px;padding:38px 30px 34px}
+.pop header{display:flex;justify-content:center;position:relative;padding-bottom:8px;background:url(assets/ui/divider.png) center bottom/100% 5px no-repeat;font:700 20px var(--serif)}
+#d-close{position:absolute;right:-8px;top:-6px;width:36px;height:32px;border:0;background:url(assets/ui/button_cream.png) center/100% 100% no-repeat;font:700 16px var(--serif);color:var(--ink);cursor:inherit;padding:0 0 3px}
+.d-npc{display:flex;gap:12px;align-items:center;margin:12px 0 4px}.d-npc img{width:68px;height:68px;border-radius:10px;background:#e9d2a0;object-fit:cover;box-shadow:0 0 0 2px #d7ad74}
+.d-npc b{display:block;min-height:20px;font:700 18px var(--serif)}.d-npc p{margin:4px 0 0;min-height:18px;font-size:14px;color:#7a5638}
+#d-req{margin:8px 0 4px;font-size:14px}.d-item{display:flex;align-items:center;justify-content:center;gap:14px;margin:2px 0 8px}.d-item img{width:84px;height:64px;object-fit:contain}.d-item strong{font:700 24px var(--serif)}
+.d-row{display:flex;justify-content:space-between;align-items:center;padding:6px 2px;background:url(assets/ui/divider.png) center top/100% 4px no-repeat;font-size:15px}
+#d-state{display:inline-grid;place-items:center;min-width:76px;height:26px;padding:0 10px;color:var(--ink);background:url(assets/ui/badge_cream.png) center/100% 100% no-repeat}
+#d-pay{display:flex;align-items:center;gap:5px}#d-pay:before{content:"";width:20px;height:20px;background:url(assets/ui/coin.png) center/contain no-repeat}
+/* 버튼: 제공 PNG */
+#d-giveup,#c-yes,#c-no,#t-a,#t-b{font:700 16px "Dunggeunmiso","Malgun Gothic",sans-serif;border:0;min-width:110px;height:48px;padding:0 20px 4px;cursor:inherit;background:center/100% 100% no-repeat}
+#d-giveup,#c-yes{background-image:url(assets/ui/button_red.png);color:var(--hi);text-shadow:0 1px 0 #7a2a22}
+#t-a{background-image:url(assets/ui/button_green.png);color:var(--hi);text-shadow:0 1px 0 #3d4a22}
+#c-no,#t-b{background-image:url(assets/ui/button_cream.png);color:var(--ink)}
+#d-giveup{display:block;width:min(220px,100%);margin:10px auto 0}
+#confirm{text-align:center;width:min(340px,92vw)}#confirm p{margin:8px 0 12px;font:700 16px var(--serif)}#confirm div{display:flex;gap:10px;justify-content:center}
+/* 대화창: dialogue_panel.png 9-slice + name_tag.png */
+#talk{position:fixed;left:0;right:0;bottom:3vh;z-index:30;display:flex;justify-content:center;pointer-events:none}
+.t-box{position:relative;pointer-events:auto;width:min(1020px,96vw);min-height:190px;border:0 solid transparent;border-image:url(assets/ui/dialogue_panel.png) 70 160 80 160 fill/56px 128px 64px 128px;color:var(--ink);padding:46px 40px 34px}
+#t-name{position:absolute;left:34px;top:-34px;display:grid;place-items:center;width:200px;aspect-ratio:261/96;padding:16px 14px 0 8px;color:var(--hi);background:url(assets/ui/name_tag.png) center/100% 100% no-repeat;font:700 19px var(--serif);text-shadow:0 1px 0 #3a2216}
+#t-line{margin:4px 0 10px;min-height:58px;font-size:20px;line-height:1.5}.t-btns{display:flex;gap:10px;justify-content:flex-end}
+#t-a,#t-b{font-size:17px;min-width:128px;height:54px}
+#t-a:disabled{filter:grayscale(.85) brightness(.95);opacity:.8}
+@media(max-width:600px){.t-box{padding:40px 22px 28px;border-image-width:44px 70px 50px 70px}#t-line{font-size:17px}#t-name{width:160px;font-size:16px;left:16px}.pop{padding:34px 22px 30px}}
 </style>
 </head>
 <body>
 <div id="loading">마을 불러오는 중...</div>
 <aside id="hud" aria-label="게임 정보">
-  <div id="purse" aria-label="보유 현금"><i class="coin" aria-hidden="true"></i><span id="money">0원</span></div>
-  <section id="order" aria-labelledby="quest-heading">
-    <header class="quest-head" id="quest-heading"><i class="seal" aria-hidden="true"></i>받은 주문</header>
+  <div id="purse" aria-label="보유 현금"><img class="coin" src="assets/ui/coin.png" alt=""><span id="money">0원</span></div>
+  <section id="order" class="frame-q" aria-labelledby="quest-heading">
+    <header class="quest-head" id="quest-heading"><img src="assets/ui/flag.png" alt="">받은 주문</header>
     <div id="quest-list"></div>
   </section>
 </aside>
