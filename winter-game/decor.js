@@ -95,7 +95,7 @@ export async function buildDecor(v, ctx) {
   [[-2.2, 19], [2.2, 15], [-2.2, 27.5], [2.2, 27.5]].forEach(([x, z]) => lampSpots.push([x, z, false]));   // 입구 길 등불: 글로우만 (실시간 조명 최소화)
   // 바닥 빛 웅덩이: 실시간 조명 없이 가장자리가 완전히 사라지는 원형 무늬 (가산 혼합, 눈·돌바닥 바로 위)
   const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), d = g.createImageData(128, 128);
-    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const r = Math.min(1, Math.hypot(x - 63.5, y - 63.5) / 63.5), a = (1 - r * r) ** 2.5, i = (y * 128 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = a * 255; }
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const r = Math.min(1, Math.hypot(x - 63.5, y - 63.5) / 63.5), a = Math.exp(-3 * r * r) * (1 - r * r), i = (y * 128 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = a * 255; }
     g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const pools = [];
   const lightPool = (x, z, r, op = 0.25) => { const geo = new THREE.PlaneGeometry(r * 2, r * 2, 16, 16); geo.rotateX(-Math.PI / 2);
@@ -109,13 +109,7 @@ export async function buildDecor(v, ctx) {
       for (let i = 0; i < pa.count; i++) { v.set(m.position.x + pa.getX(i), 0.4, m.position.z + pa.getZ(i)); rc.set(v, down); const h = rc.intersectObjects(ground, false)[0]; pa.setY(i, (h ? Math.max(h.point.y, 0) : 0) + 0.03); }
       pa.needsUpdate = true; m.geometry.computeBoundingSphere(); } });
   const lamps = [];
-  for (const [x, z] of lampSpots) lightPool(x, z, 2.5);                       // 모든 가로등 아래
-  lightPool(ctx.STALL.x, ctx.STALL.z + 2.6, 4, 0.4);                           // 노점 앞: 가장 밝게
-  for (const [fx, fz] of ctx.HOUSE_FRONTS || []) {                              // 집 앞면: 문(가운데)과 양옆 창문 앞
-    const dx = fx - PLAZA.x, dz = fz - PLAZA.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, cx = fx + ux * 1.3, cz = fz + uz * 1.3;   // front(벽 앞 2.1)에서 벽 쪽으로 1.3
-    lightPool(cx, cz, 2);
-    for (const sd of [-1, 1]) lightPool(cx - uz * 1.8 * sd, cz + ux * 1.8 * sd, 2, 0.18);
-  }
+  for (const [x, z] of lampSpots) lightPool(x, z, 4.5, 0.3);                     // 모든 가로등 아래
   for (const [x, z, lit] of lampSpots) {
     const lg = ctx.wp('banner_lamp'); lg.scale.setScalar(0.75); lg.position.set(x, 0, z); lg.rotation.y = faceTo(x, z, 0, 1) + Math.PI / 2; scene.add(lg); COLLIDERS.push({ x, z, r: 0.25 });   // banner_lamp GLB
     const top = 2.9; const gl = glow(scene, x, top, z, 2.1, 0.42);
