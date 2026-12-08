@@ -1789,12 +1789,12 @@ function tick() {
     if (keys['w'] || keys['arrowup']) mz -= 1; if (keys['s'] || keys['arrowdown']) mz += 1;
     if (keys['a'] || keys['arrowleft']) mx -= 1; if (keys['d'] || keys['arrowright']) mx += 1;
     if (ui) mx = mz = 0;
-    const pv = player.userData.vel ||= { x: 0, z: 0 }; let tx = 0, tz = 0;   // 목표 속도 (2.8)
+    const pv = player.userData.vel ||= { x: 0, z: 0 }; let tx = 0, tz = 0;   // 목표 속도 (5)
     if (mx || mz) {
       const len = Math.hypot(mx, mz); mx /= len; mz /= len;
       const sin = Math.sin(yaw), cos = Math.cos(yaw);
       const vx = mx * cos + mz * sin, vz = -mx * sin + mz * cos;
-      tx = vx * 2.8; tz = vz * 2.8;
+      tx = vx * 5; tz = vz * 5;
       player.rotation.y = Math.atan2(vx, vz);
     }
     const ek = 1 - Math.exp(-dt / 0.07); pv.x += (tx - pv.x) * ek; pv.z += (tz - pv.z) * ek;   // 출발·정지 약 0.2초에 걸쳐 부드럽게
