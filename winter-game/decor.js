@@ -52,11 +52,11 @@ export async function buildDecor(v, ctx) {
   }
   function fenceLine(x1, z1, x2, z2) {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.1)), a = Math.atan2(z2 - z1, x2 - x1);
-    if (has('cabin-fence')) {   // Kenney Holiday 키트 울타리 (모델: 길이 1.1, x -1.1~0 / z 0.85~1.05 → 가운데로 옮겨 씀)
-      const S = 2.5, nn = Math.max(1, Math.round(len / (1.1 * S)));
+    if (has('cabin-fence')) {   // Kenney Holiday 키트 울타리 (모델 길이 1.1)
+      const S = 1.8, nn = Math.max(1, Math.round(len / (1.1 * S)));   // 크기 줄임 (높이 약 0.7)
       for (let i = 0; i < nn; i++) {
         const t = (i + 0.5) / nn, g = new THREE.Group(), m = kit['cabin-fence'].clone(true);
-        m.position.set(0.55, 0, -0.95); g.add(m); v.addKitOutline(m);
+        g.add(m);   // 키트 모델은 village.js에서 이미 가운데 정렬됨. 외곽선 없음
         g.scale.set(len / nn / 1.1, S, S); g.position.set(x1 + (x2 - x1) * t, 0, z1 + (z2 - z1) * t); g.rotation.y = -a; scene.add(g);
       }
       return;
@@ -186,7 +186,18 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 개울 다리 (0,24) + 스폰(0,29) 첫인상: 양옆 작은 나무·눈더미·등불 ─────────
   {
-    for (const sx of [-2.3, 2.3]) { fenceLine(sx, 22.0, sx, 25.6); fenceLine(sx * 1.05, 26.0, sx * 1.05, 30.8); fenceLine(sx * 1.4, 12.5, sx * 1.4, 21.0); }   // 다리 양옆 + 다리~광장 길 양옆
+    // 입구 길 양옆 울타리: 실제 길(휘어진 돌바닥) 가장자리를 따라 바깥으로 0.5m 띄워서 이어 붙임
+    const EP = PATHS.find(P => P.wd >= 3);
+    if (EP) for (const side of [-1, 1]) {
+      const pts = EP.pts, chain = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const x = pts[i][0] + side * (b[1] - a[1]) / l * (EP.wd / 2 + 0.5), z = pts[i][1] - side * (b[0] - a[0]) / l * (EP.wd / 2 + 0.5);
+        if (z < 12.6 || z > 31) continue;
+        if (!chain.length || Math.hypot(x - chain[chain.length - 1][0], z - chain[chain.length - 1][1]) > 2.0) chain.push([x, z]);
+      }
+      for (let i = 1; i < chain.length; i++) fenceLine(chain[i - 1][0], chain[i - 1][1], chain[i][0], chain[i][1]);
+    }
     // 한 쌍씩 작은 전나무 + 눈더미 (통과 가능한 작은 소품)
     [[-4.3, 30.6, 'tree-snow-a'], [4.5, 30.0, 'tree-snow-c'], [-5.0, 26.9, 'tree-snow-b'], [5.2, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]
       .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.5, 2.1), sway: 0.02 }); drift(x, z + 0.6, 2.6); });
