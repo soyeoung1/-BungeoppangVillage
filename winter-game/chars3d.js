@@ -29,7 +29,7 @@ export async function loadChars({ THREE, toonGrad }) {
   const dup = o => { const c = skClone(o); c.animations = o.animations; return c; };
 
   // ---------- 점토 장난감 질감 (주인공 + 다리 구간 소품): 무광 Standard + 카메라 기준 주광 + 가로등 빛·반사광 + 눈 되비침 + 바닥 같은 푸른 보랏빛 그늘 + AO
-  const CLAY = { key: 0.6, lamp: 0.45, lampR: 5.5, rim: 0.6, bounce: 0.25, shade: 0.7, ao: 0.45, low: 0.82, hero: 0.82, props: 0.9, edge: 0.6, edgeT: 0.016 };   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 아래쪽 밝기(대비) · 주인공/소품 밝기 · 외곽선 진하기
+  const CLAY = { key: 0.6, lamp: 0.45, lampR: 5.5, rim: 0.6, bounce: 0.25, shade: 0.7, ao: 0.45, low: 0.82, hero: 0.82, props: 0.9, edge: 0.65, edgeT: 0.026 };   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 아래쪽 밝기(대비) · 주인공/소품 밝기 · 외곽선 진하기
   const CU = { uLamps: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, uLampN: { value: 0 } };
   const f3 = v => v.toFixed(3);
   const CLAYM = new Map();
@@ -358,6 +358,6 @@ export async function loadChars({ THREE, toonGrad }) {
   return {
     heroM: sheepWith({ fur: 0xf3e2c4, skin: 0xd39257, sweater: 0xa81e2c, scarf: 0xf2eee6, h: 1.4, wear: true, clay: true }),   // 주인공 양 (붉은 스웨터)
     npc: id => id === 'popo' ? snowman() : sheepWith(DESIGN[id])(),
-    clay: clayMat, edgeMat: () => edgeMat(0.02, true), setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
+    clay: clayMat, edgeMat: () => edgeMat(CLAY.edgeT * 1.25, true), setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
   };
 }
