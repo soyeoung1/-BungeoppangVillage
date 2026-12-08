@@ -72,12 +72,13 @@ export async function loadChars({ THREE, toonGrad }) {
     const tracked = n => opts.clip.tracks.some(tr => tr.name === n + '.quaternion');
     const swing = [['thigh_stretchl', LEG, 1], ['thigh_stretchr', LEG, -1], ['arm_stretchl', ARM, -1], ['arm_stretchr', ARM, 1]]
       .map(([n, a, sg]) => { const b = boneOf(root, n); return b && { b, a, sg, rest: b.quaternion.clone(), track: tracked(n) }; }).filter(Boolean);
+    const FOOT_LIFT = 0.06;   // 돌바닥(y 0.03~0.045) 위로 발이 보이게 살짝 띄움
     let ph = 0, ip = Math.random() * 6, mv = 0;   // mv: 걷기 정도 0~1
     wrap.userData.update = (dt, t, moving) => {
       mixer.update(dt); for (const [b, k] of boneMul) b.scale.multiplyScalar(k);   // 클립이 매 프레임 scale을 덮어쓰므로 곱해도 누적되지 않음
       mv += ((moving ? 1 : 0) - mv) * Math.min(1, dt * 20);                      // 약 0.15초 만에 걷기/서기 전환
       ph += dt * 7; ip += dt * 2.2;                                              // 걸음 박자 7: 플레이어도 주민처럼 느긋하게
-      pivot.position.y = -box.min.y * s + mv * 0.03 * Math.cos(ph) ** 2 + (1 - mv) * Math.sin(ip) * 0.012;   // 다리가 모일 때 가장 높고 발 디딜 때 낮음
+      pivot.position.y = -box.min.y * s + FOOT_LIFT + mv * 0.03 * Math.cos(ph) ** 2 + (1 - mv) * Math.sin(ip) * 0.012;   // 다리가 모일 때 가장 높고 발 디딜 때 낮음
       pivot.rotation.z = 0;
       if (!swing.length) return;
       ax.copy(AX).applyQuaternion(wrap.getWorldQuaternion(q2));
