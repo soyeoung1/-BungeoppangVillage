@@ -16,7 +16,7 @@ await Promise.all([document.fonts.load('400 20px NPS'), document.fonts.load('700
 
 // ---------- 기본 세팅 (푸른 저녁 밤 분위기) ----------
 const scene = new THREE.Scene();
-const FOG_COLOR = 0x4a5a96;                      // 원거리 숲(winter_forest.png) 아랫단 색과 맞춰서 눈밭 끝이 숲에 자연스럽게 이어짐
+const FOG_COLOR = 0x5a5890;                      // 원거리 숲(winter_forest.png) 아랫단 색과 맞춰서 눈밭 끝이 숲에 자연스럽게 이어짐
 scene.fog = new THREE.Fog(FOG_COLOR, 45, 300);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.2, 700);
 camera.position.set(0, 6, 36);
@@ -60,8 +60,8 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); cavityPass.uniforms.res.value.set(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); bloom.setSize(innerWidth / 3, innerHeight / 3);
 });
 
-const hemi = new THREE.HemisphereLight(0x8aa8f0, 0x7a6cae, 0.85); scene.add(hemi);     // 푸른 밤하늘빛
-const sun = new THREE.DirectionalLight(0xb4c8ff, 0.65);              // 달빛
+const hemi = new THREE.HemisphereLight(0xb9b4e0, 0xb08878, 0.85); scene.add(hemi);     // 푸른 밤하늘빛
+const sun = new THREE.DirectionalLight(0xd8d0f0, 0.65);              // 달빛
 sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
 sun.position.set(-14, 24, 10); sun.castShadow = true;sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
 sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
@@ -74,13 +74,13 @@ const warm = new THREE.PointLight(0xffaa55, 22, 22, 2); // 노점 불빛 (마을
 warm.position.copy(stallPoint(0, 2.4, 1)); scene.add(warm);
 
 const $ = id => document.getElementById(id);
-// 카툰 느낌의 3단계 음영
-const toonGrad = new THREE.DataTexture(new Uint8Array([140, 200, 255]), 3, 1, THREE.RedFormat);
-toonGrad.minFilter = toonGrad.magFilter = THREE.NearestFilter; toonGrad.needsUpdate = true;
+// 카툰 느낌의 부드러운 음영
+const toonGrad = new THREE.DataTexture(new Uint8Array([140, 160, 185, 210, 235, 255]), 6, 1, THREE.RedFormat);
+toonGrad.minFilter = toonGrad.magFilter = THREE.LinearFilter; toonGrad.needsUpdate = true;
 const mat = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonGrad, ...o });
 
 // 굵은 외곽선 (뒤집은 껍데기 방식)
-const OUTLINE_COLOR = 0x2a2438;
+const OUTLINE_COLOR = 0x6a4a48;
 const outlineCache = {};
 function outlineMat(kind, t) {
   const key = kind + t;
@@ -94,7 +94,7 @@ function outlineMat(kind, t) {
       });
   return outlineCache[key];
 }
-function addOutlines(root, t = 0.022) {
+function addOutlines(root, t = 0.015) {
   const list = [];
   root.traverse(o => {
     if (o.isMesh && !o.userData.outlined && !o.userData.isOutline && !o.userData.noOutline &&
@@ -179,10 +179,10 @@ function floorTex(n) {
 const cobbleBase = floorTex('cobblestone_texture'), snowBase = floorTex('snow_texture');
 const COBBLE_TILE = 3.2, SNOW_TILE = 4;                                    // 텍스처 한 장이 덮는 크기(m)
 function cobbleMat(wd, len) {
-  return new THREE.MeshToonMaterial({ map: cobbleBase.share(wd / COBBLE_TILE, len / COBBLE_TILE), color: 0xd6d0ec, gradientMap: toonGrad, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return new THREE.MeshToonMaterial({ map: cobbleBase.share(wd / COBBLE_TILE, len / COBBLE_TILE), color: 0xe6d2bc, gradientMap: toonGrad, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }
 // 눈 덮인 땅 (아주 넓게 → 안개와 섞여 원거리 숲 아랫단으로 이어짐)
-const ground = new THREE.Mesh(new THREE.CircleGeometry(130, 48), mat(0xffffff, { map: snowBase.share(260 / SNOW_TILE, 260 / SNOW_TILE) }));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(130, 48), mat(0xfff4e4, { map: snowBase.share(260 / SNOW_TILE, 260 / SNOW_TILE) }));
 ground.userData.noOutline = true;
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const ROADPTS = [], PATHS = [];
@@ -197,9 +197,8 @@ const PLAZA_VR = PLAZA_R * 1.2;                       // 눈으로 번지는 구
   const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const dx = (i + 0.5) / S * 2 - 1, dz = (j + 0.5) / S * 2 - 1, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx);
-    const edge = 0.80 + 0.05 * Math.sin(5 * th + 1) + 0.035 * Math.sin(9 * th + 2) + 0.025 * Math.sin(17 * th) + 0.02 * Math.sin(31 * th + 4);   // 들쭉날쭉한 가장자리
-    const n = 0.025 * Math.sin(i * 0.9) * Math.sin(j * 0.8);
-    const a = 1 - sm(edge - 0.16, edge + 0.03, r + n), k = (j * S + i) * 4;
+    const edge = 0.80 + 0.04 * Math.sin(5 * th + 1) + 0.025 * Math.sin(9 * th + 2);   // 완만하게 물결치는 가장자리
+    const a = 1 - sm(edge - 0.14, edge + 0.04, r), k = (j * S + i) * 4;
     img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.round(a * 255); img.data[k + 3] = 255;
   }
   x.putImageData(img, 0, 0);
@@ -233,8 +232,8 @@ function ribbonGeo(sm, wd, tile = 2.6) {
 const pathEdge = (() => {
   const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), img = x.createImageData(W, H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const v = j / H * Math.PI * 2, u = Math.abs((i + 0.5) / W * 2 - 1), e = 0.8 + 0.07 * Math.sin(v * 3 + (i < W / 2 ? 0 : 2)) + 0.05 * Math.sin(v * 7 + (i < W / 2 ? 1 : 4));
-    const a = Math.min(1, Math.max(0, (e - u) / 0.12)), k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = a * 255; img.data[k + 3] = 255;
+    const v = j / H * Math.PI * 2, u = Math.abs((i + 0.5) / W * 2 - 1), e = 0.8 + 0.05 * Math.sin(v * 2 + (i < W / 2 ? 0 : 2));
+    const a = Math.min(1, Math.max(0, (e - u) / 0.2)), k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = a * 255; img.data[k + 3] = 255;
   }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t;
 })();
@@ -243,7 +242,14 @@ function pathRibbon(pts, wd = 1.8) {
   const sm = catmull(pts, 12); PATHS.push({ pts: sm, wd }); sm.forEach(p => ROADPTS.push(p));
   let pm = pathMats[wd];
   if (!pm) { pm = pathMats[wd] = cobbleMat(2.6, 2.6); const a = pathEdge.clone(); a.needsUpdate = true; a.repeat.set(2.6 / wd, 2.6 / 7); pm.alphaMap = a; pm.transparent = true; pm.depthWrite = false; }
-  const m = new THREE.Mesh(ribbonGeo(sm, wd), pm); m.position.y = 0.03; m.receiveShadow = true; m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+  if (!pm.vertexColors) pm.vertexColors = true;
+  // 광장에 닿는 끝은 광장 안쪽까지 늘리고 서서히 투명하게 → 끝이 직선 자국으로 남지 않음 (PATHS는 원래 점 그대로)
+  const vis = sm.slice(), dP = p => Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.z);
+  for (const [e, n] of [[0, 1], [vis.length - 1, vis.length - 2]]) { const p = vis[e]; if (dP(p) < PLAZA_R + 0.5) { const q = vis[n], dx = p[0] - q[0], dz = p[1] - q[1], l = Math.hypot(dx, dz) || 1; const ext = [p[0] + dx / l * 3.5, p[1] + dz / l * 3.5]; e ? vis.push(ext) : vis.unshift(ext); } }
+  const geo = ribbonGeo(vis, wd), col = [];
+  for (const p of vis) { const t = Math.min(1, Math.max(0, (dP(p) - PLAZA_R * 0.6) / (PLAZA_R * 0.3))), a = t * t * (3 - 2 * t); col.push(1, 1, 1, a, 1, 1, 1, a); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  const m = new THREE.Mesh(geo, pm); m.position.y = 0.03; m.receiveShadow = true; m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
 }
 
 // 빛 번짐(글로우)
@@ -548,7 +554,7 @@ const CAB = {};
       const root = (await ld.loadAsync(`assets/holiday/${n}.glb`)).scene;
       root.traverse(o => { if (!o.isMesh) return; const map = o.material.map;
         if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; }
-        o.material = cabMat ||= new THREE.MeshToonMaterial({ map, gradientMap: toonGrad, color: 0xe4ecff, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 });   // 조각 전부 재질 1개 공유
+        o.material = cabMat ||= new THREE.MeshToonMaterial({ map, gradientMap: toonGrad, color: 0xfff0e4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 });   // 조각 전부 재질 1개 공유
         o.castShadow = o.receiveShadow = true; o.userData.noOutline = true; });
       CAB[n] = root;
     } catch (e) { console.warn('[cabin] 로드 실패', n); }
@@ -685,7 +691,7 @@ const STREAMPTS = [];                                   // 개울(물 표현)은
     P.setY(i, amp * (0.1 + 0.14 * (Math.sin(x * 0.21 + 1.3) * Math.cos(z * 0.17) + 0.6 * Math.sin(x * 0.47 + z * 0.39) + 0.3 * Math.sin(z * 0.83 - x * 0.31))));
   }
   g.computeVertexNormals();
-  const bump = new THREE.Mesh(g, mat(0xffffff, { map: snowBase.share(110 / SNOW_TILE, 110 / SNOW_TILE, 0.75, 0.75) }));   // 오프셋으로 바깥 땅과 무늬를 맞춤 bump.receiveShadow = true; bump.userData.noOutline = true; scene.add(bump);
+  const bump = new THREE.Mesh(g, mat(0xfff4e4, { map: snowBase.share(110 / SNOW_TILE, 110 / SNOW_TILE, 0.75, 0.75) }));   // 오프셋으로 바깥 땅과 무늬를 맞춤 bump.receiveShadow = true; bump.userData.noOutline = true; scene.add(bump);
   ground.position.y = -0.06;
 }
 
@@ -1070,11 +1076,14 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
 // 발밑 둥근 그림자: 가운데가 진하고 가장자리로 흐려지는 원 (캐릭터를 따라 움직임)
 {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#999999'); gr.addColorStop(1, '#000000');
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const geo = new THREE.CircleGeometry(0.55, 32); geo.rotateX(-Math.PI / 2);
-  const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  for (const ch of [player, ...NPC_LIST]) { const s = new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = 1; ch.add(s); }
+  const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  for (const ch of [player, ...NPC_LIST]) {
+    const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = false; }); noCast();   // 달빛 그림자 대신 원형 그림자만
+    const wear = ch.userData.wear; if (wear) ch.userData.wear = id => { wear(id); noCast(); };   // 옷을 입어도 다시 생기지 않게
+    const s = new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = 1; ch.add(s); }
 }
 scene.add(player, ...NPC_LIST);
 // 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤

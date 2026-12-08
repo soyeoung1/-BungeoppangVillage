@@ -1,6 +1,7 @@
 // 마을 소품: Kenney Holiday Kit(CC0) 모델을 불러와 토온 셰이딩 + 외곽선으로 마을 톤에 맞춰 배치한다.
 // 배치는 마을배치도.html 기준. 모델 로드에 실패하면 코드로 만든 간단한 물체로 대체해서 게임이 멈추지 않는다.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 건물(cabin-*)은 main.js의 cabinHouse에서 따로 조립한다. 여기서는 울타리(cabin-fence)만 사용.
 export const KIT_NAMES = [
@@ -31,8 +32,9 @@ export async function buildVillage(ctx) {
   // ───────── ① 불러오기: 한 번만 읽고 clone/인스턴싱으로 재사용 ─────────
   const kit = {}, failed = [];
   const loader = new GLTFLoader();
-  const TINT = new THREE.Color(0xe4ecff);                                   // 마을의 푸른 밤 톤에 맞춘 약한 색 보정
+  const TINT = new THREE.Color(0xfff0e4);                                   // 마을의 푸른 밤 톤에 맞춘 약한 색 보정
   const kitMat = {};                                                        // Kenney 키트: 키트당 재질 1개
+  const SMOOTH = /^(snowman|snow-pile|snow-flat|snow-bunker|pf:rocks|td:snow-detail-rocks)/, MUTED = /^(cabin-fence|bench)/;
   function prepare(root, name) {
     root.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(root), c = bb.getCenter(new THREE.Vector3());
@@ -44,8 +46,10 @@ export async function buildVillage(ctx) {
       if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.needsUpdate = true; }
       const col = old.color ? old.color.clone().multiply(TINT) : TINT.clone();     // 텍스처 없는 모델은 재질 색 그대로
       const kk = name.slice(0, 3);
+      if (SMOOTH.test(name)) o.geometry = toCreasedNormals(o.geometry, Math.PI / 4);   // 둥근 면은 부드럽게, 45° 넘는 모서리는 유지
       if (map && (kk === 'pf:' || kk === 'td:')) { o.material = kitMat[kk] ||= new THREE.MeshToonMaterial({ map, gradientMap: toonGrad, color: TINT, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 }); o.castShadow = o.receiveShadow = true; o.userData.noOutline = true; return; }
       o.material = new THREE.MeshToonMaterial(map ? { map, gradientMap: toonGrad, color: TINT, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 } : { gradientMap: toonGrad, color: col, emissive: col, emissiveIntensity: 0.08 });
+      if (MUTED.test(name)) o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), 0.45);'); };   // 주황 나무색 채도 낮춤
       o.castShadow = true; o.receiveShadow = true; o.userData.noOutline = true;
     });
     return wrap;
@@ -62,16 +66,15 @@ export async function buildVillage(ctx) {
   const has = n => !!kit[n];
 
   // 외곽선: 같은 모델을 살짝 키운 뒤 뒤집어 그린다 (플랫 셰이딩 모델은 법선 확장 방식이 갈라져서 '확대' 방식 사용)
-  // 두께는 코드로 만든 건물(main.js addOutlines)과 같은 월드 0.022로 통일: 모델 중심에서 바깥으로 0.022/배율 만큼 밀어냄 (크기·배율과 무관하게 같은 굵기)
-  const OUT_T = 0.022, outCache = new Map();
+  // 두께는 코드로 만든 건물(main.js addOutlines)과 같은 월드 0.015로 통일: 모델 중심에서 바깥으로 0.015/배율 만큼 밀어냄 (크기·배율과 무관하게 같은 굵기)
+  const OUT_T = 0.015, outCache = new Map();
   const kitOutlineMat = geo => {
     if (outCache.has(geo.uuid)) return outCache.get(geo.uuid);
     if (!geo.boundingBox) geo.computeBoundingBox();
-    const c = geo.boundingBox.getCenter(new THREE.Vector3()), m = new THREE.MeshBasicMaterial({ color: 0x2a2438, side: THREE.BackSide });
+    const c = geo.boundingBox.getCenter(new THREE.Vector3()), m = new THREE.MeshBasicMaterial({ color: 0x6a4a48, side: THREE.BackSide });
     m.onBeforeCompile = sh => {
       sh.uniforms.uC = { value: c }; sh.uniforms.uT = { value: OUT_T };
-      sh.vertexShader = 'uniform vec3 uC; uniform float uT;
-' + sh.vertexShader.replace('#include <begin_vertex>',
+      sh.vertexShader = 'uniform vec3 uC; uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         `#ifdef USE_INSTANCING
         float sc = length((modelMatrix * instanceMatrix)[0].xyz);
         #else

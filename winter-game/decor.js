@@ -8,14 +8,15 @@ export async function buildDecor(v, ctx) {
   const faceTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
   const toWorld = (h, lx, lz) => [h.x + lx * Math.cos(h.phi) + lz * Math.sin(h.phi), h.z - lx * Math.sin(h.phi) + lz * Math.cos(h.phi)];
   const SNOWBALLS = v.snowballs = [], DRIFTS = v.drifts = [];
-  const snowMat = mat(0xf4f8ff), snowSoft = mat(0xeef4ff), driftMat = mat(0xe8e4fd);   // driftMat: 바닥 눈 텍스처 평균색 → 눈더미가 바닥과 이어져 보임
+  const snowMat = mat(0xf4f8ff), snowSoft = mat(0xeef4ff), driftMat = mat(0xf8ecdc);   // driftMat: 바닥 눈 텍스처 평균색 → 눈더미가 바닥과 이어져 보임
   const onRoad = (x, z) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < 9.6 || dPath(x, z) < 1.9;   // 길·광장 위에는 눈을 쌓지 않는다
 
   // ───────── ④ 눈뭉치 · 눈더미 ─────────
   const ballGeo = new THREE.SphereGeometry(1, 12, 9);
   const nearShopFront = (x, z) => Math.hypot(x - 10, z - 5.5) < 3.5;   // 상점 앞(광장 동쪽)은 눈덩이를 치워 둔다
+  const nearRoadEdge = (x, z) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < (ctx.PLAZA_R || 9.6) + 3.5 || dPath(x, z) < 3.5;   // 광장·길과 그 가장자리
   function snowball(x, z, r) {
-    if (onRoad(x, z) || nearShopFront(x, z)) return;
+    if (onRoad(x, z) || nearShopFront(x, z) || nearRoadEdge(x, z)) return;   // rng는 호출 쪽에서 이미 소비 → 다른 배치는 그대로
     const m = new THREE.Mesh(ballGeo, snowMat); m.scale.setScalar(r); m.position.set(x, r * 0.8, z);
     m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; scene.add(m); SNOWBALLS.push({ x, z, r });
   }
@@ -101,7 +102,7 @@ export async function buildDecor(v, ctx) {
   {
     const S = 4.0, cx = 6.6, cz = -4.6;   // 노점 오른쪽 뒤 (참고 이미지 배치)
     if (has('tree-decorated-snow')) prop('tree-decorated-snow', cx, cz, { s: S, fixed: true, rot: 0.3, collide: 0.3, sway: 0.006 }); else v.fallbackTree(cx, cz, 3.5);
-    const H = 2.29 * S, bulbs = [], pal = [0xffd54a, 0xff6b6b, 0x7ad7ff, 0xffffff];
+    const H = 2.29 * S, bulbs = [], pal = [0xffc94a, 0xe8453c, 0xffc94a, 0xffe2b0];
     const bg = new THREE.SphereGeometry(0.11, 8, 6);
     for (let i = 0; i < 46; i++) {
       const t = i / 46, y = 1.1 + t * (H - 2.4), rad = (1 - t) * 2.3 * (S / 4.4) + 0.2, a = t * Math.PI * 15;
@@ -120,7 +121,7 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 전망 언덕 노점 주변: 전구줄·양말·화환·장식을 달아 따뜻하게 ─────────
   {
-    const lt = ['lights-colored', 'lights-green', 'lights-red', 'lights-colored', 'lights-red', 'lights-green'];
+    const lt = ['lights-red', 'lights-green', 'lights-red', 'lights-red', 'lights-green', 'lights-red'];
     lt.forEach((n, i) => prop(n, -2.6 + i * 1.04, (ctx.STALL.z + 1.36), { s: 1.05, y: 3.47, fixed: true, rot: 0, out: false }));
     [[-1.9, 'sock-red-cane'], [-0.6, 'sock-green'], [0.7, 'sock-red'], [1.9, 'sock-green-cane']].forEach(([x, n]) => prop(n, x, (ctx.STALL.z + 1.4), { s: 1.15, y: 2.78, fixed: true, rot: 0 }));
     for (const s of [-1, 1]) {
@@ -132,12 +133,9 @@ export async function buildDecor(v, ctx) {
     // 카운터 위
     const cy = 1.08;
     prop('nutcracker', -2.2, (ctx.STALL.z - 0.3), { s: 0.85, y: cy, fixed: true, rot: 0.1 });
-    prop('hanukkah-menorah-candles', -1.65, (ctx.STALL.z + 0.5), { s: 1.0, y: cy, fixed: true, rot: 0 });
     v.stallFront = [];   // 쇼핑백을 사면 치우는 카운터 한쪽(+x, 노점 안에서 보면 왼쪽) 소품
-    v.stallFront.push(prop('kwanzaa-kinara', 1.9, (ctx.STALL.z - 0.3), { s: 1.0, y: cy, fixed: true, rot: 0 }));
     v.stallFront.push(prop('kwanzaa-kikombe', 1.6, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true }));
     prop('hanukkah-dreidel', -2.3, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true });
-    v.stallFront.push(prop('hanukkah-menorah', 2.35, (ctx.STALL.z + 0.4), { s: 0.9, y: cy, fixed: true, rot: 0 }));
     v.stallFront.push(prop('gingerbread-man', 1.0, (ctx.STALL.z + 0.5), { s: 1.5, y: cy, fixed: true, rot: 0.15 }));
     prop('gingerbread-woman', -1.0, (ctx.STALL.z + 0.55), { s: 1.5, y: cy, fixed: true, rot: -0.15 });
     v.stallFront.push(prop('candy-cane-red', 2.6, (ctx.STALL.z + 1), { s: 1.5, y: cy, rot: 0.6 })); prop('candy-cane-green', -2.6, (ctx.STALL.z + 0.9), { s: 1.5, y: cy, rot: -0.4 });
@@ -199,8 +197,8 @@ export async function buildDecor(v, ctx) {
       for (let i = 1; i < chain.length; i++) fenceLine(chain[i - 1][0], chain[i - 1][1], chain[i][0], chain[i][1]);
     }
     // 한 쌍씩 작은 전나무 + 눈더미 (통과 가능한 작은 소품)
-    [[-4.3, 30.6, 'tree-snow-a'], [4.5, 30.0, 'tree-snow-c'], [-5.0, 26.9, 'tree-snow-b'], [5.2, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]
-      .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.5, 2.1), sway: 0.02 }); drift(x, z + 0.6, 2.6); });
+    [[-6.4, 30.6, 'tree-snow-a'], [6.6, 30.0, 'tree-snow-c'], [-6.2, 26.9, 'tree-snow-b'], [6.4, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]
+      .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.2, 1.6), sway: 0.02 }); drift(x, z + 0.6, 2.6); });
     prop('present-a-cube', -1.7, 31, { s: 2 }); prop('present-b-round', -2.2, 30.5, { s: 1.8 }); snowballs(2.6, 29.2, 3); snowballs(-2.9, 24.4, 2);
     for (const x of [-3.2, 3.2]) prop('snow-pile', x, 25.0 + (x > 0 ? 0.8 : -0.4), { s: 2.4 });
   }
@@ -252,10 +250,11 @@ export async function buildDecor(v, ctx) {
       if (Math.hypot(x, z) > 32) continue;
       const shopFront = nearShopFront(x, z);   // 상점 앞(광장 동쪽)은 눈덩이를 치워 둔다 (rng 순서는 그대로 두려고 숨기기만)
       const hide = o => { if (o && shopFront) o.visible = false; };
-      if (k < 0.5) hide(prop(rnd(['snow-flat', 'snow-flat-large']), x, z, { s: R(1.2, 2.4), y: 0.055, out: false }));
+      const drop = o => { if (o) scene.remove(o); };   // 만들어서 rng를 소비한 뒤 바로 치움 (충돌 없음)
+      if (k < 0.5) drop(prop(rnd(['snow-flat', 'snow-flat-large']), x, z, { s: R(1.2, 2.4), y: 0.055, out: false }));   // 돌바닥 위 얼룩 눈판
       else if (k < 0.68) hide(prop('snow-pile', x, z, { s: R(1.6, 3.2), y: 0.02 }));
-      else if (k < 0.82) prop('floor-stone', x - Math.cos(a) * 0.5, z - Math.sin(a) * 0.5, { s: R(0.55, 0.95), y: 0.05, out: false });
-      else if (k < 0.9) prop(rnd(['rocks-small']), x, z, { s: R(0.7, 1.1) });
+      else if (k < 0.82) drop(prop('floor-stone', x - Math.cos(a) * 0.5, z - Math.sin(a) * 0.5, { s: R(0.55, 0.95), y: 0.05, out: false }));
+      else if (k < 0.9) drop(prop(rnd(['rocks-small']), x, z, { s: R(0.7, 1.1) }));
       if (rng() < 0.45) snowballs(x + R(-0.5, 0.5), z + R(-0.5, 0.5), 1 + Math.floor(rng() * 4), 0.7);
     }
     // 다닌 흔적: 광장에서 집/다리 방향으로 징검돌 + 드문드문 발자국 (길을 그리지 않음)
