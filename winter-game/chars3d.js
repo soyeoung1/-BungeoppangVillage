@@ -7,15 +7,15 @@ import { mergeVertices } from './vendor/addons/utils/BufferGeometryUtils.js';
 export async function loadChars({ THREE, toonGrad }) {
   const L = new FBXLoader(), base = 'assets/characters/';
   const [sheep, sheepIdle] = await Promise.all([L.loadAsync(base + 'sheep/CozySheep.fbx'), L.loadAsync(base + 'sheep/Idle.fbx')]);
-  // 무광 부드러운 재질: 마을과 같은 음영 그라데이션(main.js toonGrad)을 공유
-  const grad = toonGrad;
+  // 캐릭터용 toonGrad 복사본: 값은 마을과 같고 가장 어두운 단계만 밝게, 단계가 뚜렷한 툰 음영 (마을 쪽 값은 그대로)
+  const gd = toonGrad.image.data.slice(); gd[0] = 175;
+  const grad = new THREE.DataTexture(gd, toonGrad.image.width, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
   const MATS = new Map(), GEOS = new Map();
-  // 모든 캐릭터 툰 재질 공통: 마을 TINT(village.js)를 곱한 색 + 순백은 크림색, 자체광은 아주 약하게, 윤곽의 은은한 따뜻한 림 라이트
+  // 모든 캐릭터 툰 재질 공통: 마을 TINT(village.js)를 곱한 색 + 순백은 크림색, 자체광·림 라이트 없음
   const TINT = new THREE.Color(0xfff0e4), CREAM = new THREE.Color(0xfff4e6);
-  const rimShader = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), 3.0);\n outgoingLight += vec3(1.0, 0.72, 0.45) * rimK * 0.22;\n#include <opaque_fragment>'); };
   const warm = m => {
     if (!m.userData.tinted) { const c = m.color; if (c.r > 0.95 && c.g > 0.95 && c.b > 0.95) c.copy(CREAM); c.multiply(TINT); m.userData.tinted = true; }   // 색이 바뀔 때만 한 번 보정
-    m.emissive.copy(m.color); m.emissiveIntensity = 0.03; m.gradientMap = grad; m.onBeforeCompile = rimShader; m.customProgramCacheKey = () => 'charRim'; return m;
+    m.emissive.setRGB(0, 0, 0); m.emissiveIntensity = 0; m.gradientMap = grad; return m;
   };
   const soft = c => { const k = 's' + c; if (!MATS.has(k)) MATS.set(k, warm(new THREE.MeshToonMaterial({ color: c }))); return MATS.get(k); };
   const flat = (c, o) => { const k = 'b' + c + (o ? 'o' : ''); if (!MATS.has(k)) MATS.set(k, new THREE.MeshBasicMaterial(o ? { color: c, transparent: true, opacity: o } : { color: c })); return MATS.get(k); };
@@ -67,8 +67,8 @@ export async function loadChars({ THREE, toonGrad }) {
     for (const [n, k] of Object.entries(opts.bones || {})) { let b = null; root.traverse(o => { if (o.isBone && o.name === n && !b) b = o; }); if (b) boneMul.push([b, k]); }
     opts.after?.(wrap, root); charOutline(wrap);
     const mixer = new THREE.AnimationMixer(root); mixer.clipAction(opts.clip).play();
-    // 걷기: 다리(허벅지) 앞뒤 25°, 팔은 반대쪽 다리와 같은 방향 15°. 축은 캐릭터 좌우축(월드) → 뼈의 부모 공간으로 바꿔 회전
-    const LEG = 25 * Math.PI / 180, ARM = 15 * Math.PI / 180, AX = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
+    // 걷기: 다리(허벅지) 앞뒤 25°, 팔은 반대쪽 다리와 같은 방향 35°. 축은 캐릭터 좌우축(월드) → 뼈의 부모 공간으로 바꿔 회전
+    const LEG = 25 * Math.PI / 180, ARM = 35 * Math.PI / 180, AX = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
     const tracked = n => opts.clip.tracks.some(tr => tr.name === n + '.quaternion');
     const swing = [['thigh_stretchl', LEG, 1], ['thigh_stretchr', LEG, -1], ['arm_stretchl', ARM, -1], ['arm_stretchr', ARM, 1]]
       .map(([n, a, sg]) => { const b = boneOf(root, n); return b && { b, a, sg, rest: b.quaternion.clone(), track: tracked(n) }; }).filter(Boolean);
