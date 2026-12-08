@@ -238,12 +238,12 @@ const pathEdgeOf = (fade = 0.2) => {
   }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t;
 };
-const pathEdge = pathEdgeOf(), pathEdgeSharp = pathEdgeOf(0.06);   // 입구 길(다리 구간, 폭 3)은 눈·돌바닥 경계를 또렷하게
+const pathEdge = pathEdgeOf(0.06);   // 눈·돌바닥 경계를 또렷하게
 const pathMats = {};                                       // 폭별로 재질 1개씩만 (같은 폭의 길은 재질 공유)
 function pathRibbon(pts, wd = 1.8) {
   const sm = catmull(pts, 12); PATHS.push({ pts: sm, wd }); sm.forEach(p => ROADPTS.push(p));
   let pm = pathMats[wd];
-  if (!pm) { pm = pathMats[wd] = cobbleMat(2.6, 2.6); const a = (wd >= 3 ? pathEdgeSharp : pathEdge).clone(); a.needsUpdate = true; a.repeat.set(2.6 / wd, 2.6 / 7); pm.alphaMap = a; pm.transparent = true; pm.depthWrite = false; }
+  if (!pm) { pm = pathMats[wd] = cobbleMat(2.6, 2.6); const a = pathEdge.clone(); a.needsUpdate = true; a.repeat.set(2.6 / wd, 2.6 / 7); pm.alphaMap = a; pm.transparent = true; pm.depthWrite = false; }
   if (!pm.vertexColors) pm.vertexColors = true;
   // 광장에 닿는 끝은 광장 안쪽까지 늘리고 서서히 투명하게 → 끝이 직선 자국으로 남지 않음 (PATHS는 원래 점 그대로)
   const vis = sm.slice(), dP = p => Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.z);
@@ -1156,29 +1156,43 @@ window.__dbg.bake = () => ({ slots, setSlotState });   // 개발용
 
 addOutlines(scene);
 
-// 다리 구간(입구 길) 소품을 주인공과 같은 점토 재질·빛 규칙으로: 난간·우체통·장작·가로등·눈. 외곽선 없음, 법선을 합쳐 모서리를 둥글게
+// 마을 전체를 주인공과 같은 점토 재질·빛 규칙으로: 무광 Standard + 카메라 기준 주광 + 가로등 빛 + 푸른 보랏빛 그늘, 부드러운 외곽선
+// (난간은 나무색 + 둥근 법선, 우체통·장작·눈은 둥근 법선. 바닥·길·발광·투명·전용 셰이더 재질은 그대로)
 {
-  const lamps = [], wp = new THREE.Vector3(), bb = new THREE.Box3();
+  const lamps = [], wp = new THREE.Vector3(), bb = new THREE.Box3(), bs = new THREE.Sphere();
   scene.traverse(o => { if (o.isMesh && o.material?.name === 'light') lamps.push(bb.setFromObject(o).getCenter(new THREE.Vector3())); });   // banner_lamp 등불 위치
   CH.setLamps(lamps);
   const WOOD = new THREE.Color(0xc8956a), soft = new Map(), roundGeo = g => { if (!soft.has(g)) { const c = g.clone(); for (const k of ['normal', 'uv']) if (c.attributes[k]) c.deleteAttribute(k); const m = mergeVertices(c, 1e-3); m.computeVertexNormals(); soft.set(g, m); } return soft.get(g); };
-  const inZone = o => { o.getWorldPosition(wp); return Math.abs(wp.x) < 6.5 && wp.z > 12.5 && wp.z < 32; };
+  const ok = m => m && (m.isMeshToonMaterial || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) && !m.transparent && !m.alphaMap && !m.vertexColors
+    && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !(m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) && m.name !== 'light';
   const kind = o => {
     const n = o.name || '', m = o.material, mm = Array.isArray(m) ? m[0] : m;
     if (/^cabin-fence/.test(n)) return 'fence';
-    if (['brass', 'iron', 'red', 'snow', 'stone'].includes(mm?.name)) return 'lamp';
     if (o.parent?.userData.bridgeProp) return 'prop';
     if (/^snow-/.test(n) || (o.geometry?.type === 'SphereGeometry' && mm?.isMeshToonMaterial && !mm.map)) return 'snow';
-    return null;
+    if (['brass', 'iron', 'red', 'snow', 'stone'].includes(mm?.name)) return 'lamp';
+    return 'other';
   };
   const edgeMat = CH.edgeMat();   // 살짝 두껍고 바깥으로 번지듯 부드러운 외곽선 (chars3d.js)
-  const list = []; scene.traverse(o => { if (o.isMesh && !o.userData.isOutline && !o.isSkinnedMesh && inZone(o)) { const k = kind(o); if (k) list.push([o, k]); } });
+  const isChar = o => { for (let p = o; p; p = p.parent) if (p === player || NPC_LIST.includes(p)) return true; return false; };
+  const list = []; scene.traverse(o => {
+    if (!o.isMesh || o.userData.isOutline || o.isSkinnedMesh || o.userData.glowMat || o.userData.lightPool || isChar(o)) return;
+    if (!(Array.isArray(o.material) ? o.material : [o.material]).every(ok)) return;
+    if (!o.isInstancedMesh) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (bs.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld).radius > 15) return; }   // 바닥·큰 눈 언덕 제외
+    list.push([o, kind(o)]);
+  });
   for (const [o, k] of list) {
-    for (const c of o.children) if (c.userData.isOutline) c.visible = false;
-    if (k === 'fence') { o.geometry = roundGeo(o.geometry); o.material = CH.clay(o.material, { key: 'fence', color: WOOD, map: null }); continue; }
-    if (k === 'prop' || k === 'snow') { if (!Array.isArray(o.material) && !o.material.map) o.geometry = roundGeo(o.geometry); }
-    o.material = Array.isArray(o.material) ? o.material.map(m => CH.clay(m)) : CH.clay(o.material);
-    if (o.material !== edgeMat && !(k === 'snow' && o.geometry.type === 'SphereGeometry')) { const e = new THREE.Mesh(o.geometry, edgeMat); e.userData.isOutline = e.userData.noOutline = true; e.castShadow = e.receiveShadow = false; o.add(e); }   // 눈 덩이 빼고 은은한 외곽선
+    let had = k !== 'other' && k !== 'snow';
+    for (const c of o.children) if (c.userData.isOutline) { if (c.visible) had = true; c.visible = false; }
+    if (k === 'fence') { o.geometry = roundGeo(o.geometry); o.material = CH.clay(o.material, { key: 'fence', color: WOOD, map: null }); }
+    else {
+      if ((k === 'prop' || k === 'snow') && !o.isInstancedMesh && !Array.isArray(o.material) && !o.material.map) o.geometry = roundGeo(o.geometry);
+      o.material = Array.isArray(o.material) ? o.material.map(m => CH.clay(m)) : CH.clay(o.material);
+    }
+    if (!had) continue;   // 원래 외곽선이 있던 것(+다리 소품)만 부드러운 외곽선으로 교체
+    const e = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, edgeMat, o.count) : new THREE.Mesh(o.geometry, edgeMat);
+    if (o.isInstancedMesh) e.instanceMatrix = o.instanceMatrix;
+    e.userData.isOutline = e.userData.noOutline = true; e.castShadow = e.receiveShadow = false; o.add(e);
   }
 }
 

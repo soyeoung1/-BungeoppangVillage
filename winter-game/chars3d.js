@@ -42,7 +42,11 @@ export async function loadChars({ THREE, toonGrad }) {
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, CU, U);
         sh.vertexShader = 'attribute float aAO;\nuniform float uBaseY, uH;\nvarying float vAO, vHY;\nvarying vec3 vWN, vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-          vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vHY = clamp((vWP.y - uBaseY) / uH, 0.0, 1.0); vWN = normalize(mat3(modelMatrix) * objectNormal); vAO = aAO;`);
+          vec4 cP = vec4(transformed, 1.0); vec3 cN = objectNormal;
+          #ifdef USE_INSTANCING
+          cP = instanceMatrix * cP; cN = mat3(instanceMatrix) * cN;
+          #endif
+          vWP = (modelMatrix * cP).xyz; vHY = clamp((vWP.y - uBaseY) / uH, 0.0, 1.0); vWN = normalize(mat3(modelMatrix) * cN); vAO = aAO;`);
         sh.fragmentShader = 'uniform vec3 uLamps[16];\nuniform int uLampN;\nvarying float vAO, vHY;\nvarying vec3 vWN, vWP;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
           { vec3 n = normalize(normal), alb = diffuseColor.rgb, wn = normalize(vWN), V = normalize(cameraPosition - vWP);
             float key = max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.0);
@@ -94,10 +98,10 @@ export async function loadChars({ THREE, toonGrad }) {
     }
   }
   const CLAY_GEO = ['fur', 'base_body', 'sweater', 'ears', 'Scarf', 'Horns'];
-  function toClay(wrap, root) {
+  function toClay(wrap, root, height = 1.4) {
     const parts = []; root.traverse(o => { if (o.isMesh && CLAY_GEO.includes(o.name)) { o.geometry = o.geometry.clone(); parts.push(o); } });   // NPC와 공유하지 않게 복제
     bakeAO(parts);
-    const U = { base: { value: 0 }, h: { value: 1.4 } }, wp = new THREE.Vector3();
+    const U = { base: { value: 0 }, h: { value: height } }, wp = new THREE.Vector3();
     wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material, { ...U, bright: CLAY.hero }); });
     root.getObjectByName('base_body').onBeforeRender = () => { U.base.value = wrap.getWorldPosition(wp).y; };   // 발 높이 (위→아래 음영 기준)
   }
@@ -313,7 +317,7 @@ export async function loadChars({ THREE, toonGrad }) {
       if (c.face) { const pre = new Set(); w.traverse(o => pre.add(o)); buildFace(w, r, c.face, head); w.traverse(o => { if (!pre.has(o)) o.userData.faceFx = true; }); }   // 표정 소품(볼·눈썹·눈물 등) 표시
       if (c.props) props(w, r, c.props, head);
       if (c.wear) wearables(w, r, head);
-      if (c.clay) toClay(w, r);
+      if (c.clay) toClay(w, r, c.h || 1.3);
     } });
   };
 
@@ -348,6 +352,9 @@ export async function loadChars({ THREE, toonGrad }) {
     g.add(ell(0x3f7fd0, 0.3, 0, 1.36, 0, 1, 0.2, 1)); const tl = mesh(BOX, soft(0x3f7fd0), 0.12, 1.22, 0.24); tl.scale.set(0.09, 0.26, 0.04); tl.rotation.z = 0.15; g.add(tl);
     const hat = mesh(CYL, soft(0x1c1a22), 0, 1.98, 0); hat.scale.set(0.2, 0.3, 0.2); g.add(hat); const brim = mesh(CYL, soft(0x1c1a22), 0, 1.84, 0); brim.scale.set(0.34, 0.04, 0.34); g.add(brim);
     const band = mesh(CYL, soft(0xb85a4a), 0, 1.88, 0); band.scale.set(0.205, 0.06, 0.205); g.add(band);
+    { const U = { base: { value: 0 }, h: { value: 2.1 } }, wp = new THREE.Vector3();   // 점토 재질 + 부드러운 외곽선 (양 캐릭터와 같은 규칙)
+      wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material, { ...U, key: 'snow' + o.material.uuid, bright: CLAY.hero }); });
+      g.children[0].onBeforeRender = () => { U.base.value = wrap.getWorldPosition(wp).y; }; charOutline(wrap, true); }
     let ph = Math.random() * 6;
     wrap.userData.update = (dt, t, moving) => { ph += dt * (moving ? 9 : 2); g.scale.y = 1 + Math.sin(ph) * 0.012; g.rotation.z = Math.sin(ph * 0.5) * 0.02; g.position.y = moving ? Math.abs(Math.sin(ph)) * 0.07 : 0; };
     wrap.userData.expr = { neutral: neu, happy: hap };
@@ -357,7 +364,7 @@ export async function loadChars({ THREE, toonGrad }) {
 
   return {
     heroM: sheepWith({ fur: 0xf3e2c4, skin: 0xd39257, sweater: 0xa81e2c, scarf: 0xf2eee6, h: 1.4, wear: true, clay: true }),   // 주인공 양 (붉은 스웨터)
-    npc: id => id === 'popo' ? snowman() : sheepWith(DESIGN[id])(),
+    npc: id => id === 'popo' ? snowman() : sheepWith({ ...DESIGN[id], clay: true })(),
     clay: clayMat, edgeMat: () => edgeMat(CLAY.edgeT * 1.25, true), setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
   };
 }
