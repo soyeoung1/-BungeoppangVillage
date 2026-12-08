@@ -93,7 +93,23 @@ export async function buildDecor(v, ctx) {
   const lampSpots = [];
   [40, 70, 110, 146, 182, 218, 322, 357].forEach((deg, i) => { const a = deg * Math.PI / 180; lampSpots.push([Math.cos(a) * 13.7, Math.sin(a) * 13.7 + 1, i % 2 === 0]); });   // 집과 집 사이 (문 앞을 막지 않게)
   [[-2.2, 19], [2.2, 15], [-2.2, 27.5], [2.2, 27.5]].forEach(([x, z]) => lampSpots.push([x, z, false]));   // 입구 길 등불: 글로우만 (실시간 조명 최소화)
+  // 바닥 빛 웅덩이: 실시간 조명 없이 가장자리가 완전히 사라지는 원형 무늬 (가산 혼합, 눈·돌바닥 바로 위)
+  const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), d = g.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const r = Math.min(1, Math.hypot(x - 63.5, y - 63.5) / 63.5), a = (1 - r * r) ** 2.5, i = (y * 128 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = a * 255; }
+    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const pools = [];
+  const lightPool = (x, z, r, op = 0.25) => { const geo = new THREE.PlaneGeometry(r * 2, r * 2, 16, 16); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffb060, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
+    m.position.set(x, 0, z); m.renderOrder = 2; m.userData.noOutline = true; m.userData.lightPool = true; m.castShadow = m.receiveShadow = false; scene.add(m); pools.push(m); return m; };
+  // 첫 프레임에 (모든 지형·눈 언덕이 놓인 뒤) 꼭짓점마다 아래 바닥 높이를 재서 무늬를 지면에 붙임 → 언덕에 파묻히거나 뜨지 않음
+  upd.push(function fitPools() { upd.splice(upd.indexOf(fitPools), 1); scene.updateMatrixWorld(true);
+    const ground = []; scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.lightPool && !o.userData.isOutline && o.material?.blending !== THREE.AdditiveBlending && o.material?.visible !== false) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = new THREE.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (b.min.y < 0.3) ground.push(o); } });
+    const rc = new THREE.Raycaster(), v = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+    for (const m of pools) { const pa = m.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i++) { v.set(m.position.x + pa.getX(i), 0.4, m.position.z + pa.getZ(i)); rc.set(v, down); const h = rc.intersectObjects(ground, false)[0]; pa.setY(i, (h ? Math.max(h.point.y, 0) : 0) + 0.03); }
+      pa.needsUpdate = true; m.geometry.computeBoundingSphere(); } });
   const lamps = [];
+  lightPool(lampSpots[0][0], lampSpots[0][1], 2.5);   // 시험: 첫 가로등 하나만
   for (const [x, z, lit] of lampSpots) {
     const lg = ctx.wp('banner_lamp'); lg.scale.setScalar(0.75); lg.position.set(x, 0, z); lg.rotation.y = faceTo(x, z, 0, 1) + Math.PI / 2; scene.add(lg); COLLIDERS.push({ x, z, r: 0.25 });   // banner_lamp GLB
     const top = 2.9; const gl = glow(scene, x, top, z, 2.1, 0.42);
