@@ -1070,7 +1070,7 @@ window.__dbg = window.__dbg || {}; window.__dbg.THREE = THREE; window.__dbg.play
 // 마을 주민 5명 (손님 자리의 꼬마 포함 총 6명 + 플레이어): 집 앞/광장에 배치, 각자 다른 대기 모션
 const NPC_LIST = [customer];
 // 주민 6명: kid=모모(양, 위 customer) · postman=루루(흰 유령) · grandma=북극곰 · cafe=토끼 · prankster=다람쥐 · popo=눈사람
-const NPC_SPOTS = { grandma: [-6.4, 1.6], postman: [6.0, 1.8], cafe: [-3.8, 6.6], prankster: [3.6, -6.4], popo: [3.4, 7.2] };   // 모두 광장 둘레 (중앙은 붕어빵 노점)
+const NPC_SPOTS = { grandma: [-5.6, -4.6], postman: [6.4, 3.0], cafe: [-3.8, 6.6], prankster: [3.6, -6.4], popo: [3.4, 7.2] };   // 모두 광장 둘레 (중앙은 붕어빵 노점)
 for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const n = CH.npc(id); n.position.set(x, 0, z);
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
@@ -1113,7 +1113,8 @@ function updateWalkers(dt) {
     if (d < 0.15) { w.to = null; w.wait = 1 + Math.random() * 2.5; continue; }
     const st = Math.min(d, w.sp * dt), base = Math.atan2(dx, dz);
     let dir = null;
-    for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const a = base + off; if (walkFree(p.x + Math.sin(a) * st, p.z + Math.cos(a) * st)) { dir = a; break; } }   // 막히면 옆으로 돌아가기
+    const clear = (x, z) => Math.min(...COLLIDERS.map(c => Math.hypot(x - c.x, z - c.z) - c.r)), stuckIn = !walkFree(p.x, p.z), c0 = stuckIn ? clear(p.x, p.z) : 0;   // 소품에 끼어 있으면 벗어나는 쪽으로는 걸을 수 있게
+    for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2, 3.1]) { const a = base + off, nx = p.x + Math.sin(a) * st, nz = p.z + Math.cos(a) * st; if (walkFree(nx, nz) || (stuckIn && clear(nx, nz) > c0)) { dir = a; break; } }   // 막히면 옆으로 돌아가기
     if (dir === null || (w.stuck += dt) > 25) { w.to = null; w.wait = 0.5; continue; }
     p.x += Math.sin(dir) * st; p.z += Math.cos(dir) * st; w.moving = true;
     const da = Math.atan2(Math.sin(dir - w.o.rotation.y), Math.cos(dir - w.o.rotation.y)); w.o.rotation.y += da * Math.min(1, dt * 8);
