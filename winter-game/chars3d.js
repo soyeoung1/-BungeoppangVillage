@@ -10,10 +10,13 @@ export async function loadChars({ THREE, toonGrad }) {
   // 무광 부드러운 재질: 마을과 같은 음영 그라데이션(main.js toonGrad)을 공유
   const grad = toonGrad;
   const MATS = new Map(), GEOS = new Map();
-  // 모든 캐릭터 툰 재질 공통: 약한 주황기 자체광 + 윤곽의 은은한 따뜻한 림 라이트
-  const EM_TINT = new THREE.Color(0xffa860);
+  // 모든 캐릭터 툰 재질 공통: 마을 TINT(village.js)를 곱한 색 + 순백은 크림색, 자체광은 아주 약하게, 윤곽의 은은한 따뜻한 림 라이트
+  const TINT = new THREE.Color(0xfff0e4), CREAM = new THREE.Color(0xfff4e6);
   const rimShader = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), 3.0);\n outgoingLight += vec3(1.0, 0.72, 0.45) * rimK * 0.22;\n#include <opaque_fragment>'); };
-  const warm = m => { m.emissive.copy(m.color).lerp(EM_TINT, 0.25); m.emissiveIntensity = 0.18; m.gradientMap = grad; m.onBeforeCompile = rimShader; m.customProgramCacheKey = () => 'charRim'; return m; };
+  const warm = m => {
+    if (!m.userData.tinted) { const c = m.color; if (c.r > 0.95 && c.g > 0.95 && c.b > 0.95) c.copy(CREAM); c.multiply(TINT); m.userData.tinted = true; }   // 색이 바뀔 때만 한 번 보정
+    m.emissive.copy(m.color); m.emissiveIntensity = 0.03; m.gradientMap = grad; m.onBeforeCompile = rimShader; m.customProgramCacheKey = () => 'charRim'; return m;
+  };
   const soft = c => { const k = 's' + c; if (!MATS.has(k)) MATS.set(k, warm(new THREE.MeshToonMaterial({ color: c }))); return MATS.get(k); };
   const flat = (c, o) => { const k = 'b' + c + (o ? 'o' : ''); if (!MATS.has(k)) MATS.set(k, new THREE.MeshBasicMaterial(o ? { color: c, transparent: true, opacity: o } : { color: c })); return MATS.get(k); };
   const geo = (k, f) => { if (!GEOS.has(k)) GEOS.set(k, f()); return GEOS.get(k); };
@@ -33,6 +36,22 @@ export async function loadChars({ THREE, toonGrad }) {
     child.position.copy(host.worldToLocal(wp.clone())); host.add(child);
   }
 
+  // 얇은 따뜻한 갈색 외곽선 (마을 외곽선과 같은 색 0x6a4a48 · 월드 두께 0.015). 스킨 메시는 같은 뼈에 묶어 애니메이션을 따라감
+  function charOutline(root) {
+    root.updateMatrixWorld(true);
+    const list = []; root.traverse(o => { if (o.isMesh && !o.userData.isOutline && o.name !== 'face' && !o.userData.faceFx && o.material?.isMeshToonMaterial) list.push(o); });   // 얼굴 표정(눈·코·입)에는 외곽선 없음
+    for (const m of list) {
+      const ws = m.getWorldScale(new THREE.Vector3()), t = 0.015 / (((Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3) || 1);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x6a4a48, side: THREE.BackSide });
+      mat.onBeforeCompile = sh => { sh.uniforms.uT = { value: t }; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uT;'); };
+      mat.customProgramCacheKey = () => 'charOutline';
+      let o;
+      if (m.isSkinnedMesh) { o = new THREE.SkinnedMesh(m.geometry, mat); o.bind(m.skeleton, m.bindMatrix); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); }
+      else { o = new THREE.Mesh(m.geometry, mat); m.add(o); }
+      o.userData.isOutline = o.userData.noOutline = true; o.castShadow = o.receiveShadow = false; o.frustumCulled = false;
+    }
+  }
+
   // root: FBX 루트. 키를 height에, 발을 y=0에 맞춘다. wide = 몸통 가로 비율, bones = {뼈 이름: 배율} (매 프레임 애니메이션 뒤에 곱함)
   function finish(root, parts, height, opts = {}) {
     const kill = [];
@@ -46,15 +65,31 @@ export async function loadChars({ THREE, toonGrad }) {
     wrap.updateMatrixWorld(true);
     const boneMul = [];
     for (const [n, k] of Object.entries(opts.bones || {})) { let b = null; root.traverse(o => { if (o.isBone && o.name === n && !b) b = o; }); if (b) boneMul.push([b, k]); }
-    opts.after?.(wrap, root);
+    opts.after?.(wrap, root); charOutline(wrap);
     const mixer = new THREE.AnimationMixer(root); mixer.clipAction(opts.clip).play();
-    let ph = Math.random() * 6, mv = 0;   // mv: 걷기 정도 0~1 (걷기/서기 전환을 부드럽게)
+    // 걷기: 다리(허벅지) 앞뒤 25°, 팔은 반대쪽 다리와 같은 방향 15°. 축은 캐릭터 좌우축(월드) → 뼈의 부모 공간으로 바꿔 회전
+    const LEG = 25 * Math.PI / 180, ARM = 15 * Math.PI / 180, AX = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
+    const tracked = n => opts.clip.tracks.some(tr => tr.name === n + '.quaternion');
+    const swing = [['thigh_stretchl', LEG, 1], ['thigh_stretchr', LEG, -1], ['arm_stretchl', ARM, -1], ['arm_stretchr', ARM, 1]]
+      .map(([n, a, sg]) => { const b = boneOf(root, n); return b && { b, a, sg, rest: b.quaternion.clone(), track: tracked(n) }; }).filter(Boolean);
+    const cycle = 4 * 0.3 * height * Math.sin(LEG);   // 걸음 한 주기(두 걸음)에 나아가는 거리 ≈ 4 × 다리 길이 × sin(25°)
+    const last = wrap.position.clone();
+    let ph = 0, ip = Math.random() * 6, mv = 0, spd = 0;   // mv: 걷기 정도 0~1, spd: 실제 이동 속도
     wrap.userData.update = (dt, t, moving) => {
       mixer.update(dt); for (const [b, k] of boneMul) b.scale.multiplyScalar(k);   // 클립이 매 프레임 scale을 덮어쓰므로 곱해도 누적되지 않음
-      mv += ((moving ? 1 : 0) - mv) * Math.min(1, dt * 6);
-      ph += dt * (2.2 + (11 - 2.2) * mv);
-      pivot.position.y = -box.min.y * s + mv * Math.abs(Math.sin(ph)) * 0.09 + (1 - mv) * Math.sin(ph) * 0.012;
-      pivot.rotation.z = mv * Math.sin(ph) * 0.07;
+      const sp = Math.hypot(wrap.position.x - last.x, wrap.position.z - last.z) / Math.max(dt, 1e-4); last.copy(wrap.position);
+      spd += (Math.min(sp, 8) - spd) * Math.min(1, dt * 10);
+      mv += ((moving ? 1 : 0) - mv) * Math.min(1, dt * 20);                      // 약 0.15초 만에 걷기/서기 전환
+      ph += dt * Math.PI * 2 * spd / cycle; ip += dt * 2.2;                     // 이동 속도에 맞춘 걸음 박자 → 발이 미끄러지지 않음
+      pivot.position.y = -box.min.y * s + mv * 0.03 * Math.cos(ph) ** 2 + (1 - mv) * Math.sin(ip) * 0.012;   // 다리가 모일 때 가장 높고 발 디딜 때 낮음
+      pivot.rotation.z = 0;
+      if (!swing.length) return;
+      ax.copy(AX).applyQuaternion(wrap.getWorldQuaternion(q2));
+      for (const w of swing) {                                                   // mixer가 덮어쓴 뒤에 적용 (트랙 없는 뼈는 기본 자세에서 다시 시작 → 누적 없음)
+        if (!w.track) w.b.quaternion.copy(w.rest);
+        const ang = w.sg * w.a * Math.sin(ph) * mv; if (Math.abs(ang) < 1e-4) continue;
+        w.b.parent.getWorldQuaternion(q1).invert(); dq.setFromAxisAngle(ax.clone().applyQuaternion(q1), ang); w.b.quaternion.premultiply(dq);
+      }
     };
     wrap.userData.setExpr = name => { const x = wrap.userData.expr; if (!x) return; for (const k in x) x[k].visible = k === name; };
     return wrap;
@@ -67,7 +102,7 @@ export async function loadChars({ THREE, toonGrad }) {
     o.material = warm(new THREE.MeshToonMaterial({ color: c }));
     if (['fur', 'base_body', 'sweater', 'ears', 'Scarf'].includes(o.name)) {
       const g = o.geometry.clone(); g.deleteAttribute('normal'); if (g.attributes.uv) g.deleteAttribute('uv');
-      const m = mergeVertices(g, 1e-3); m.computeVertexNormals(); o.geometry = m;
+      const m = mergeVertices(g, 1e-2); m.computeVertexNormals(); o.geometry = m;
     }
   });
   const SHEEP_PARTS = ['base_body', 'ears', 'sweater', 'fur', 'Scarf', 'Horns', 'face'];
@@ -197,13 +232,13 @@ export async function loadChars({ THREE, toonGrad }) {
     o.traverse(m => {
       if (!m.isMesh) return; m.material = m.material.clone(); m.receiveShadow = false;
       const col = { fur: c.fur, sweater: c.sweater, Scarf: c.scarf, base_body: c.skin, ears: c.skin, Horns: c.horn }[m.name];
-      if (col != null) m.material.color.set(col);
+      if (col != null) { m.material.color.set(col); m.material.userData.tinted = false; }
       if (m.material.isMeshToonMaterial) warm(m.material);   // 복제 재질(FBX 원래 재질 기반)도 같은 자체광·그라데이션·림 (바꾼 색에 맞춰 다시)
     });
     if (c.horns) reshapeHorns(o, c.horns);
     return finish(o, SHEEP_PARTS, c.h || 1.3, { clip: sheepIdle.animations[0], wide: c.wide, bones: c.bones, after: (w, r) => {
       const head = headOf(r);
-      if (c.face) buildFace(w, r, c.face, head);
+      if (c.face) { const pre = new Set(); w.traverse(o => pre.add(o)); buildFace(w, r, c.face, head); w.traverse(o => { if (!pre.has(o)) o.userData.faceFx = true; }); }   // 표정 소품(볼·눈썹·눈물 등) 표시
       if (c.props) props(w, r, c.props, head);
       if (c.wear) wearables(w, r, head);
     } });

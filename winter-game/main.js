@@ -1081,8 +1081,8 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#999999'); gr.addColorStop(1, '#000000');
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-  const geo = new THREE.CircleGeometry(0.55, 32); geo.rotateX(-Math.PI / 2);
-  const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const geo = new THREE.CircleGeometry(0.66, 32); geo.rotateX(-Math.PI / 2);
+  const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   for (const ch of [player, ...NPC_LIST]) {
     const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = false; }); noCast();   // 달빛 그림자 대신 원형 그림자만
     const wear = ch.userData.wear; if (wear) ch.userData.wear = id => { wear(id); noCast(); };   // 옷을 입어도 다시 생기지 않게
