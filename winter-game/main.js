@@ -1789,14 +1789,17 @@ function tick() {
     if (keys['w'] || keys['arrowup']) mz -= 1; if (keys['s'] || keys['arrowdown']) mz += 1;
     if (keys['a'] || keys['arrowleft']) mx -= 1; if (keys['d'] || keys['arrowright']) mx += 1;
     if (ui) mx = mz = 0;
+    const pv = player.userData.vel ||= { x: 0, z: 0 }; let tx = 0, tz = 0;   // 목표 속도 (2.8)
     if (mx || mz) {
       const len = Math.hypot(mx, mz); mx /= len; mz /= len;
       const sin = Math.sin(yaw), cos = Math.cos(yaw);
       const vx = mx * cos + mz * sin, vz = -mx * sin + mz * cos;
-      player.position.x += vx * 5 * dt; player.position.z += vz * 5 * dt;
+      tx = vx * 2.8; tz = vz * 2.8;
       player.rotation.y = Math.atan2(vx, vz);
-      moving = true;
     }
+    const ek = 1 - Math.exp(-dt / 0.07); pv.x += (tx - pv.x) * ek; pv.z += (tz - pv.z) * ek;   // 출발·정지 약 0.2초에 걸쳐 부드럽게
+    player.position.x += pv.x * dt; player.position.z += pv.z * dt;
+    if (Math.hypot(pv.x, pv.z) > 0.25) moving = true;
     // 충돌(카운터, 맵 경계)
     const pp = player.position;
     const dxCart = pp.x - STALL.x, dzCart = pp.z - STALL.z;

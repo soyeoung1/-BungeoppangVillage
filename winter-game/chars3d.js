@@ -72,7 +72,6 @@ export async function loadChars({ THREE, toonGrad }) {
     const tracked = n => opts.clip.tracks.some(tr => tr.name === n + '.quaternion');
     const swing = [['thigh_stretchl', LEG, 1], ['thigh_stretchr', LEG, -1], ['arm_stretchl', ARM, -1], ['arm_stretchr', ARM, 1]]
       .map(([n, a, sg]) => { const b = boneOf(root, n); return b && { b, a, sg, rest: b.quaternion.clone(), track: tracked(n) }; }).filter(Boolean);
-    const cycle = 4 * 0.3 * height * Math.sin(LEG);   // 걸음 한 주기(두 걸음)에 나아가는 거리 ≈ 4 × 다리 길이 × sin(25°)
     const last = wrap.position.clone();
     let ph = 0, ip = Math.random() * 6, mv = 0, spd = 0;   // mv: 걷기 정도 0~1, spd: 실제 이동 속도
     wrap.userData.update = (dt, t, moving) => {
@@ -80,7 +79,7 @@ export async function loadChars({ THREE, toonGrad }) {
       const sp = Math.hypot(wrap.position.x - last.x, wrap.position.z - last.z) / Math.max(dt, 1e-4); last.copy(wrap.position);
       spd += (Math.min(sp, 8) - spd) * Math.min(1, dt * 10);
       mv += ((moving ? 1 : 0) - mv) * Math.min(1, dt * 20);                      // 약 0.15초 만에 걷기/서기 전환
-      ph += dt * Math.PI * 2 * spd / cycle; ip += dt * 2.2;                     // 이동 속도에 맞춘 걸음 박자 → 발이 미끄러지지 않음
+      ph += dt * 7 * Math.min(1.6, Math.max(0.5, spd / 1.1)); ip += dt * 2.2;     // 걸음 박자 7 (주민 걷기 속도 1.1 기준), 빠르게 움직이면 박자도 함께 빨라져 발이 덜 미끄러짐
       pivot.position.y = -box.min.y * s + mv * 0.03 * Math.cos(ph) ** 2 + (1 - mv) * Math.sin(ip) * 0.012;   // 다리가 모일 때 가장 높고 발 디딜 때 낮음
       pivot.rotation.z = 0;
       if (!swing.length) return;
