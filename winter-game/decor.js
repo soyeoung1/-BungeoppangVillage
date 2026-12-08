@@ -109,7 +109,13 @@ export async function buildDecor(v, ctx) {
       for (let i = 0; i < pa.count; i++) { v.set(m.position.x + pa.getX(i), 0.4, m.position.z + pa.getZ(i)); rc.set(v, down); const h = rc.intersectObjects(ground, false)[0]; pa.setY(i, (h ? Math.max(h.point.y, 0) : 0) + 0.03); }
       pa.needsUpdate = true; m.geometry.computeBoundingSphere(); } });
   const lamps = [];
-  lightPool(lampSpots[0][0], lampSpots[0][1], 2.5);   // 시험: 첫 가로등 하나만
+  for (const [x, z] of lampSpots) lightPool(x, z, 2.5);                       // 모든 가로등 아래
+  lightPool(ctx.STALL.x, ctx.STALL.z + 2.6, 4, 0.4);                           // 노점 앞: 가장 밝게
+  for (const [fx, fz] of ctx.HOUSE_FRONTS || []) {                              // 집 앞면: 문(가운데)과 양옆 창문 앞
+    const dx = fx - PLAZA.x, dz = fz - PLAZA.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, cx = fx + ux * 1.3, cz = fz + uz * 1.3;   // front(벽 앞 2.1)에서 벽 쪽으로 1.3
+    lightPool(cx, cz, 2);
+    for (const sd of [-1, 1]) lightPool(cx - uz * 1.8 * sd, cz + ux * 1.8 * sd, 2, 0.18);
+  }
   for (const [x, z, lit] of lampSpots) {
     const lg = ctx.wp('banner_lamp'); lg.scale.setScalar(0.75); lg.position.set(x, 0, z); lg.rotation.y = faceTo(x, z, 0, 1) + Math.PI / 2; scene.add(lg); COLLIDERS.push({ x, z, r: 0.25 });   // banner_lamp GLB
     const top = 2.9; const gl = glow(scene, x, top, z, 2.1, 0.42);
