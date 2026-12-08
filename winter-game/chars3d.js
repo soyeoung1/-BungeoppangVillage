@@ -8,9 +8,9 @@ export async function loadChars({ THREE }) {
   const L = new FBXLoader(), base = 'assets/characters/';
   const [sheep, sheepIdle] = await Promise.all([L.loadAsync(base + 'sheep/CozySheep.fbx'), L.loadAsync(base + 'sheep/Idle.fbx')]);
   // 무광 부드러운 재질: 마을과 같은 툰 계열이되 단계가 부드럽게 이어지는 그라데이션 (마을 조명·그림자를 그대로 받음)
-  const grad = new THREE.DataTexture(new Uint8Array([105, 150, 190, 222, 245, 255]), 6, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.LinearFilter; grad.needsUpdate = true;
+  const grad = new THREE.DataTexture(new Uint8Array([140, 170, 200, 225, 245, 255]), 6, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.LinearFilter; grad.needsUpdate = true;
   const MATS = new Map(), GEOS = new Map();
-  const soft = c => { const k = 's' + c; if (!MATS.has(k)) MATS.set(k, new THREE.MeshToonMaterial({ color: c, gradientMap: grad })); return MATS.get(k); };
+  const soft = c => { const k = 's' + c; if (!MATS.has(k)) MATS.set(k, new THREE.MeshToonMaterial({ color: c, gradientMap: grad, emissive: c, emissiveIntensity: 0.08 })); return MATS.get(k); };
   const flat = (c, o) => { const k = 'b' + c + (o ? 'o' : ''); if (!MATS.has(k)) MATS.set(k, new THREE.MeshBasicMaterial(o ? { color: c, transparent: true, opacity: o } : { color: c })); return MATS.get(k); };
   const geo = (k, f) => { if (!GEOS.has(k)) GEOS.set(k, f()); return GEOS.get(k); };
   const SP = geo('sp', () => new THREE.SphereGeometry(1, 16, 12));
@@ -59,7 +59,7 @@ export async function loadChars({ THREE }) {
   sheep.traverse(o => {
     if (!o.isMesh) return;
     const c = o.material.color ? o.material.color.clone() : new THREE.Color(0xffffff);
-    o.material = new THREE.MeshToonMaterial({ color: c, gradientMap: grad });
+    o.material = new THREE.MeshToonMaterial({ color: c, gradientMap: grad, emissive: c, emissiveIntensity: 0.08 });
     if (['fur', 'base_body', 'sweater', 'ears', 'Scarf'].includes(o.name)) {
       const g = o.geometry.clone(); g.deleteAttribute('normal'); if (g.attributes.uv) g.deleteAttribute('uv');
       const m = mergeVertices(g, 1e-3); m.computeVertexNormals(); o.geometry = m;

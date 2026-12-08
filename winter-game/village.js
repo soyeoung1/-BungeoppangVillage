@@ -62,12 +62,29 @@ export async function buildVillage(ctx) {
   const has = n => !!kit[n];
 
   // 외곽선: 같은 모델을 살짝 키운 뒤 뒤집어 그린다 (플랫 셰이딩 모델은 법선 확장 방식이 갈라져서 '확대' 방식 사용)
-  const kitOutlineMat = new THREE.MeshBasicMaterial({ color: 0x2a2438, side: THREE.BackSide });
-  kitOutlineMat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position * 1.035;'); };
-  kitOutlineMat.customProgramCacheKey = () => 'kitOutline';
+  // 두께는 코드로 만든 건물(main.js addOutlines)과 같은 월드 0.022로 통일: 모델 중심에서 바깥으로 0.022/배율 만큼 밀어냄 (크기·배율과 무관하게 같은 굵기)
+  const OUT_T = 0.022, outCache = new Map();
+  const kitOutlineMat = geo => {
+    if (outCache.has(geo.uuid)) return outCache.get(geo.uuid);
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const c = geo.boundingBox.getCenter(new THREE.Vector3()), m = new THREE.MeshBasicMaterial({ color: 0x2a2438, side: THREE.BackSide });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uC = { value: c }; sh.uniforms.uT = { value: OUT_T };
+      sh.vertexShader = 'uniform vec3 uC; uniform float uT;
+' + sh.vertexShader.replace('#include <begin_vertex>',
+        `#ifdef USE_INSTANCING
+        float sc = length((modelMatrix * instanceMatrix)[0].xyz);
+        #else
+        float sc = length(modelMatrix[0].xyz);
+        #endif
+        vec3 dd = position - uC; vec3 transformed = position + (length(dd) > 1e-5 ? normalize(dd) : vec3(0.0)) * (uT / sc);`);
+    };
+    m.customProgramCacheKey = () => 'kitOutline2';
+    outCache.set(geo.uuid, m); return m;
+  };
   function addKitOutline(root) {
     const list = []; root.traverse(o => { if (o.isMesh && !o.userData.isOutline) list.push(o); });
-    for (const m of list) { const o = new THREE.Mesh(m.geometry, kitOutlineMat); o.userData.isOutline = o.userData.noOutline = true; m.add(o); }
+    for (const m of list) { const o = new THREE.Mesh(m.geometry, kitOutlineMat(m.geometry)); o.userData.isOutline = o.userData.noOutline = true; m.add(o); }
   }
 
   // 모델 한 개 놓기 (크기 ±15%, 회전, 살짝 기울임 랜덤)
@@ -91,7 +108,7 @@ export async function buildVillage(ctx) {
       const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), im = new THREE.InstancedMesh(m.geometry, m.material, list.length);
       list.forEach((t, i) => im.setMatrixAt(i, tmp.multiplyMatrices(t, rel)));
       im.instanceMatrix.needsUpdate = true; im.userData.noOutline = true; im.castShadow = false; im.frustumCulled = false; grp.add(im);
-      if (out) { const om = new THREE.InstancedMesh(m.geometry, kitOutlineMat, list.length); om.instanceMatrix = im.instanceMatrix; om.userData.noOutline = true; om.frustumCulled = false; grp.add(om); }
+      if (out) { const om = new THREE.InstancedMesh(m.geometry, kitOutlineMat(m.geometry), list.length); om.instanceMatrix = im.instanceMatrix; om.userData.noOutline = true; om.frustumCulled = false; grp.add(om); }
     });
     scene.add(grp); return grp;
   }

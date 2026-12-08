@@ -421,7 +421,7 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   for (const k of [-1, 1]) part(0.07, 1.9, 0.07, MATS.timber, k * 0.25, base + 1.0, 0.2, df);
   for (const yy of [0.5, 1.25]) part(1.48, 0.08, 0.07, MATS.timber, 0, base + yy, 0.2, df);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), MATS.timberLight); knob.position.set(0.5, base + 0.95, 0.24); knob.userData.noOutline = true; df.add(knob);
-  glow(df, 0, base + 1.2, 0.8, 3.6, 0.75);
+  glow(df, 0, base + 1.2, 0.8, 1.8, 0.38);
 
   // 돌계단 3칸 + 눈 덮인 나무 난간
   const sh = base / 3;
@@ -483,7 +483,7 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   part(0.5, 0.06, 0.06, MATS.timber, lx + 0.1, base + 1.95, 0.25, df);
   const lant = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(2.0) })); lant.position.set(lx + 0.3, base + 1.75, 0.3); df.add(lant);
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 4), MATS.timber); cap.rotation.y = Math.PI / 4; cap.position.set(lx + 0.3, base + 1.99, 0.3); cap.userData.noOutline = true; df.add(cap);
-  glow(df, lx + 0.3, base + 1.75, 0.5, 2.0, 0.9);
+  glow(df, lx + 0.3, base + 1.75, 0.5, 1.0, 0.45);
   if (sign) {   // 표지판은 상점에만
     const post = part(0.12, 1.1, 0.12, MATS.timberLight, -2.4, 0.55, d / 2 + 1.7, g); post.userData.keep = true;
     const board = part(1.0, 0.5, 0.08, MATS.timberLight, -2.4, 1.05, d / 2 + 1.78, g, { out: true, shadow: true }); board.material = mat(0xffffff, { map: signTexture(sign) }); board.userData.keep = true;
@@ -594,7 +594,7 @@ function recipeShop(x, z) {
   // 앞면: 가운데 아치 문 + 양쪽 큰 진열창(안쪽 따뜻한 불빛)
   const f = new THREE.Group(); f.position.z = fz; g.add(f);
   archMesh(f, 0.95, 1.3, 0.14, dark, 0, base, 0.04); archMesh(f, 0.78, 1.3, 0.06, MATS.glassWarm, 0, base, 0.13);
-  glow(f, 0, base + 1.3, 0.8, 3.8, 0.8);
+  glow(f, 0, base + 1.3, 0.8, 1.9, 0.4);
   for (const s of [-1, 1]) {
     const cx = s * 2.4, cy = base + 1.45;
     part(2.1, 1.75, 0.14, trim, cx, cy, 0.05, f, { out: true });
@@ -648,7 +648,7 @@ function recipeShop(x, z) {
   part(W - 0.4, base, 1.5, trim, 0, base / 2, fz + 0.75, g, { out: true, shadow: true }); blob(g, 0.5, 0.06, 0.4, -W / 2 + 0.8, base, fz + 1.1);
   part(2.6, base / 2, 0.5, MATS.stoneStep, 0, base / 4, fz + 1.75, g, { out: true });
   const lanM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(2.0) });
-  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), lanM); l.position.set(s * 1.25, base + 2.0, fz + 0.25); g.add(l); glow(g, s * 1.25, base + 2.0, fz + 0.5, 2.0, 0.9); }
+  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), lanM); l.position.set(s * 1.25, base + 2.0, fz + 0.25); g.add(l); glow(g, s * 1.25, base + 2.0, fz + 0.5, 1.0, 0.45); }
   // 문 앞 소품: 나무 상자 · 통
   part(0.8, 0.6, 0.6, trim, W / 2 + 0.8, 0.3, fz + 0.4, g, { out: true, shadow: true }); blob(g, 0.42, 0.08, 0.32, W / 2 + 0.8, 0.61, fz + 0.4);
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 14), MATS.log); bar.position.set(-W / 2 - 0.6, 0.4, fz + 0.3); bar.castShadow = true; g.add(bar); blob(g, 0.34, 0.08, 0.34, -W / 2 - 0.6, 0.8, fz + 0.3);
@@ -1067,6 +1067,15 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const n = CH.npc(id); n.position.set(x, 0, z);
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
 }
+// 발밑 둥근 그림자: 가운데가 진하고 가장자리로 흐려지는 원 (캐릭터를 따라 움직임)
+{
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const geo = new THREE.CircleGeometry(0.55, 32); geo.rotateX(-Math.PI / 2);
+  const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  for (const ch of [player, ...NPC_LIST]) { const s = new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = 1; ch.add(s); }
+}
 scene.add(player, ...NPC_LIST);
 // 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤
 const WALKERS = [...NPC_LIST.filter(o => o !== customer).map(o => ({ o, r: 4, sp: 1.1, roam: true }))]
@@ -1152,7 +1161,7 @@ function pickFlavor() {   // 레시피북을 살 돈이 모이면 아직 없는 
   return own.length && Math.random() < 0.6 ? own[Math.random() * own.length | 0] : null;
 }
 const keys = {};
-let yaw = 0, pitch = 0.45, camDist = 7, camDistTarget = 7;   // 휠로 camDistTarget을 바꾸면 camDist가 부드럽게 따라감 (3.5~16)
+let yaw = 0, pitch = 0.45, camDist = 13, camDistTarget = 13;   // 휠로 camDistTarget을 바꾸면 camDist가 부드럽게 따라감 (6.5~29, 3인칭 시야각 35° 기준)
 window.__dbg = Object.assign(window.__dbg || {}, { tp: (x, z, y = yaw, d = camDist, p = pitch) => { player.position.set(x, 0, z); yaw = y; camDist = camDistTarget = d; pitch = p; } });  // 개발용: 위치/시점 이동
 let dragging = false;
 let hoverSlot = null;
@@ -1378,7 +1387,7 @@ addEventListener('wheel', e => {
   if (e.target.closest && e.target.closest('#order')) return;   // 퀘스트 창 안에서는 목록 스크롤
   e.preventDefault();
   if (mode === 'first' || ui) return;
-  camDistTarget = THREE.MathUtils.clamp(camDistTarget + e.deltaY * (e.ctrlKey ? 0.03 : 0.006), 3.5, 16);
+  camDistTarget = THREE.MathUtils.clamp(camDistTarget + e.deltaY * (e.ctrlKey ? 0.03 : 0.006), 9, 18);
 }, { passive: false });
 addEventListener('mousemove', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -1765,7 +1774,7 @@ function tick() {
     for (const c of COLLIDERS) { const dx = pp.x - c.x, dz = pp.z - c.z, dd = Math.hypot(dx, dz); if (dd < c.r) { pp.x = c.x + dx / dd * c.r; pp.z = c.z + dz / dd * c.r; } }
     // 카메라 (줌: camDist가 목표값을 부드럽게 따라가고, 멀리 볼수록 안개도 늘려서 먼 곳이 하얗게 안 날아감)
     camDist += (camDistTarget - camDist) * (1 - Math.pow(0.002, dt));
-    scene.fog.near = 45 + Math.max(0, camDist - 7) * 8; scene.fog.far = 300 + Math.max(0, camDist - 7) * 40;
+    scene.fog.near = 45 + Math.max(0, camDist - 13) * 4.4; scene.fog.far = 300 + Math.max(0, camDist - 13) * 22;
     desired.set(pp.x + Math.sin(yaw) * Math.cos(pitch) * camDist, pp.y + 1 + Math.sin(pitch) * camDist, pp.z + Math.cos(yaw) * Math.cos(pitch) * camDist);
     camera.position.lerp(desired, 1 - Math.pow(0.0005, dt));
     camTarget.set(pp.x, 1.2, pp.z); camera.lookAt(camTarget);
@@ -1775,6 +1784,7 @@ function tick() {
     camera.lookAt(FP_LOOK.x + lookX, FP_LOOK.y + lookY, FP_LOOK.z);
     hoverSlot = pointedSlot();
   }
+  { const fov = mode === 'third' && !talk ? 35 : 60; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }   // 3인칭 걷기만 좁은 시야각, 1인칭 굽기·대화는 60
 
   // 굽기: 뚜껑이 닫혀 있는 동안에만 익는다(안 덮으면 타지 않음). 다 익으면 하얀 연기, 더 익히면 서서히 검은 연기
   let anyBake = false;

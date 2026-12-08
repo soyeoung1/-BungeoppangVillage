@@ -8,7 +8,7 @@ export async function buildDecor(v, ctx) {
   const faceTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
   const toWorld = (h, lx, lz) => [h.x + lx * Math.cos(h.phi) + lz * Math.sin(h.phi), h.z - lx * Math.sin(h.phi) + lz * Math.cos(h.phi)];
   const SNOWBALLS = v.snowballs = [], DRIFTS = v.drifts = [];
-  const snowMat = mat(0xf4f8ff), snowSoft = mat(0xeef4ff);
+  const snowMat = mat(0xf4f8ff), snowSoft = mat(0xeef4ff), driftMat = mat(0xe8e4fd);   // driftMat: 바닥 눈 텍스처 평균색 → 눈더미가 바닥과 이어져 보임
   const onRoad = (x, z) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < 9.6 || dPath(x, z) < 1.9;   // 길·광장 위에는 눈을 쌓지 않는다
 
   // ───────── ④ 눈뭉치 · 눈더미 ─────────
@@ -20,12 +20,12 @@ export async function buildDecor(v, ctx) {
     m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; scene.add(m); SNOWBALLS.push({ x, z, r });
   }
   const snowballs = (x, z, n = 3, spread = 0.8) => { for (let i = 0; i < n; i++) snowball(x + R(-spread, spread), z + R(-spread, spread), R(0.12, 0.3) * (rng() < 0.2 ? 1.4 : 1)); };
-  function drift(x, z, len = 2, rot = R(0, 6), hgt = 0.42) {                // 둥근 구체 여러 개를 겹쳐 부드러운 눈더미
+  function drift(x, z, len = 2, rot = R(0, 6), hgt = 0.65) {                // 둥근 구체 여러 개를 겹쳐 부드러운 눈더미
     const n = 3 + Math.floor(rng() * 3);
     if (onRoad(x, z) || onRoad(x + Math.cos(rot) * len / 2, z + Math.sin(rot) * len / 2) || onRoad(x - Math.cos(rot) * len / 2, z - Math.sin(rot) * len / 2)) return;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1) - 0.5, r = R(0.45, 0.85) * (len > 3 ? 1.25 : 1);
-      const m = new THREE.Mesh(ballGeo, snowSoft); m.scale.set(r * 1.25, r * hgt * R(0.8, 1.2), r);
+      const m = new THREE.Mesh(ballGeo, driftMat); m.scale.set(r * 1.25, r * hgt * R(0.8, 1.2), r);
       m.position.set(x + Math.cos(rot) * t * len + R(-0.15, 0.15), 0, z + Math.sin(rot) * t * len + R(-0.15, 0.15)); m.rotation.y = R(0, 6);
       m.receiveShadow = true; m.userData.noOutline = true; scene.add(m);
     }
@@ -82,11 +82,11 @@ export async function buildDecor(v, ctx) {
   const lamps = [];
   for (const [x, z, lit] of lampSpots) {
     const lg = ctx.wp('banner_lamp'); lg.scale.setScalar(0.75); lg.position.set(x, 0, z); lg.rotation.y = faceTo(x, z, 0, 1) + Math.PI / 2; scene.add(lg); COLLIDERS.push({ x, z, r: 0.25 });   // banner_lamp GLB
-    const top = 2.9; const gl = glow(scene, x, top, z, 4.2, 0.85);
+    const top = 2.9; const gl = glow(scene, x, top, z, 2.1, 0.42);
     let pl = null; if (lit) { pl = new THREE.PointLight(0xffc766, 9, 11, 2); pl.position.set(x, top, z); scene.add(pl); }
     lamps.push({ gl, pl, ph: R(0, 6) });
   }
-  upd.push((dt, t) => { for (const l of lamps) { const f = 0.93 + 0.07 * Math.sin(t * 3.1 + l.ph) + 0.03 * Math.sin(t * 7.3 + l.ph * 2); l.gl.material.opacity = 0.8 * f; if (l.pl) l.pl.intensity = 9 * f; } });
+  upd.push((dt, t) => { for (const l of lamps) { const f = 0.93 + 0.07 * Math.sin(t * 3.1 + l.ph) + 0.03 * Math.sin(t * 7.3 + l.ph * 2); l.gl.material.opacity = 0.4 * f; if (l.pl) l.pl.intensity = 9 * f; } });
 
   // ───────── ③ 눈사람: 광장 옆 1 + 눈사람 놀이터 3 (크기·표정(모자 유무)·방향 다르게) ─────────
   [[-6.2, 6.8, 'snowman', 2.5], [6.4, 7.2, 'snowman-hat', 2.4]].forEach(([x, z, k, s]) => {
@@ -126,7 +126,7 @@ export async function buildDecor(v, ctx) {
     for (const s of [-1, 1]) {
       prop('wreath-decorated', s * 2.42, (ctx.STALL.z + 0.85), { s: 1.5, y: 2.1, fixed: true, rot: 0, out: false });
       hang('lantern-hanging', s * 2.7, 3.78, (ctx.STALL.z + 1.2), 1.3, 0.05);
-      glow(scene, s * 2.7, 3.55, (ctx.STALL.z + 1.5), 3, 0.7);
+      glow(scene, s * 2.7, 3.55, (ctx.STALL.z + 1.5), 1.5, 0.35);
     }
     ['snowflake-a', 'snowflake-b', 'snowflake-c', 'snowflake-b'].forEach((n, i) => hang(n, -2.1 + i * 1.4, 3.62, (ctx.STALL.z + 1.34), 1.6, 0.18, -0.35));
     // 카운터 위
@@ -173,11 +173,11 @@ export async function buildDecor(v, ctx) {
     });
     for (const sx of [-1, 1]) fenceLine(sx * 3.2, 12.5, sx * 6.4, 12.0);
     // 광장 동남쪽 틈: 작은 장식 트리 + 선물 + 등불
-    if (ok(12.6, 13.4)) { prop('tree-decorated-snow', 12.6, 13.4, { s: 2.3, fixed: true, collide: 0.3, sway: 0.006 }); prop('present-b-cube', 11.4, 12.6, { s: 1.8 }); prop('present-a-round', 13.6, 12.3, { s: 1.6 }); prop('lantern', 11.6, 14.4, { s: 2.0 }); glow(scene, 11.6, 0.9, 14.4, 2.2, 0.7); }
+    if (ok(12.6, 13.4)) { prop('tree-decorated-snow', 12.6, 13.4, { s: 2.3, fixed: true, collide: 0.3, sway: 0.006 }); prop('present-b-cube', 11.4, 12.6, { s: 1.8 }); prop('present-a-round', 13.6, 12.3, { s: 1.6 }); prop('lantern', 11.6, 14.4, { s: 2.0 }); glow(scene, 11.6, 0.9, 14.4, 1.1, 0.35); }
     // 광장 서남쪽 틈: 눈싸움 진지 + 눈사람 + 눈뭉치
     if (ok(-12.6, 13.6)) { prop('snow-bunker', -12.6, 13.6, { s: 2.6, rot: faceTo(-12.6, 13.6, 0, 1), collide: 0.6 }); prop('snowman', -14.6, 11.4, { s: 2.2, collide: 0.4, rot: faceTo(-14.6, 11.4, 0, 1) }); snowballs(-11.2, 12.4, 4, 0.8); }
     // 언덕 계단 양옆 등불 + 썰매(언덕 서쪽 아래)
-    for (const x of [-1.8, 1.8]) { prop('lantern', x, -16.1, { s: 2.2, fixed: true }); glow(scene, x, 1.0, -16.1, 2.4, 0.75); }
+    for (const x of [-1.8, 1.8]) { prop('lantern', x, -16.1, { s: 2.2, fixed: true }); glow(scene, x, 1.0, -16.1, 1.2, 0.38); }
     if (ok(-6.4, -15.6)) { prop('sled-long', -6.4, -15.6, { s: 1.8, rot: 0.4, collide: 0.5 }); prop('present-a-cube', -6.5, -15.5, { s: 1.4, y: 0.5 }); }
     // 입구 문: 사탕지팡이 한 쌍 + 화환
     prop('candy-cane-red', -3.6, 31.6, { s: 3.2, fixed: true, rot: 0.3 }); prop('candy-cane-green', 3.6, 31.6, { s: 3.2, fixed: true, rot: -0.3 });
