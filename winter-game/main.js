@@ -247,7 +247,9 @@ function pathRibbon(pts, wd = 1.8) {
   const vis = sm.slice(), dP = p => Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.z);
   for (const [e, n] of [[0, 1], [vis.length - 1, vis.length - 2]]) { const p = vis[e]; if (dP(p) < PLAZA_R + 0.5) { const q = vis[n], dx = p[0] - q[0], dz = p[1] - q[1], l = Math.hypot(dx, dz) || 1; const ext = [p[0] + dx / l * 3.5, p[1] + dz / l * 3.5]; e ? vis.push(ext) : vis.unshift(ext); } }
   const geo = ribbonGeo(vis, wd), col = [];
-  for (const p of vis) { const t = Math.min(1, Math.max(0, (dP(p) - PLAZA_R * 0.6) / (PLAZA_R * 0.3))), a = t * t * (3 - 2 * t); col.push(1, 1, 1, a, 1, 1, 1, a); }
+  const L = [0]; for (let i = 1; i < vis.length; i++) L.push(L[i - 1] + Math.hypot(vis[i][0] - vis[i - 1][0], vis[i][1] - vis[i - 1][1]));
+  const tot = L[L.length - 1], fS = dP(vis[0]) > PLAZA_R + 0.5, fE = dP(vis[vis.length - 1]) > PLAZA_R + 0.5, ss = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t));
+  vis.forEach((p, i) => { const a = ss((dP(p) - PLAZA_R * 0.6) / (PLAZA_R * 0.3)) * (fS ? ss(L[i] / 1.6) : 1) * (fE ? ss((tot - L[i]) / 1.6) : 1); col.push(1, 1, 1, a, 1, 1, 1, a); });   // 집 문 앞 등 광장 밖 끝도 눈 속으로 서서히
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
   const m = new THREE.Mesh(geo, pm); m.position.y = 0.03; m.receiveShadow = true; m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
 }
@@ -696,7 +698,7 @@ const STREAMPTS = [];                                   // 개울(물 표현)은
 }
 
 // 소품/나무/눈사람/가로등/눈더미: Kenney Holiday Kit (village.js, decor.js)
-const village = await buildVillage({ wp, STALL, THREE, scene, mat, toonGrad, rng, R, PLAZA, HOUSES, COLLIDERS, ROADPTS, PATHS, STREAMPTS, catmull, ribbonGeo, glow, glowTex, addOutlines, box, skyGroup, HOUSE_FRONTS: [hA, hB, hC, hD, hE, hShop, hTea].map(h => h.userData.front), PLAZA_R,
+const village = await buildVillage({ groundSnow: ground.material, wp, STALL, THREE, scene, mat, toonGrad, rng, R, PLAZA, HOUSES, COLLIDERS, ROADPTS, PATHS, STREAMPTS, catmull, ribbonGeo, glow, glowTex, addOutlines, box, skyGroup, HOUSE_FRONTS: [hA, hB, hC, hD, hE, hShop, hTea].map(h => h.userData.front), PLAZA_R,
   extra: (v, c) => buildDecor(v, c) });
 
 // ---------- 붕어빵 노점 ----------
@@ -1060,7 +1062,7 @@ const player = CH.heroM();
 player.add(bagHand);   // 붕어빵을 담은 쇼핑백을 오른손에 든다
 player.position.set(0, 0, 24.2); player.rotation.y = Math.PI;   // 시작: 다리 위에서 북쪽(광장·민수 쪽)을 바라봄
 const customer = CH.npc('kid');   // 꼬마 민수: 처음엔 눈물, 퀘스트를 마치면 해맑게 웃음
-const CUST_POS = new THREE.Vector3(-1.3, 0, 19.4), CUST_ROT = 0;   // 튜토리얼 민수: 우체통 옆 가로등 바로 오른쪽에 서서 다리 쪽(+z, 화면)을 바라봄 (걸어다니지 않음)
+const CUST_POS = new THREE.Vector3(-0.3, 0, 19.6), CUST_ROT = 0;   // 튜토리얼 민수: 울타리 안쪽, 우체통 바로 오른쪽에 서서 다리 쪽(+z, 화면)을 바라봄 (걸어다니지 않음)
 let kidGreeted = false;   // 민수가 이번에 다가왔을 때 이미 말을 걸었는지 (멀어지면 다시 false)
 customer.userData.id = 'kid'; customer.position.copy(CUST_POS); customer.rotation.y = CUST_ROT;
 

@@ -92,13 +92,15 @@ export async function buildVillage(ctx) {
 
   // 모델 한 개 놓기 (크기 ±15%, 회전, 살짝 기울임 랜덤)
   const sway = [];
+  const GROUND_R = [[/^present/, 0.22], [/^candy-cane/, 0.1], [/^sled/, 0.3], [/^(gingerbread|nutcracker|reindeer)/, 0.18]];
   function prop(name, x, z, o = {}) {
     if (!has(name)) return null;
     const g = kit[name].clone(true), s = (o.s ?? 1) * (o.fixed ? 1 : R(0.88, 1.14)), tilt = o.fixed ? 0 : R(-0.035, 0.035);
     g.scale.setScalar(s); g.position.set(x, o.y ?? 0, z); g.rotation.set(tilt, o.rot ?? R(0, Math.PI * 2), tilt * 0.7);
     const NO_OUTLINE = /^(tree|bench|snowman|snow-|reindeer|lantern|candy-cane)/;   // 나무·벤치·눈사람·눈더미는 외곽선 없이 배경과 어우러지게
     scene.add(g); if (o.out !== false && !NO_OUTLINE.test(name)) addKitOutline(g);
-    if (o.collide) COLLIDERS.push({ x, z, r: o.collide * s });
+    const gr = o.collide == null && !o.y && GROUND_R.find(([re]) => re.test(name));   // 바닥에 놓인 소품은 기본 충돌 → 캐릭터가 파고들지 않음
+    if (o.collide || gr) COLLIDERS.push({ x, z, r: (o.collide || gr[1]) * s });
     if (o.sway) sway.push({ g, ph: R(0, 6), amp: o.sway });
     return g;
   }
@@ -137,24 +139,24 @@ export async function buildVillage(ctx) {
   // ───────── ① 눈 단: Platformer block-snow(흰 눈 윗면 + 갈색 흙 옆면)로 마을 둘레를 낮은 턱으로 감싼다 (걷는 곳은 평지 그대로) ─────────
   {
     const big = [], low = [], top = {}, onTop = (k, m) => (top[k] ||= []).push(m);
-    const add = (x, z, w, h, rot) => { big.push(xfs(x, 0, z, w / 2.08, h, w / 2.08, rot)); TERR.push({ x, z, r: w * 0.5, top: h }); COLLIDERS.push({ x, z, r: w * 0.56 }); };
+    // 네모 눈 단은 그리지 않음: 자리(TERR)만 남겨 다른 소품 배치(rng)가 그대로 유지되게 하고, 그 자리에 큰 나무만 바닥에 세움
+    const add = (x, z, w) => { TERR.push({ x, z, r: w * 0.5 }); };
+    const bigTree = (k, x, z, s) => { onTop(k, xf(x, z, s, rng() * 6, 0)); COLLIDERS.push({ x, z, r: 0.45 * s / 2.6 }); };
     for (let i = 0, N = 30; i < N; i++) {                          // 바깥 둘레 (입구(남쪽)만 비움)
       const a = i / N * Math.PI * 2 + 0.05; if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.36) continue;
-      const r = 25.5 + R(-0.8, 1.2), x = Math.cos(a) * r, z = Math.sin(a) * r, w = R(5.2, 6.0), h = R(1.0, 1.5); add(x, z, w, h, -a);
-      const k = rng();                                               // 단 위: 전나무 / 작은 전나무 / 바위
-      if (k < 0.5) onTop(k < 0.3 ? 'pf:tree-pine-snow' : 'pf:tree-pine-snow-small', xf(x + R(-1.2, 1.2), z + R(-1.2, 1.2), R(2.3, 3.1), rng() * 6, h));
-      else if (k < 0.65) onTop('td:snow-detail-rocks-large', xf(x + R(-1, 1), z + R(-1, 1), R(2.2, 3), rng() * 6, h));
-      else if (k < 0.8) onTop('td:snow-detail-tree-large', xf(x + R(-1, 1), z + R(-1, 1), R(3.5, 4.5), rng() * 6, h));
+      const r = 25.5 + R(-0.8, 1.2), x = Math.cos(a) * r, z = Math.sin(a) * r, w = R(5.2, 6.0); R(1.0, 1.5); add(x, z, w);
+      const k = rng();
+      if (k < 0.5) { const tx = x + R(-1.2, 1.2) * 0.3, tz = z + R(-1.2, 1.2) * 0.3, s = R(2.3, 3.1); if (k < 0.3) bigTree('pf:tree-pine-snow', tx, tz, s * 1.5); else rng(); }
+      else if (k < 0.65) { R(-1, 1); R(-1, 1); R(2.2, 3); rng(); }
+      else if (k < 0.8) { const tx = x + R(-1, 1) * 0.3, tz = z + R(-1, 1) * 0.3, s = R(3.5, 4.5); bigTree('td:snow-detail-tree-large', tx, tz, s); }
     }
-    for (const [x, z] of [[-2.7, -20], [2.7, -20], [-2.7, -25.2], [2.7, -25.2]]) add(x, z, 5.4, 1.3, 0);   // 북쪽 전망 언덕 (광장 뒤 정면)
-    low.push(xfs(0, 0, -17.0, 1.25, 1.8, 0.29), xfs(0, 0, -16.4, 1.25, 0.9, 0.29)); COLLIDERS.push({ x: 0, z: -16.6, r: 1.4 });   // 언덕 계단 2칸
-    instanced('pf:block-snow-large', big); instanced('pf:block-snow-low-large', low);
+    for (const [x, z] of [[-2.7, -20], [2.7, -20], [-2.7, -25.2], [2.7, -25.2]]) add(x, z, 5.4);   // 북쪽 언덕 자리 (단은 없앰)
     for (const [k, list] of Object.entries(top)) instanced(k, list);
-    // 언덕 위: 표지판 · 울타리 · 전나무 · 바위
-    prop('pf:sign', 2.4, -20.6, { s: 3, y: 1.3, rot: 0.25, fixed: true });
-    for (const x of [-4.6, -2.8, 2.8, 4.6]) prop('pf:fence-straight', x, -17.75, { s: 1.8, y: 1.3, rot: 0, fixed: true, out: false });
-    prop('pf:tree-pine-snow', -3.6, -23.6, { s: 3.0, y: 1.3, sway: 0.008 }); prop('pf:tree-pine-snow', 3.9, -24.4, { s: 2.6, y: 1.3, sway: 0.008 });
-    prop('pf:tree-pine-snow-small', -0.6, -24.6, { s: 2.8, y: 1.3, sway: 0.01 }); prop('td:snow-detail-rocks-large', -4.2, -19.6, { s: 2.2, y: 1.3 });
+    // 광장 뒤 정면: 표지판 · 울타리 · 큰 전나무 (바닥에)
+    prop('pf:sign', 2.4, -20.6, { s: 3, rot: 0.25, fixed: true });
+    for (const x of [-4.6, -2.8, 2.8, 4.6]) prop('pf:fence-straight', x, -17.75, { s: 1.8, rot: 0, fixed: true, out: false });
+    prop('pf:tree-pine-snow', -4.6, -23.0, { s: 4.2, sway: 0.008, collide: 0.2 }); prop('pf:tree-pine-snow', 4.5, -25.8, { s: 3.8, sway: 0.008, collide: 0.2 });
+    prop('pf:tree-pine-snow', 0.2, -27.6, { s: 4.6, sway: 0.008, collide: 0.2 }); prop('td:snow-detail-rocks-large', -4.2, -19.6, { s: 2.2 });
     // 단 아랫자락 바위 (Platformer rocks)
     for (const [x, z] of [[-7.4, -18.6], [7.0, -19.4], [-21.5, 9.5], [20.8, 11.2], [-9.5, 21.2], [9.8, 21.8]]) prop('pf:rocks', x, z, { s: R(2.2, 3.0), collide: 0.3 });
     // 노점 양옆 나무통 (Platformer barrel)

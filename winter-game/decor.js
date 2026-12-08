@@ -9,6 +9,15 @@ export async function buildDecor(v, ctx) {
   const toWorld = (h, lx, lz) => [h.x + lx * Math.cos(h.phi) + lz * Math.sin(h.phi), h.z - lx * Math.sin(h.phi) + lz * Math.cos(h.phi)];
   const SNOWBALLS = v.snowballs = [], DRIFTS = v.drifts = [];
   const snowMat = mat(0xf4f8ff), snowSoft = mat(0xeef4ff), driftMat = mat(0xf8ecdc);   // driftMat: 바닥 눈 텍스처 평균색 → 눈더미가 바닥과 이어져 보임
+  { // 눈뭉치·눈더미 색 = 바닥 눈 텍스처 평균색 × 바닥 재질 색 (바닥과 같은 톤)
+    const gs = ctx.groundSnow, tone = () => {
+      const im = gs?.map?.image; if (!im?.width) return false;
+      const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+      const n = d.length / 4 * 255; for (const m of [snowMat, snowSoft, driftMat]) m.color.setRGB(r / n, gg / n, b / n, THREE.SRGBColorSpace).multiply(gs.color); return true;
+    };
+    if (gs && !tone()) { let k = 0; const t = setInterval(() => { if (tone() || ++k > 50) clearInterval(t); }, 200); }
+  }
   const onRoad = (x, z) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < 9.6 || dPath(x, z) < 1.9;   // 길·광장 위에는 눈을 쌓지 않는다
 
   // ───────── ④ 눈뭉치 · 눈더미 ─────────
@@ -53,6 +62,7 @@ export async function buildDecor(v, ctx) {
   }
   function fenceLine(x1, z1, x2, z2) {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.1)), a = Math.atan2(z2 - z1, x2 - x1);
+    for (let i = 0, m = Math.ceil(len / 0.4); i <= m; i++) COLLIDERS.push({ x: x1 + (x2 - x1) * i / m, z: z1 + (z2 - z1) * i / m, r: 0.28 });   // 울타리를 따라 촘촘히 막음
     if (has('cabin-fence')) {   // Kenney Holiday 키트 울타리 (모델 길이 1.1)
       const S = 1.8, nn = Math.max(1, Math.round(len / (1.1 * S)));   // 크기 줄임 (높이 약 0.7)
       for (let i = 0; i < nn; i++) {
@@ -287,7 +297,7 @@ export async function buildDecor(v, ctx) {
     for (const [lx, lz, len, a] of [[-(h.w / 2 + 0.9), 0, h.d, Math.PI / 2], [h.w / 2 + 0.9, 0, h.d, Math.PI / 2], [0, -(h.d / 2 + 0.9), h.w, 0]]) { [x, z] = toWorld(h, lx, lz); drift(x, z, len, a + h.phi * -1); }
   }
   // 우편함 / 장작 / 선물 (마을배치도 소품 위치)
-  mailbox(-3, 19, 0.2); woodPile(3.4, 13, 0.4);
+  mailbox(-0.85, 18.9, 0.2); woodPile(3.4, 13, 0.4);
 
   // ───────── ④ 길가 장식: 8m 간격으로 선물·작은 전나무·사탕지팡이·눈뭉치를 흩뿌려 빈 곳이 없게 ─────────
   {
