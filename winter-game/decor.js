@@ -109,7 +109,7 @@ export async function buildDecor(v, ctx) {
       for (let i = 0; i < pa.count; i++) { v.set(m.position.x + pa.getX(i), 0.4, m.position.z + pa.getZ(i)); rc.set(v, down); const h = rc.intersectObjects(ground, false)[0]; pa.setY(i, (h ? Math.max(h.point.y, 0) : 0) + 0.03); }
       pa.needsUpdate = true; m.geometry.computeBoundingSphere(); } });
   const lamps = [];
-  for (const [x, z] of lampSpots) { const p = lightPool(x, z, 4.5, 0.55); p.material.color.set(0xff9440); }   // 모든 가로등 아래: 따뜻하고 진한 주황 웅덩이
+  for (const [x, z] of lampSpots) { const p = lightPool(x, z, 4.5, 0.38); p.material.color.set(0xff9440); }   // 모든 가로등 아래: 따뜻하고 진한 주황 웅덩이
   for (const [x, z, lit] of lampSpots) {
     const lg = ctx.wp('banner_lamp'); lg.scale.setScalar(0.75); lg.position.set(x, 0, z); lg.rotation.y = faceTo(x, z, 0, 1) + Math.PI / 2; scene.add(lg); COLLIDERS.push({ x, z, r: 0.25 });   // banner_lamp GLB
     const top = 2.9; const gl = glow(scene, x, top, z, 2.1, 0.42);
