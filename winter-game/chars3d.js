@@ -29,7 +29,7 @@ export async function loadChars({ THREE, toonGrad }) {
   const dup = o => { const c = skClone(o); c.animations = o.animations; return c; };
 
   // ---------- 점토 장난감 질감 (주인공 + 다리 구간 소품): 무광 Standard + 카메라 기준 주광 + 가로등 빛·반사광 + 눈 되비침 + 바닥 같은 푸른 보랏빛 그늘 + AO
-  const CLAY = { key: 0.8, lamp: 0.55, lampR: 5.5, rim: 0.9, bounce: 0.3, shade: 0.62, ao: 0.6, hero: 0.9 };   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 주인공 밝기
+  const CLAY = { key: 0.6, lamp: 0.45, lampR: 5.5, rim: 0.6, bounce: 0.25, shade: 0.7, ao: 0.45, low: 0.82, hero: 0.82, props: 0.9, edge: 0.6, edgeT: 0.016 };   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 아래쪽 밝기(대비) · 주인공/소품 밝기 · 외곽선 진하기
   const CU = { uLamps: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, uLampN: { value: 0 } };
   const f3 = v => v.toFixed(3);
   const CLAYM = new Map();
@@ -52,17 +52,29 @@ export async function loadChars({ THREE, toonGrad }) {
               lw += a * clamp(nd * 0.6 + 0.4, 0.0, 1.0); rimA += a * max(nd, 0.0); }
             c += alb * vec3(1.0, 0.62, 0.3) * lw * ${f3(CLAY.lamp)};                                   // 가로등 가까이: 따뜻한 주황빛
             c = max(c, alb * vec3(0.55, 0.52, 0.72) * ${f3(CLAY.shade)});                              // 그늘 바닥: 바닥과 같은 푸른 보랏빛
-            float lit = clamp(mix(0.74, 1.0, smoothstep(0.05, 0.95, vHY)) * (1.0 - ${f3(CLAY.ao)} * vAO), 0.0, 1.0);
+            float lit = clamp(mix(${f3(CLAY.low)}, 1.0, smoothstep(0.05, 0.95, vHY)) * (1.0 - ${f3(CLAY.ao)} * vAO), 0.0, 1.0);
             c *= mix(vec3(0.7, 0.64, 0.84), vec3(1.0), lit);
             c += alb * vec3(0.6, 0.66, 1.0) * clamp(-wn.y, 0.0, 1.0) * ${f3(CLAY.bounce)};
             c += vec3(1.0, 0.55, 0.22) * pow(1.0 - clamp(dot(wn, V), 0.0, 1.0), 2.5) * min(rimA, 1.0) * ${f3(CLAY.rim)};   // 가로등 쪽 가장자리만
-            outgoingLight = c * ${f3(o.bright ?? 1)}; }
+            outgoingLight = c * ${f3(o.bright ?? CLAY.props)}; }
           #include <opaque_fragment>`);
       };
-      m.customProgramCacheKey = () => 'clay' + (o.bright ?? 1);
+      m.customProgramCacheKey = () => 'clay' + (o.bright ?? CLAY.props); m.userData.clay = true;
       CLAYM.set(key, m);
     }
     return CLAYM.get(key);
+  };
+  // 부드러운 외곽선: 뒷면 껍질을 두께 t만큼 부풀리고, 바깥 가장자리로 갈수록 투명하게(번지듯) 사라짐. scaled: t를 월드 두께로
+  const edgeMat = (t, scaled) => {
+    const m = new THREE.MeshBasicMaterial({ color: 0x6a4a58, side: THREE.BackSide, transparent: true, opacity: CLAY.edge, depthWrite: false });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uT = { value: t };
+      sh.vertexShader = 'uniform float uT;\nvarying vec3 vEN, vEV;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * ' + (scaled ? 'uT / length(modelMatrix[0].xyz);' : 'uT;'))
+        .replace('#include <project_vertex>', '#include <project_vertex>\n vEN = normalize(normalMatrix * normal); vEV = -mvPosition.xyz;');
+      sh.fragmentShader = 'varying vec3 vEN, vEV;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= smoothstep(0.0, 0.6, abs(dot(normalize(vEN), normalize(vEV))));\n#include <opaque_fragment>');
+    };
+    m.customProgramCacheKey = () => 'softEdge' + (scaled ? 's' : '');
+    return m;
   };
   // 정점 AO 굽기: 법선 반구 안 가까이에 다른 정점이 많을수록 가려짐 → 털 덩어리 사이·턱 밑·겨드랑이·다리 사이
   function bakeAO(meshes) {
@@ -99,11 +111,12 @@ export async function loadChars({ THREE, toonGrad }) {
   }
 
   // 얇은 따뜻한 갈색 외곽선 (마을 외곽선과 같은 색 0x6a4a48 · 월드 두께 0.015). 스킨 메시는 같은 뼈에 묶어 애니메이션을 따라감
-  function charOutline(root) {
+  function charOutline(root, soft) {   // soft: 점토 재질용 얇고 은은한 외곽선
     root.updateMatrixWorld(true);
-    const list = []; root.traverse(o => { if (o.isMesh && !o.userData.isOutline && o.name !== 'face' && !o.userData.faceFx && o.material?.isMeshToonMaterial) list.push(o); });   // 얼굴 표정(눈·코·입)에는 외곽선 없음
+    const list = []; root.traverse(o => { if (o.isMesh && !o.userData.isOutline && o.name !== 'face' && !o.userData.faceFx && (o.material?.isMeshToonMaterial || o.material?.userData.clay)) list.push(o); });   // 얼굴 표정(눈·코·입)에는 외곽선 없음
     for (const m of list) {
-      const ws = m.getWorldScale(new THREE.Vector3()), t = 0.015 / (((Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3) || 1);
+      const ws = m.getWorldScale(new THREE.Vector3()), t = (soft ? CLAY.edgeT : 0.015) / (((Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3) || 1);
+      if (soft) { const mat = edgeMat(t); let o; if (m.isSkinnedMesh) { o = new THREE.SkinnedMesh(m.geometry, mat); o.bind(m.skeleton, m.bindMatrix); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); } else { o = new THREE.Mesh(m.geometry, mat); m.add(o); } o.userData.isOutline = o.userData.noOutline = true; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; continue; }
       const mat = new THREE.MeshBasicMaterial({ color: 0x6a4a48, side: THREE.BackSide });
       mat.onBeforeCompile = sh => { sh.uniforms.uT = { value: t }; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uT;'); };
       mat.customProgramCacheKey = () => 'charOutline';
@@ -127,7 +140,7 @@ export async function loadChars({ THREE, toonGrad }) {
     wrap.updateMatrixWorld(true);
     const boneMul = [];
     for (const [n, k] of Object.entries(opts.bones || {})) { let b = null; root.traverse(o => { if (o.isBone && o.name === n && !b) b = o; }); if (b) boneMul.push([b, k]); }
-    opts.after?.(wrap, root); if (!opts.clay) charOutline(wrap);
+    opts.after?.(wrap, root); charOutline(wrap, opts.clay);
     const mixer = new THREE.AnimationMixer(root); mixer.clipAction(opts.clip).play();
     // 걷기: 다리(허벅지) 앞뒤 25°, 팔은 반대쪽 다리와 같은 방향 35°. 축은 캐릭터 좌우축(월드) → 뼈의 부모 공간으로 바꿔 회전
     const LEG = 25 * Math.PI / 180, ARM = 35 * Math.PI / 180, AX = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
@@ -345,6 +358,6 @@ export async function loadChars({ THREE, toonGrad }) {
   return {
     heroM: sheepWith({ fur: 0xf3e2c4, skin: 0xd39257, sweater: 0xa81e2c, scarf: 0xf2eee6, h: 1.4, wear: true, clay: true }),   // 주인공 양 (붉은 스웨터)
     npc: id => id === 'popo' ? snowman() : sheepWith(DESIGN[id])(),
-    clay: clayMat, setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
+    clay: clayMat, edgeMat: () => edgeMat(0.02, true), setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
   };
 }

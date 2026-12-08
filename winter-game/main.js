@@ -820,7 +820,6 @@ centers.forEach(([cx,rz],k)=>{
  const lm=new THREE.Mesh(lg,lidMat);lm.userData.slot=slot;lm.castShadow=true;lid.add(lm);lids.push(lm);
  const pin=cartPart(new THREE.CylinderGeometry(0.024,0.024,0.5,10),mat(0x16151a),hx*(ext+0.01),0.2,hz*(ext+0.01),unit);if(sideHinge)pin.rotation.z=Math.PI/2;else pin.rotation.x=Math.PI/2;   // 경첩 이음새
  for(const b of [-0.17,0.17])cartPart(new THREE.BoxGeometry(sideHinge?0.1:0.07,0.06,sideHinge?0.07:0.1),castIron,hx*(ext+0.01)+(sideHinge?b:0),0.185,hz*(ext+0.01)+(sideHinge?0:b),unit);
- cartPart(new THREE.SphereGeometry(0.03,10,8),mat(0x16151a),-hx*ext,0.06,-hz*ext,lid);   // 손잡이
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=2.0;
 });
 const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.032,bevelEnabled:false});batterShape.rotateX(-Math.PI/2);
@@ -855,7 +854,7 @@ function makeSpoon(withPaste, pm = pasteM) {
   if (withPaste) { const p = cartPart(new THREE.SphereGeometry(0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), pm, 0, 0, 0, g); p.scale.y = 0.65; }
   return g;
 }
-const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); mold.add(beanBowl);
+const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); beanBowl.scale.setScalar(0.8); mold.add(beanBowl);   // 소스통 크기 80%
 cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, beanBowl);
 const mound = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
@@ -867,7 +866,7 @@ let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 
 const SAUCE_COLOR = { red: 0x6b1f2a, pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 }, SAUCE_HITS = [];
 let sauceN = 0;
 function addSauce(id) {
-  const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, -1.3); mold.add(g);
+  const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, -1.3); g.scale.setScalar(0.8); mold.add(g);
   cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);                      // 팥 통과 같은 그릇
   const m = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(SAUCE_COLOR[id]), 0, 0.14, 0, g); m.scale.y = 0.4;
   const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp);
@@ -1172,12 +1171,14 @@ addOutlines(scene);
     if (/^snow-/.test(n) || (o.geometry?.type === 'SphereGeometry' && mm?.isMeshToonMaterial && !mm.map)) return 'snow';
     return null;
   };
+  const edgeMat = CH.edgeMat();   // 살짝 두껍고 바깥으로 번지듯 부드러운 외곽선 (chars3d.js)
   const list = []; scene.traverse(o => { if (o.isMesh && !o.userData.isOutline && !o.isSkinnedMesh && inZone(o)) { const k = kind(o); if (k) list.push([o, k]); } });
   for (const [o, k] of list) {
     for (const c of o.children) if (c.userData.isOutline) c.visible = false;
     if (k === 'fence') { o.geometry = roundGeo(o.geometry); o.material = CH.clay(o.material, { key: 'fence', color: WOOD, map: null }); continue; }
     if (k === 'prop' || k === 'snow') { if (!Array.isArray(o.material) && !o.material.map) o.geometry = roundGeo(o.geometry); }
     o.material = Array.isArray(o.material) ? o.material.map(m => CH.clay(m)) : CH.clay(o.material);
+    if (o.material !== edgeMat && !(k === 'snow' && o.geometry.type === 'SphereGeometry')) { const e = new THREE.Mesh(o.geometry, edgeMat); e.userData.isOutline = e.userData.noOutline = true; e.castShadow = e.receiveShadow = false; o.add(e); }   // 눈 덩이 빼고 은은한 외곽선
   }
 }
 
