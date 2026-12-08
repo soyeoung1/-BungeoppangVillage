@@ -1083,10 +1083,16 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const geo = new THREE.CircleGeometry(0.66, 32); geo.rotateX(-Math.PI / 2);
   const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  // 주인공(점토 질감): 발 가까이는 진하고 바깥으로 넓게 흐려지는 그림자
+  const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const x2 = c2.getContext('2d');
+  const g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32); g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.22, '#e0e0e0'); g2.addColorStop(0.5, '#555555'); g2.addColorStop(1, '#000000');
+  x2.fillStyle = g2; x2.fillRect(0, 0, 64, 64);
+  const pgeo = new THREE.CircleGeometry(0.9, 32); pgeo.rotateX(-Math.PI / 2);
+  const psm = sm.clone(); psm.alphaMap = new THREE.CanvasTexture(c2); psm.color.set(0x2a1c30); psm.opacity = 0.6;
   for (const ch of [player, ...NPC_LIST]) {
     const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = false; }); noCast();   // 달빛 그림자 대신 원형 그림자만
     const wear = ch.userData.wear; if (wear) ch.userData.wear = id => { wear(id); noCast(); };   // 옷을 입어도 다시 생기지 않게
-    const s = new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = 1; ch.add(s); }
+    const s = ch === player ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = 1; ch.add(s); }
 }
 scene.add(player, ...NPC_LIST);
 // 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤

@@ -28,6 +28,67 @@ export async function loadChars({ THREE, toonGrad }) {
   const arc = (c, r, x, y, z, rot, arcLen = Math.PI, t = 0.16, mt) => { const m = mesh(arcG(arcLen, t), mt || flat(c), x, y, z); m.scale.set(r, r, r); m.rotation.z = rot; return m; };
   const dup = o => { const c = skClone(o); c.animations = o.animations; return c; };
 
+  // ---------- 점토 장난감 질감 (현재 주인공만): 무광 Standard + 카메라 기준 주광 + 가로등 쪽 반사광 + 눈 되비침 + 따뜻한 그늘 + 구운 AO
+  const CLAY = { key: 0.8, rim: 0.9, bounce: 0.3, shade: 0.62, ao: 0.6 };   // 주광 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기
+  const CU = { uLampDir: { value: new THREE.Vector3() }, uLampK: { value: 0 }, uBaseY: { value: 0 }, uH: { value: 1.4 } };
+  const CLAYM = new Map();
+  const clayMat = src => {
+    if (!CLAYM.has(src)) {
+      const m = new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map, roughness: 0.85, metalness: 0 });
+      m.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, CU);
+        sh.vertexShader = 'attribute float aAO;\nuniform float uBaseY, uH;\nvarying float vAO, vHY;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+          vHY = clamp(((modelMatrix * vec4(transformed, 1.0)).y - uBaseY) / uH, 0.0, 1.0); vWN = normalize(mat3(modelMatrix) * objectNormal); vAO = aAO;`);
+        sh.fragmentShader = 'uniform vec3 uLampDir;\nuniform float uLampK;\nvarying float vAO, vHY;\nvarying vec3 vWN;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+          { vec3 n = normalize(normal), alb = diffuseColor.rgb, wn = normalize(vWN);
+            float key = max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.0);
+            vec3 c = outgoingLight + alb * vec3(1.0, 0.85, 0.66) * key * ${CLAY.key.toFixed(3)};
+            c = max(c, alb * vec3(0.62, 0.47, 0.56) * ${CLAY.shade.toFixed(3)});
+            float lit = clamp(mix(0.74, 1.0, smoothstep(0.05, 0.95, vHY)) * (1.0 - ${CLAY.ao.toFixed(3)} * vAO), 0.0, 1.0);
+            c *= mix(vec3(0.74, 0.58, 0.66), vec3(1.0), lit);
+            c += alb * vec3(0.6, 0.66, 1.0) * clamp(-wn.y, 0.0, 1.0) * ${CLAY.bounce.toFixed(3)};
+            float fr = pow(1.0 - clamp(dot(n, normalize(vViewPosition)), 0.0, 1.0), 2.5);
+            c += vec3(1.0, 0.55, 0.22) * fr * max(dot(n, uLampDir), 0.0) * uLampK * ${CLAY.rim.toFixed(3)};
+            outgoingLight = c; }
+          #include <opaque_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'clay';
+      CLAYM.set(src, m);
+    }
+    return CLAYM.get(src);
+  };
+  // 정점 AO 굽기: 법선 반구 안 가까이에 다른 정점이 많을수록 가려짐 → 털 덩어리 사이·턱 밑·겨드랑이·다리 사이
+  function bakeAO(meshes) {
+    const pts = [], nrm = [], tmp = new THREE.Vector3(), nm = new THREE.Matrix3();
+    for (const m of meshes) { m.updateMatrixWorld(true); nm.getNormalMatrix(m.matrixWorld); const p = m.geometry.attributes.position, n = m.geometry.attributes.normal;
+      for (let i = 0; i < p.count; i++) { pts.push(tmp.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).clone()); nrm.push(tmp.fromBufferAttribute(n, i).applyMatrix3(nm).normalize().clone()); } }
+    const box = new THREE.Box3().setFromPoints(pts), R = (box.max.y - box.min.y) * 0.16, d = new THREE.Vector3();
+    let k = 0;
+    for (const m of meshes) {
+      const cnt = m.geometry.attributes.position.count, ao = new Float32Array(cnt);
+      for (let i = 0; i < cnt; i++, k++) {
+        let occ = 0;
+        for (let j = 0; j < pts.length; j += 2) { d.subVectors(pts[j], pts[k]); const l = d.length(); if (l < 1e-4 || l > R) continue; const f = d.dot(nrm[k]) / l; if (f > 0.15) occ += f * (1 - l / R); }
+        ao[i] = Math.min(1, occ / 14);
+      }
+      m.geometry.setAttribute('aAO', new THREE.BufferAttribute(ao, 1));
+    }
+  }
+  const CLAY_GEO = ['fur', 'base_body', 'sweater', 'ears', 'Scarf', 'Horns'];
+  function toClay(wrap, root) {
+    const parts = []; root.traverse(o => { if (o.isMesh && CLAY_GEO.includes(o.name)) { o.geometry = o.geometry.clone(); parts.push(o); } });   // NPC와 공유하지 않게 복제
+    bakeAO(parts);
+    wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material); });
+    const body = root.getObjectByName('base_body'), lights = [], wp = new THREE.Vector3(), lp = new THREE.Vector3();
+    body.onBeforeRender = (r, scene, cam) => {   // 가장 가까운 불빛의 방향(뷰 공간)·세기, 발 높이
+      if (!lights.length) scene.traverse(o => { if (o.isPointLight) lights.push(o); });
+      wrap.getWorldPosition(wp); CU.uBaseY.value = wp.y; wp.y += 0.7;
+      let best = null, bd = 1e9; for (const l of lights) { if (!l.visible || l.intensity <= 0) continue; const dd = l.getWorldPosition(lp).distanceTo(wp); if (dd < bd) { bd = dd; best = lp.clone(); } }
+      CU.uLampK.value = best ? THREE.MathUtils.clamp(1.15 - bd / 7, 0, 1) : 0;
+      if (best) CU.uLampDir.value.copy(best.sub(wp).normalize()).transformDirection(cam.matrixWorldInverse);
+    };
+  }
+
   // 월드 좌표 wp에 child(월드 축 기준)를 host에 붙여서 함께 움직이게 한다
   function attach(host, child, wp) {
     host.updateWorldMatrix(true, false);
@@ -65,7 +126,7 @@ export async function loadChars({ THREE, toonGrad }) {
     wrap.updateMatrixWorld(true);
     const boneMul = [];
     for (const [n, k] of Object.entries(opts.bones || {})) { let b = null; root.traverse(o => { if (o.isBone && o.name === n && !b) b = o; }); if (b) boneMul.push([b, k]); }
-    opts.after?.(wrap, root); charOutline(wrap);
+    opts.after?.(wrap, root); if (!opts.clay) charOutline(wrap);
     const mixer = new THREE.AnimationMixer(root); mixer.clipAction(opts.clip).play();
     // 걷기: 다리(허벅지) 앞뒤 25°, 팔은 반대쪽 다리와 같은 방향 35°. 축은 캐릭터 좌우축(월드) → 뼈의 부모 공간으로 바꿔 회전
     const LEG = 25 * Math.PI / 180, ARM = 35 * Math.PI / 180, AX = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
@@ -233,11 +294,12 @@ export async function loadChars({ THREE, toonGrad }) {
       if (m.material.isMeshToonMaterial) warm(m.material);   // 복제 재질(FBX 원래 재질 기반)도 같은 자체광·그라데이션·림 (바꾼 색에 맞춰 다시)
     });
     if (c.horns) reshapeHorns(o, c.horns);
-    return finish(o, SHEEP_PARTS, c.h || 1.3, { clip: sheepIdle.animations[0], wide: c.wide, bones: c.bones, after: (w, r) => {
+    return finish(o, SHEEP_PARTS, c.h || 1.3, { clip: sheepIdle.animations[0], wide: c.wide, bones: c.bones, clay: c.clay, after: (w, r) => {
       const head = headOf(r);
       if (c.face) { const pre = new Set(); w.traverse(o => pre.add(o)); buildFace(w, r, c.face, head); w.traverse(o => { if (!pre.has(o)) o.userData.faceFx = true; }); }   // 표정 소품(볼·눈썹·눈물 등) 표시
       if (c.props) props(w, r, c.props, head);
       if (c.wear) wearables(w, r, head);
+      if (c.clay) toClay(w, r);
     } });
   };
 
@@ -280,7 +342,7 @@ export async function loadChars({ THREE, toonGrad }) {
   }
 
   return {
-    heroM: sheepWith({ fur: 0xf6ead2, sweater: 0xc23a3a, scarf: 0xf2eee6, h: 1.4, wear: true }),   // 주인공 양 (붉은 스웨터)
+    heroM: sheepWith({ fur: 0xf3e2c4, skin: 0xd39257, sweater: 0xa81e2c, scarf: 0xf2eee6, h: 1.4, wear: true, clay: true }),   // 주인공 양 (붉은 스웨터)
     npc: id => id === 'popo' ? snowman() : sheepWith(DESIGN[id])(),
   };
 }
