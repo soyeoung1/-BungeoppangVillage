@@ -9,6 +9,7 @@ import { buildVillage } from './village.js';
 import { buildDecor } from './decor.js';
 import { makeWinterProp } from './winter-art.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load as loadSave, save as writeSave } from './save.js';
 import { sfx } from './audio.js';
 
@@ -229,19 +230,20 @@ function ribbonGeo(sm, wd, tile = 2.6) {
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // 길 가장자리: 눈이 물결 모양으로 덮이며 사라지는 알파 (가로 = 길 폭 방향, 세로 = 길 진행 방향으로 반복)
-const pathEdge = (() => {
+const pathEdgeOf = (fade = 0.2) => {
   const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), img = x.createImageData(W, H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const v = j / H * Math.PI * 2, u = Math.abs((i + 0.5) / W * 2 - 1), e = 0.8 + 0.05 * Math.sin(v * 2 + (i < W / 2 ? 0 : 2));
-    const a = Math.min(1, Math.max(0, (e - u) / 0.2)), k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = a * 255; img.data[k + 3] = 255;
+    const a = Math.min(1, Math.max(0, (e - u) / fade)), k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = a * 255; img.data[k + 3] = 255;
   }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t;
-})();
+};
+const pathEdge = pathEdgeOf(), pathEdgeSharp = pathEdgeOf(0.06);   // 입구 길(다리 구간, 폭 3)은 눈·돌바닥 경계를 또렷하게
 const pathMats = {};                                       // 폭별로 재질 1개씩만 (같은 폭의 길은 재질 공유)
 function pathRibbon(pts, wd = 1.8) {
   const sm = catmull(pts, 12); PATHS.push({ pts: sm, wd }); sm.forEach(p => ROADPTS.push(p));
   let pm = pathMats[wd];
-  if (!pm) { pm = pathMats[wd] = cobbleMat(2.6, 2.6); const a = pathEdge.clone(); a.needsUpdate = true; a.repeat.set(2.6 / wd, 2.6 / 7); pm.alphaMap = a; pm.transparent = true; pm.depthWrite = false; }
+  if (!pm) { pm = pathMats[wd] = cobbleMat(2.6, 2.6); const a = (wd >= 3 ? pathEdgeSharp : pathEdge).clone(); a.needsUpdate = true; a.repeat.set(2.6 / wd, 2.6 / 7); pm.alphaMap = a; pm.transparent = true; pm.depthWrite = false; }
   if (!pm.vertexColors) pm.vertexColors = true;
   // 광장에 닿는 끝은 광장 안쪽까지 늘리고 서서히 투명하게 → 끝이 직선 자국으로 남지 않음 (PATHS는 원래 점 그대로)
   const vis = sm.slice(), dP = p => Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.z);
@@ -1085,14 +1087,14 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   // 주인공(점토 질감): 발 가까이는 진하고 바깥으로 넓게 흐려지는 그림자
   const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const x2 = c2.getContext('2d');
-  const g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32); g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.22, '#e0e0e0'); g2.addColorStop(0.5, '#555555'); g2.addColorStop(1, '#000000');
+  const g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32); g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.4, '#f0f0f0'); g2.addColorStop(0.72, '#707070'); g2.addColorStop(1, '#000000');
   x2.fillStyle = g2; x2.fillRect(0, 0, 64, 64);
-  const pgeo = new THREE.CircleGeometry(0.9, 32); pgeo.rotateX(-Math.PI / 2);
-  const psm = sm.clone(); psm.alphaMap = new THREE.CanvasTexture(c2); psm.color.set(0x2a1c30); psm.opacity = 0.6;
+  const pgeo = new THREE.CircleGeometry(0.75, 32); pgeo.rotateX(-Math.PI / 2);
+  const psm = sm.clone(); psm.alphaMap = new THREE.CanvasTexture(c2); psm.color.set(0x1e1630); psm.opacity = 0.8;
   for (const ch of [player, ...NPC_LIST]) {
     const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = false; }); noCast();   // 달빛 그림자 대신 원형 그림자만
     const wear = ch.userData.wear; if (wear) ch.userData.wear = id => { wear(id); noCast(); };   // 옷을 입어도 다시 생기지 않게
-    const s = ch === player ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = 1; ch.add(s); }
+    const s = ch === player ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = ch === player ? 3 : 1; ch.add(s); }   // 주인공 그림자는 빛 웅덩이(2) 위에
 }
 scene.add(player, ...NPC_LIST);
 // 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤
@@ -1154,6 +1156,30 @@ window.__dbg.npcs = NPC_LIST;   // 개발용
 window.__dbg.bake = () => ({ slots, setSlotState });   // 개발용
 
 addOutlines(scene);
+
+// 다리 구간(입구 길) 소품을 주인공과 같은 점토 재질·빛 규칙으로: 난간·우체통·장작·가로등·눈. 외곽선 없음, 법선을 합쳐 모서리를 둥글게
+{
+  const lamps = [], wp = new THREE.Vector3(), bb = new THREE.Box3();
+  scene.traverse(o => { if (o.isMesh && o.material?.name === 'light') lamps.push(bb.setFromObject(o).getCenter(new THREE.Vector3())); });   // banner_lamp 등불 위치
+  CH.setLamps(lamps);
+  const WOOD = new THREE.Color(0xc8956a), soft = new Map(), roundGeo = g => { if (!soft.has(g)) { const c = g.clone(); for (const k of ['normal', 'uv']) if (c.attributes[k]) c.deleteAttribute(k); const m = mergeVertices(c, 1e-3); m.computeVertexNormals(); soft.set(g, m); } return soft.get(g); };
+  const inZone = o => { o.getWorldPosition(wp); return Math.abs(wp.x) < 6.5 && wp.z > 12.5 && wp.z < 32; };
+  const kind = o => {
+    const n = o.name || '', m = o.material, mm = Array.isArray(m) ? m[0] : m;
+    if (/^cabin-fence/.test(n)) return 'fence';
+    if (['brass', 'iron', 'red', 'snow', 'stone'].includes(mm?.name)) return 'lamp';
+    if (o.parent?.userData.bridgeProp) return 'prop';
+    if (/^snow-/.test(n) || (o.geometry?.type === 'SphereGeometry' && mm?.isMeshToonMaterial && !mm.map)) return 'snow';
+    return null;
+  };
+  const list = []; scene.traverse(o => { if (o.isMesh && !o.userData.isOutline && !o.isSkinnedMesh && inZone(o)) { const k = kind(o); if (k) list.push([o, k]); } });
+  for (const [o, k] of list) {
+    for (const c of o.children) if (c.userData.isOutline) c.visible = false;
+    if (k === 'fence') { o.geometry = roundGeo(o.geometry); o.material = CH.clay(o.material, { key: 'fence', color: WOOD, map: null }); continue; }
+    if (k === 'prop' || k === 'snow') { if (!Array.isArray(o.material) && !o.material.map) o.geometry = roundGeo(o.geometry); }
+    o.material = Array.isArray(o.material) ? o.material.map(m => CH.clay(m)) : CH.clay(o.material);
+  }
+}
 
 // ---------- 눈 ----------
 const SN = 300;                                   // 눈은 적게, 가볍게

@@ -28,34 +28,41 @@ export async function loadChars({ THREE, toonGrad }) {
   const arc = (c, r, x, y, z, rot, arcLen = Math.PI, t = 0.16, mt) => { const m = mesh(arcG(arcLen, t), mt || flat(c), x, y, z); m.scale.set(r, r, r); m.rotation.z = rot; return m; };
   const dup = o => { const c = skClone(o); c.animations = o.animations; return c; };
 
-  // ---------- 점토 장난감 질감 (현재 주인공만): 무광 Standard + 카메라 기준 주광 + 가로등 쪽 반사광 + 눈 되비침 + 따뜻한 그늘 + 구운 AO
-  const CLAY = { key: 0.8, rim: 0.9, bounce: 0.3, shade: 0.62, ao: 0.6 };   // 주광 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기
-  const CU = { uLampDir: { value: new THREE.Vector3() }, uLampK: { value: 0 }, uBaseY: { value: 0 }, uH: { value: 1.4 } };
+  // ---------- 점토 장난감 질감 (주인공 + 다리 구간 소품): 무광 Standard + 카메라 기준 주광 + 가로등 빛·반사광 + 눈 되비침 + 바닥 같은 푸른 보랏빛 그늘 + AO
+  const CLAY = { key: 0.8, lamp: 0.55, lampR: 5.5, rim: 0.9, bounce: 0.3, shade: 0.62, ao: 0.6, hero: 0.9 };   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 주인공 밝기
+  const CU = { uLamps: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, uLampN: { value: 0 } };
+  const f3 = v => v.toFixed(3);
   const CLAYM = new Map();
-  const clayMat = src => {
-    if (!CLAYM.has(src)) {
-      const m = new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map, roughness: 0.85, metalness: 0 });
+  // src: 원래 재질, o: { bright, base, h, color, map } (base/h: 위→아래 음영 기준 높이 uniform)
+  const clayMat = (src, o = {}) => {
+    const key = o.key || src;
+    if (!CLAYM.has(key)) {
+      const m = new THREE.MeshStandardMaterial({ color: o.color ?? src.color.clone(), map: o.map === undefined ? src.map : o.map, roughness: 0.85, metalness: 0 });
+      const U = { uBaseY: o.base || { value: 0 }, uH: o.h || { value: 3 } };
       m.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, CU);
-        sh.vertexShader = 'attribute float aAO;\nuniform float uBaseY, uH;\nvarying float vAO, vHY;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-          vHY = clamp(((modelMatrix * vec4(transformed, 1.0)).y - uBaseY) / uH, 0.0, 1.0); vWN = normalize(mat3(modelMatrix) * objectNormal); vAO = aAO;`);
-        sh.fragmentShader = 'uniform vec3 uLampDir;\nuniform float uLampK;\nvarying float vAO, vHY;\nvarying vec3 vWN;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-          { vec3 n = normalize(normal), alb = diffuseColor.rgb, wn = normalize(vWN);
+        Object.assign(sh.uniforms, CU, U);
+        sh.vertexShader = 'attribute float aAO;\nuniform float uBaseY, uH;\nvarying float vAO, vHY;\nvarying vec3 vWN, vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+          vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vHY = clamp((vWP.y - uBaseY) / uH, 0.0, 1.0); vWN = normalize(mat3(modelMatrix) * objectNormal); vAO = aAO;`);
+        sh.fragmentShader = 'uniform vec3 uLamps[16];\nuniform int uLampN;\nvarying float vAO, vHY;\nvarying vec3 vWN, vWP;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+          { vec3 n = normalize(normal), alb = diffuseColor.rgb, wn = normalize(vWN), V = normalize(cameraPosition - vWP);
             float key = max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.0);
-            vec3 c = outgoingLight + alb * vec3(1.0, 0.85, 0.66) * key * ${CLAY.key.toFixed(3)};
-            c = max(c, alb * vec3(0.62, 0.47, 0.56) * ${CLAY.shade.toFixed(3)});
-            float lit = clamp(mix(0.74, 1.0, smoothstep(0.05, 0.95, vHY)) * (1.0 - ${CLAY.ao.toFixed(3)} * vAO), 0.0, 1.0);
-            c *= mix(vec3(0.74, 0.58, 0.66), vec3(1.0), lit);
-            c += alb * vec3(0.6, 0.66, 1.0) * clamp(-wn.y, 0.0, 1.0) * ${CLAY.bounce.toFixed(3)};
-            float fr = pow(1.0 - clamp(dot(n, normalize(vViewPosition)), 0.0, 1.0), 2.5);
-            c += vec3(1.0, 0.55, 0.22) * fr * max(dot(n, uLampDir), 0.0) * uLampK * ${CLAY.rim.toFixed(3)};
-            outgoingLight = c; }
+            vec3 c = outgoingLight + alb * vec3(1.0, 0.85, 0.66) * key * ${f3(CLAY.key)};
+            float lw = 0.0, rimA = 0.0;
+            for (int i = 0; i < 16; i++) { if (i >= uLampN) break; vec3 d = uLamps[i] - vWP; float l = length(d), a = clamp(1.0 - l / ${f3(CLAY.lampR)}, 0.0, 1.0); a *= a; float nd = dot(wn, d / l);
+              lw += a * clamp(nd * 0.6 + 0.4, 0.0, 1.0); rimA += a * max(nd, 0.0); }
+            c += alb * vec3(1.0, 0.62, 0.3) * lw * ${f3(CLAY.lamp)};                                   // 가로등 가까이: 따뜻한 주황빛
+            c = max(c, alb * vec3(0.55, 0.52, 0.72) * ${f3(CLAY.shade)});                              // 그늘 바닥: 바닥과 같은 푸른 보랏빛
+            float lit = clamp(mix(0.74, 1.0, smoothstep(0.05, 0.95, vHY)) * (1.0 - ${f3(CLAY.ao)} * vAO), 0.0, 1.0);
+            c *= mix(vec3(0.7, 0.64, 0.84), vec3(1.0), lit);
+            c += alb * vec3(0.6, 0.66, 1.0) * clamp(-wn.y, 0.0, 1.0) * ${f3(CLAY.bounce)};
+            c += vec3(1.0, 0.55, 0.22) * pow(1.0 - clamp(dot(wn, V), 0.0, 1.0), 2.5) * min(rimA, 1.0) * ${f3(CLAY.rim)};   // 가로등 쪽 가장자리만
+            outgoingLight = c * ${f3(o.bright ?? 1)}; }
           #include <opaque_fragment>`);
       };
-      m.customProgramCacheKey = () => 'clay';
-      CLAYM.set(src, m);
+      m.customProgramCacheKey = () => 'clay' + (o.bright ?? 1);
+      CLAYM.set(key, m);
     }
-    return CLAYM.get(src);
+    return CLAYM.get(key);
   };
   // 정점 AO 굽기: 법선 반구 안 가까이에 다른 정점이 많을수록 가려짐 → 털 덩어리 사이·턱 밑·겨드랑이·다리 사이
   function bakeAO(meshes) {
@@ -78,15 +85,9 @@ export async function loadChars({ THREE, toonGrad }) {
   function toClay(wrap, root) {
     const parts = []; root.traverse(o => { if (o.isMesh && CLAY_GEO.includes(o.name)) { o.geometry = o.geometry.clone(); parts.push(o); } });   // NPC와 공유하지 않게 복제
     bakeAO(parts);
-    wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material); });
-    const body = root.getObjectByName('base_body'), lights = [], wp = new THREE.Vector3(), lp = new THREE.Vector3();
-    body.onBeforeRender = (r, scene, cam) => {   // 가장 가까운 불빛의 방향(뷰 공간)·세기, 발 높이
-      if (!lights.length) scene.traverse(o => { if (o.isPointLight) lights.push(o); });
-      wrap.getWorldPosition(wp); CU.uBaseY.value = wp.y; wp.y += 0.7;
-      let best = null, bd = 1e9; for (const l of lights) { if (!l.visible || l.intensity <= 0) continue; const dd = l.getWorldPosition(lp).distanceTo(wp); if (dd < bd) { bd = dd; best = lp.clone(); } }
-      CU.uLampK.value = best ? THREE.MathUtils.clamp(1.15 - bd / 7, 0, 1) : 0;
-      if (best) CU.uLampDir.value.copy(best.sub(wp).normalize()).transformDirection(cam.matrixWorldInverse);
-    };
+    const U = { base: { value: 0 }, h: { value: 1.4 } }, wp = new THREE.Vector3();
+    wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material, { ...U, bright: CLAY.hero }); });
+    root.getObjectByName('base_body').onBeforeRender = () => { U.base.value = wrap.getWorldPosition(wp).y; };   // 발 높이 (위→아래 음영 기준)
   }
 
   // 월드 좌표 wp에 child(월드 축 기준)를 host에 붙여서 함께 움직이게 한다
@@ -344,5 +345,6 @@ export async function loadChars({ THREE, toonGrad }) {
   return {
     heroM: sheepWith({ fur: 0xf3e2c4, skin: 0xd39257, sweater: 0xa81e2c, scarf: 0xf2eee6, h: 1.4, wear: true, clay: true }),   // 주인공 양 (붉은 스웨터)
     npc: id => id === 'popo' ? snowman() : sheepWith(DESIGN[id])(),
+    clay: clayMat, setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
   };
 }

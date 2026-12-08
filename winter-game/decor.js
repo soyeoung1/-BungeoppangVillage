@@ -52,7 +52,7 @@ export async function buildDecor(v, ctx) {
     const log = mat(0x8a5a30), end = mat(0xd9b27a);
     [[4, 0.13], [3, 0.37], [2, 0.6]].forEach(([n, y]) => { for (let i = 0; i < n; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.2, 9), [log, end, end]); l.rotation.x = Math.PI / 2; l.position.set((i - (n - 1) / 2) * 0.27, y, 0); l.castShadow = true; g.add(l); } });
     const sn = new THREE.Mesh(ballGeo, snowSoft); sn.scale.set(0.7, 0.1, 0.62); sn.position.y = 0.75; sn.userData.noOutline = true; g.add(sn);
-    COLLIDERS.push({ x, z, r: 0.7 }); return g;
+    g.userData.bridgeProp = true; COLLIDERS.push({ x, z, r: 0.7 }); return g;
   }
   function mailbox(x, z, rot) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
@@ -61,7 +61,7 @@ export async function buildDecor(v, ctx) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.3, 0.6), mat(0xd9453d)); box.position.y = 1.1;
     const flag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.2), mat(0xffd23f)); flag.position.set(0.31, 1.3, 0);
     const snow = new THREE.Mesh(ballGeo, snowMat); snow.scale.set(0.34, 0.07, 0.36); snow.position.y = 1.27; snow.userData.noOutline = true;
-    g.add(box, flag, snow); g.traverse(o => { if (o.isMesh) o.userData.noOutline = true; }); COLLIDERS.push({ x, z, r: 0.3 }); return g;
+    g.add(box, flag, snow); g.traverse(o => { if (o.isMesh) o.userData.noOutline = true; }); g.userData.bridgeProp = true; COLLIDERS.push({ x, z, r: 0.3 }); return g;
   }
   function fenceLine(x1, z1, x2, z2) {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.1)), a = Math.atan2(z2 - z1, x2 - x1);
@@ -109,7 +109,7 @@ export async function buildDecor(v, ctx) {
       for (let i = 0; i < pa.count; i++) { v.set(m.position.x + pa.getX(i), 0.4, m.position.z + pa.getZ(i)); rc.set(v, down); const h = rc.intersectObjects(ground, false)[0]; pa.setY(i, (h ? Math.max(h.point.y, 0) : 0) + 0.03); }
       pa.needsUpdate = true; m.geometry.computeBoundingSphere(); } });
   const lamps = [];
-  for (const [x, z] of lampSpots) lightPool(x, z, 4.5, 0.3);                     // 모든 가로등 아래
+  for (const [x, z] of lampSpots) { const p = lightPool(x, z, 4.5, 0.3); if (z > 12.5) { p.material.color.set(0xff9440); p.material.opacity = 0.55; } }   // 모든 가로등 아래 (다리 구간은 더 따뜻하고 진하게)
   for (const [x, z, lit] of lampSpots) {
     const lg = ctx.wp('banner_lamp'); lg.scale.setScalar(0.75); lg.position.set(x, 0, z); lg.rotation.y = faceTo(x, z, 0, 1) + Math.PI / 2; scene.add(lg); COLLIDERS.push({ x, z, r: 0.25 });   // banner_lamp GLB
     const top = 2.9; const gl = glow(scene, x, top, z, 2.1, 0.42);
