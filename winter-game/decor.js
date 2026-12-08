@@ -13,8 +13,9 @@ export async function buildDecor(v, ctx) {
 
   // ───────── ④ 눈뭉치 · 눈더미 ─────────
   const ballGeo = new THREE.SphereGeometry(1, 12, 9);
+  const nearShopFront = (x, z) => Math.hypot(x - 10, z - 5.5) < 3.5;   // 상점 앞(광장 동쪽)은 눈덩이를 치워 둔다
   function snowball(x, z, r) {
-    if (onRoad(x, z)) return;
+    if (onRoad(x, z) || nearShopFront(x, z)) return;
     const m = new THREE.Mesh(ballGeo, snowMat); m.scale.setScalar(r); m.position.set(x, r * 0.8, z);
     m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; scene.add(m); SNOWBALLS.push({ x, z, r });
   }
@@ -51,6 +52,15 @@ export async function buildDecor(v, ctx) {
   }
   function fenceLine(x1, z1, x2, z2) {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.1)), a = Math.atan2(z2 - z1, x2 - x1);
+    if (has('cabin-fence')) {   // Kenney Holiday 키트 울타리 (모델: 길이 1.1, x -1.1~0 / z 0.85~1.05 → 가운데로 옮겨 씀)
+      const S = 2.5, nn = Math.max(1, Math.round(len / (1.1 * S)));
+      for (let i = 0; i < nn; i++) {
+        const t = (i + 0.5) / nn, g = new THREE.Group(), m = kit['cabin-fence'].clone(true);
+        m.position.set(0.55, 0, -0.95); g.add(m); v.addKitOutline(m);
+        g.scale.set(len / nn / 1.1, S, S); g.position.set(x1 + (x2 - x1) * t, 0, z1 + (z2 - z1) * t); g.rotation.y = -a; scene.add(g);
+      }
+      return;
+    }
     const nn = Math.max(1, Math.round(len / 2.5));                                   // snow_fence(GLB, 길이 2.5)
     for (let i = 0; i < nn; i++) { const t = (i + 0.5) / nn, f = ctx.wp('snow_fence'); f.scale.setScalar(len / nn / 2.5); f.position.set(x1 + (x2 - x1) * t, 0, z1 + (z2 - z1) * t); f.rotation.y = -a; scene.add(f); }
   }
@@ -84,8 +94,8 @@ export async function buildDecor(v, ctx) {
     snowballs(x + R(-1.2, 1.2), z + R(1.0, 2.0), 2 + Math.floor(rng() * 3), 0.7); drift(x, z - 0.6, 2.4);
   });
 
-  // ───────── 벤치 4(광장) + 전망 언덕 1 ─────────
-  [[-6.5, -1], [6.5, -1], [-6.5, 4], [6.5, 4]].forEach(([x, z]) => { prop('bench', x, z, { s: 1.8, rot: faceTo(x, z, 0, 1), fixed: true, collide: 0.45 }); drift(x, z - 0.9, 2.2); });
+  // ───────── 벤치 3(광장, 상점 앞 (6.5, 4)은 뺌) ─────────
+  [[-6.5, -1], [6.5, -1], [-6.5, 4]].forEach(([x, z]) => { prop('bench', x, z, { s: 1.8, rot: faceTo(x, z, 0, 1), fixed: true, collide: 0.45 }); drift(x, z - 0.9, 2.2); });
 
   // ───────── 광장 트리: 중앙은 붕어빵 노점이므로 광장 오른쪽 앞(입구에서 보이는 자리)으로 ─────────
   {
@@ -229,8 +239,10 @@ export async function buildDecor(v, ctx) {
     for (let a = R(0, 0.2); a < Math.PI * 2; a += R(0.07, 0.19)) {
       const r = PR + R(-0.5, 1.5), x = PLAZA.x + Math.cos(a) * r, z = PLAZA.z + Math.sin(a) * r, k = rng();
       if (Math.hypot(x, z) > 32) continue;
-      if (k < 0.5) prop(rnd(['snow-flat', 'snow-flat-large']), x, z, { s: R(1.2, 2.4), y: 0.055, out: false });
-      else if (k < 0.68) prop('snow-pile', x, z, { s: R(1.6, 3.2), y: 0.02 });
+      const shopFront = nearShopFront(x, z);   // 상점 앞(광장 동쪽)은 눈덩이를 치워 둔다 (rng 순서는 그대로 두려고 숨기기만)
+      const hide = o => { if (o && shopFront) o.visible = false; };
+      if (k < 0.5) hide(prop(rnd(['snow-flat', 'snow-flat-large']), x, z, { s: R(1.2, 2.4), y: 0.055, out: false }));
+      else if (k < 0.68) hide(prop('snow-pile', x, z, { s: R(1.6, 3.2), y: 0.02 }));
       else if (k < 0.82) prop('floor-stone', x - Math.cos(a) * 0.5, z - Math.sin(a) * 0.5, { s: R(0.55, 0.95), y: 0.05, out: false });
       else if (k < 0.9) prop(rnd(['rocks-small']), x, z, { s: R(0.7, 1.1) });
       if (rng() < 0.45) snowballs(x + R(-0.5, 0.5), z + R(-0.5, 0.5), 1 + Math.floor(rng() * 4), 0.7);

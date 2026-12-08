@@ -9,6 +9,8 @@ import { buildVillage } from './village.js';
 import { buildDecor } from './decor.js';
 import { makeWinterProp } from './winter-art.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { load as loadSave, save as writeSave } from './save.js';
+import { sfx } from './audio.js';
 
 await Promise.all([document.fonts.load('400 20px NPS'), document.fonts.load('700 20px NPS'), document.fonts.load('800 20px NPS')]);   // 캔버스 글씨(간판 등)를 그리기 전에 글꼴 준비
 
@@ -378,7 +380,9 @@ function latticeWindow(face, cx, cy, ww, hh, shutter) {
 }
 
 function house(x, z, color = 0xdcb878, ry, o = {}) {
-  const { w = 6.4, d = 5, h = 2.9, roofH = 2.6, light = true, shutter = 0x7a3a2a, sign = null } = o;
+  const { w = 6.4, d = 5, h = 2.9, roofH = 2.6, light = true, shutter = 0x7a3a2a, sign = null, roof = null, chim = 1, floors = 1, wing = 0, porch = false } = o;
+  // 집마다 모양을 다르게: roof=지붕 나무색 [r,g,b], chim=굴뚝 쪽(±1), floors=2면 2층(위층 창 한 줄 더), wing=±1이면 그쪽 옆에 낮은 별채, porch=문 위 작은 지붕
+  const roofMat = roof ? wt(roof, { planks: 5 }) : MATS.roof;
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const phi = ry === undefined ? Math.atan2(PLAZA.x - x, PLAZA.z - z) : ry; g.rotation.y = phi; scene.add(g);
   const plaster = mat(color, { map: stuccoTex }), base = 0.55, topY = base + h, mid = base + h * 0.5;
@@ -403,7 +407,8 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
       else {
         part(pw, 0.18, 0.16, MATS.timber, cx, mid, 0.06, face);                                           // 중간 가로보
         const ph = topY - mid - 0.12, len = Math.hypot(pw, ph), ang = Math.atan2(ph, pw) * (i % 2 ? -1 : 1);
-        const br = part(0.14, len - 0.1, 0.12, MATS.timber, cx, mid + ph / 2 + 0.04, 0.05, face); br.rotation.z = (i % 2 ? 1 : -1) * Math.atan2(pw, ph);  // 대각 보강재
+        if (floors > 1) latticeWindow(face, cx, mid + (topY - mid) * 0.5, Math.min(1.0, pw - 0.7), 0.9, shutter);   // 2층 창
+        else { const br = part(0.14, len - 0.1, 0.12, MATS.timber, cx, mid + ph / 2 + 0.04, 0.05, face); br.rotation.z = (i % 2 ? 1 : -1) * Math.atan2(pw, ph); }  // 대각 보강재
         latticeWindow(face, cx, base + (mid - base) * 0.62, Math.min(1.15, pw - 0.6), 1.0, shutter);
       }
     }
@@ -453,7 +458,7 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   const ex = w / 2 + ov, ey = topY - ov * Math.tan(a), ay = topY + roofH + 0.05;
   const L = Math.hypot(ex, ay - ey), cx = ex / 2, cy = (ay + ey) / 2, RD = d + 1.5;
   for (const s of [-1, 1]) {
-    const r = part(L, 0.2, d + 1.2, MATS.roof, s * cx, cy, 0, g, { out: true, shadow: true }); r.rotation.z = -s * a;
+    const r = part(L, 0.2, d + 1.2, roofMat, s * cx, cy, 0, g, { out: true, shadow: true }); r.rotation.z = -s * a;
     const nx = s * Math.sin(a), ny = Math.cos(a);
     const sn = part(L * 0.97, 0.42, RD, MATS.snow, s * cx + nx * 0.3, cy + ny * 0.3, 0, g, { shadow: true }); sn.rotation.z = -s * a;
     const bulge = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, RD, 14), MATS.snow);       // 처마 끝 둥근 눈
@@ -468,7 +473,7 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   for (const zs of [-1, 1]) blob(g, 0.38, 0.38, 0.38, 0, ay + 0.2, zs * RD / 2);
 
   // 굴뚝 + 눈 + 연기
-  const chx = w * 0.24, chy = topY + roofH * 0.52 + 0.75;
+  const chx = chim * w * 0.24, chy = topY + roofH * 0.52 + 0.75;
   part(0.85, 2.1, 0.85, MATS.stoneChim, chx, chy, -d * 0.15, g, { out: true, shadow: true });
   blob(g, 0.62, 0.22, 0.62, chx, chy + 1.1, -d * 0.15);
   addSmoke(g, chx, chy + 1.2, -d * 0.15);
@@ -486,7 +491,7 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   }
 
   // 장작더미 (오른쪽 벽 옆)
-  const wp = new THREE.Group(); wp.position.set(w / 2 + 0.55, 0, -d * 0.12); g.add(wp);
+  const wp = new THREE.Group(); wp.position.set((wing > 0 ? -1 : 1) * (w / 2 + 0.55), 0, -d * 0.12); g.add(wp);
   [[5, 0.13], [4, 0.37], [3, 0.61]].forEach(([n, yy], row) => {
     for (let i = 0; i < n; i++) {
       const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 1.2, 9), [MATS.log, MATS.logEnd, MATS.logEnd]);
@@ -494,6 +499,30 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
     }
   });
   blob(wp, 0.78, 0.1, 0.66, 0, 0.78, 0);
+
+  // 별채: 옆에 붙은 낮은 한 칸 (같은 벽·지붕, 옆으로 경사진 지붕 + 창 하나)
+  if (wing) {
+    const aw = 2.6, ad = d * 0.7, ah = h * 0.72, ax = wing * (w / 2 + aw / 2 - 0.05), az = -d * 0.08;
+    part(aw + 0.3, base, ad + 0.3, MATS.stone, ax, base / 2, az, g, { out: true, shadow: true });
+    part(aw, ah, ad, plaster, ax, base + ah / 2, az, g, { out: true, shadow: true });
+    for (const px of [-aw / 2, aw / 2]) part(0.2, ah, 0.14, MATS.timber, ax + px, base + ah / 2, az + ad / 2 + 0.06, g);
+    part(aw + 0.2, 0.2, 0.16, MATS.timber, ax, base + ah - 0.05, az + ad / 2 + 0.07, g);
+    const wf = new THREE.Group(); wf.position.set(ax, 0, az + ad / 2); g.add(wf); latticeWindow(wf, 0, base + ah * 0.48, 1.0, 0.9, shutter);
+    const sl = 0.42, ry = base + ah + 0.35, rl = (aw + 0.6) / Math.cos(sl);   // 본채 벽에서 바깥쪽으로 내려가는 지붕
+    const ar = part(rl, 0.18, ad + 0.9, roofMat, ax + wing * 0.15, ry, az, g, { out: true, shadow: true }); ar.rotation.z = -wing * sl;
+    const as = part(rl * 0.96, 0.36, ad + 1.1, MATS.snow, ax + wing * 0.15 - wing * Math.sin(sl) * 0.25, ry + Math.cos(sl) * 0.25, az, g, { shadow: true }); as.rotation.z = -wing * sl;
+    const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, ad + 1.1, 12), MATS.snow); ab.rotation.x = Math.PI / 2; ab.position.set(ax + wing * (aw / 2 + 0.3), ry - Math.sin(sl) * (aw / 2 + 0.15) + 0.1, az); ab.userData.noOutline = true; g.add(ab);
+    glow(g, ax, base + ah * 0.48, az + ad / 2 + 0.6, 2.4, 0.5);
+  }
+  // 현관 지붕: 문 위로 튀어나온 작은 박공 차양 + 기둥 2개
+  if (porch) {
+    const pz = d / 2 + 0.75, py = base + 2.55;
+    for (const sx of [-1, 1]) { part(0.14, py - base, 0.14, MATS.timberLight, sx * 1.05, base + (py - base) / 2, pz + 0.55, g); }
+    for (const sx of [-1, 1]) {
+      const pr = part(1.45, 0.12, 1.6, roofMat, sx * 0.62, py + 0.32, pz, g, { out: true, shadow: true }); pr.rotation.z = -sx * 0.5;
+      const ps = part(1.4, 0.22, 1.7, MATS.snow, sx * 0.58, py + 0.47, pz, g); ps.rotation.z = -sx * 0.5;
+    }
+  }
 
   // 집 둘레 눈더미 (문 앞쪽은 비움)
   for (let i = 0; i < 9; i++) {
@@ -549,9 +578,9 @@ function cabinHouse(x, z, o = {}) {
 }
 // 집은 광장(0,1)을 중심으로 반지름 17 원 위에 약 36° 간격으로 고르게 (입구(남)·언덕(북)은 비움), 모두 광장을 바라봄
 const ringPos = deg => [Math.cos(deg * Math.PI / 180) * 17, PLAZA.z + Math.sin(deg * Math.PI / 180) * 17];
-const hE = cabinHouse(...ringPos(128), { wreath: true });   // 새 집(통나무 오두막): 입구 왼쪽 빈자리
-const hA = house(...ringPos(165), 0xd6a96a, undefined, { w: 5.8, d: 4.6, shutter: 0x2f5a7a });
-const hB = house(...ringPos(236), 0xdcb878, undefined, { shutter: 0x3f6b4a });
+const hE = cabinHouse(...ringPos(128), { wreath: true, S: 3.0 });   // 새 집(통나무 오두막): 입구 왼쪽 빈자리
+const hA = house(...ringPos(165), 0xd6a96a, undefined, { w: 5.4, d: 4.6, h: 4.4, roofH: 2.3, floors: 2, shutter: 0x2f5a7a, roof: [70, 82, 104], chim: -1 });   // 좁고 높은 2층집 (푸른 지붕)
+const hB = house(...ringPos(236), 0xe2c69a, undefined, { w: 5.6, roofH: 2.2, shutter: 0x3f6b4a, wing: -1, roof: [62, 86, 60] });   // 왼쪽 별채가 붙은 집 (초록 지붕)
 // 레시피북 상점: 일반 집보다 크고 화려한 가게 건물 (빨간 벽 + 크림 장식, 가로 지붕, 모서리 뾰족탑, 진열창, 줄무늬 차양, 큰 간판, 앞 데크)
 const awningTex = canvasTex(256, 64, (x, W, H) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f4ead8' : '#c8443a'; x.fillRect(i * W / 8, 0, W / 8, H); } });
 function recipeShop(x, z) {
@@ -629,9 +658,9 @@ function recipeShop(x, z) {
   return g;
 }
 const hC = recipeShop(16, 5.2);   // 상점: 광장 동쪽 (맨 오른쪽 집과 자리 교환, 옆집과 간격을 두려고 입구 쪽으로)
-const hD = cabinHouse(...ringPos(304));                     // 통나무 오두막
-const hShop = house(...ringPos(340), 0xd9b27a, undefined, { w: 6.2, d: 4.8, sign: '상점', shutter: 0xb5483d });
-const hTea = house(...ringPos(200), 0xdcb878, undefined, { w: 5.8, d: 4.8, shutter: 0x2f5a7a });
+const hD = cabinHouse(...ringPos(304), { S: 2.3 });          // 통나무 오두막 (작은 것)
+const hShop = house(...ringPos(340), 0xd9b27a, undefined, { w: 6.2, d: 4.8, sign: '상점', shutter: 0xb5483d, porch: true, wing: 1, roof: [128, 52, 40] });   // 현관 지붕 + 오른쪽 별채 (붉은 지붕)
+const hTea = house(...ringPos(200), 0xead2b8, undefined, { w: 5.0, d: 4.8, roofH: 3.6, shutter: 0x7a4a6a, porch: true, chim: -1 });   // 뾰족 지붕 작은 집 + 현관 지붕
 // 겨울 마을 GLB (assets/world): 집은 기존 위치·방향·충돌·문 앞 지점 그대로 두고 모양만 snow_cottage로 교체 (조명·글로우·상점 간판은 유지)
 const WPN = ['snow_cottage', 'banner_lamp', 'plaza_tree', 'snow_fence'], WPT = {};
 for (const n of WPN) WPT[n] = await makeWinterProp(n);
@@ -841,7 +870,7 @@ const shelfBreads = new THREE.Group(); cart.add(shelfBreads);
 function renderShelf() {
   while (shelfBreads.children.length) shelfBreads.remove(shelfBreads.children[0]);
   tray.slice(0, 6).forEach((q, i) => {
-    const bread = makeFish(); bread.position.set(1.26 + i * 0.16, 1.4, -0.64); bread.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ'); bread.scale.setScalar(0.79);   // 배를 아래로 세워서 한 줄로 꽂아 둠
+    const bread = trayF[i] === 'hotteok' ? makeHotteok() : makeFish(); bread.position.set(1.26 + i * 0.16, 1.4, -0.64); bread.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ'); bread.scale.setScalar(0.79);   // 배를 아래로 세워서 한 줄로 꽂아 둠
     setBake(bread.userData.top, q > 0.5 ? 1.0 : 0.6); setBake(bread.userData.bot, q > 0.5 ? 1.05 : 0.65); shelfBreads.add(bread);
   });
 }
@@ -875,7 +904,7 @@ function renderBag() {   // 붕어빵을 머리부터 세워 넣어서 담긴 �
     const f = b.userData.fill; while (f.children.length) f.remove(f.children[0]);
     const n = Math.min(bagQ.length, 6);
     bagQ.slice(0, n).forEach((q, i) => {
-      const k = i - (n - 1) / 2, fish = makeFish(); fish.scale.setScalar(0.55);
+      const k = i - (n - 1) / 2, fish = bagF[i] === 'hotteok' ? makeHotteok() : makeFish(); fish.scale.setScalar(0.55);
       fish.position.set(k * 0.065, 0.32, (i % 2 ? 0.035 : -0.035)); fish.rotation.set(Math.PI / 2, 0, TAIL_UP * Math.PI / 2 - k * 0.16, 'ZYX');
       setBake(fish.userData.top, q > 0.5 ? 1.0 : 0.6); setBake(fish.userData.bot, q > 0.5 ? 1.05 : 0.65); f.add(fish);
     });
@@ -885,10 +914,10 @@ function putInBag(i) {   // 진열대 붕어빵을 쇼핑백에 담기 (받은 �
   const f = trayF[i]; if (f == null) return;
   if (!quests.length) { say('먼저 주민에게 주문을 받아 주세요', 2); return; }
   const want = quests.reduce((a, id) => a + (fl(NPC_QUESTS[id]) === f ? NPC_QUESTS[id].n : 0), 0), need = want - bagF.filter(x => x === f).length;
-  if (!want) { say(`${FLAVOR_NAME[f]} 붕어빵은 받은 주문에 없어요`, 2); return; }
-  if (need <= 0) { say(`${FLAVOR_NAME[f]} 붕어빵은 주문만큼 다 담았어요`, 2); return; }
+  if (!want) { say(`${snackName(f)}은 받은 주문에 없어요`, 2); return; }
+  if (need <= 0) { say(`${snackName(f)}은 주문만큼 다 담았어요`, 2); return; }
   bagQ.push(tray.splice(i, 1)[0]); bagF.push(trayF.splice(i, 1)[0]); updateHUD();
-  say(`쇼핑백에 ${FLAVOR_NAME[f]} 붕어빵을 담았어요 (${bagQ.length}개)`, 1.8);
+  say(`쇼핑백에 ${snackName(f)}을 담았어요 (${bagQ.length}개)`, 1.8);
 }
 
 function cookColor(d) {
@@ -971,7 +1000,7 @@ function fishMat(geo) {
   m.customProgramCacheKey = () => 'fishCrust3';
   return m;
 }
-const setBake = (half, v) => { half.material.userData.u.uBake.value = v; };
+const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
 function makeFish() {
   const g = new THREE.Group();
   if (!fishGeo) fishGeo = buildFishHalf();
@@ -985,24 +1014,35 @@ function makeFish() {
   return g;
 }
 
+// 호떡: 위/아래 반쪽을 따로 익힌다 (top=처음 불판에 닿는 면, d[0] / bot=뒤집은 뒤 닿는 면, d[1])
+const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+const hotDough = new THREE.CylinderGeometry(0.17, 0.17, 0.032, 24); hotDough.translate(0, 0.016, 0);
+function makeHotteok() {
+  const g = new THREE.Group(), m = () => new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 });
+  const a = new THREE.Mesh(hotGeo, m()), b = new THREE.Mesh(hotGeo, m());
+  a.scale.y = b.scale.y = 0.22; a.rotation.x = Math.PI; a.castShadow = b.castShadow = true; g.add(a, b);
+  g.userData = { top: a, bot: b, tail: b, tail2: a };
+  return g;
+}
+
 function setSlotState(s, st) {
   s.state = st;
-  if (st === 'empty') { s.d = [0, 0]; s.flavor = null; }
+  if (st === 'empty') { s.d = [0, 0]; s.flavor = null; s.side = 0; }
   if (s.pour) { turn.remove(s.pour); s.pour = null; s.fill = 0; }
   if (s.group) { turn.remove(s.group); s.group = null; }
   if (st === 'batter' || st === 'bean' || st === 'ready') {
     const g = new THREE.Group();
-    const b = new THREE.Mesh(batterShape, batterMaterial);
+    const b = new THREE.Mesh(s.kind === 'hotteok' ? hotDough : batterShape, batterMaterial);
     b.scale.set(0.92, st === 'ready' ? 1.8 : 1, 0.92); g.add(b);
     if (st === 'ready') { b.material = batterMaterial.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
       b.material = beanBaseMat;   // 아래 반죽은 살짝 익어 색이 진해짐 → 위에 붓는 새 반죽이 퍼지는 게 보인다
-      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(SAUCE_COLOR[s.flavor || 'red']));
+      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(s.kind === 'hotteok' ? 0x8a4b1c : SAUCE_COLOR[s.flavor || 'red']));
       bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, 0.04, 0); g.add(bean);
     }
     g.position.set(s.x, st === 'ready' ? 0.175 : 0.155, s.z); g.rotation.y = s.rot; turn.add(g); s.group = g;
   } else if (st === 'cooking') {
-    const f = makeFish(); f.position.set(s.x, 0.2, s.z); f.rotation.y = s.rot; turn.add(f);
+    const f = s.kind === 'hotteok' ? makeHotteok() : makeFish(); f.position.set(s.x, 0.2, s.z); f.rotation.y = s.rot; turn.add(f);
     s.group = f;   // 뚜껑을 열어 드러난 붕어빵 (익은 정도 s.d는 유지)
   }
 }
@@ -1084,16 +1124,30 @@ snow.frustumCulled = false; scene.add(snow);
 
 // ---------- 게임 상태 ----------
 let mode = 'third';           // 'third' | 'first'
-let money = 5000;             // 시작 돈
-let tray = [];                // 구운 붕어빵 품질(0~1) 목록
-const trayF = [];             // tray와 같은 순서의 맛 ('red' | 'pizza' | 'cream' | 'choco')
+const saved = loadSave();     // 돈·구운 간식·쇼핑백·받은 주문·이야기 진행·구매품은 localStorage에 저장 (다시 실행해도 유지)
+let saveReady = false;        // 저장본을 다 되살린 뒤부터 저장 (아래 restoreSave)
+let money = saved.tray ? saved.money : 5000;   // 시작 돈 (저장본이 없으면 5000)
+let tray = Array.isArray(saved.tray) ? saved.tray.filter(q => typeof q === 'number') : [];   // 구운 간식 품질(0~1) 목록
+const trayF = Array.isArray(saved.trayF) && saved.trayF.length === tray.length ? saved.trayF : tray.map(() => 'red');   // tray와 같은 순서의 맛 ('red' | 'pizza' | 'cream' | 'choco' | 'hotteok')
 let bagOn = false; const bagQ = [], bagF = [];   // 쇼핑백(상점 구매 후): 담은 붕어빵 품질·맛. 산 뒤에는 쇼핑백에 담은 것만 건넬 수 있다
-const FLAVOR_NAME = { red: '팥', pizza: '피자맛', cream: '슈크림맛', choco: '초코맛' };
+let doneCount = saved.done || 0;
+let menu = 'fish';            // 노점에서 새로 구울 메뉴 ('fish' | 'hotteok', 1인칭에서 Tab)
+const hotteokIcon = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d');
+  const g = x.createRadialGradient(30, 20, 3, 32, 24, 28); g.addColorStop(0, '#f6cf78'); g.addColorStop(1, '#b8692a');
+  x.fillStyle = g; x.beginPath(); x.ellipse(32, 24, 28, 19, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#7a3f12'; x.lineWidth = 2; x.stroke();
+  return c.toDataURL();
+})();
+const MENU = { fish: { name: '붕어빵', icon: 'assets/ui/bungeoppang.png' }, hotteok: { name: '호떡', icon: hotteokIcon } };
+const FLAVOR_NAME = { red: '팥', pizza: '피자맛', cream: '슈크림맛', choco: '초코맛', hotteok: '호떡' };
 const fl = q => q.flavor || 'red', have = q => (bagOn ? bagF : trayF).filter(f => f === fl(q)).length;
-const fishName = q => (q.flavor ? FLAVOR_NAME[q.flavor] + ' ' : '') + '붕어빵';
-function pickFlavor() {   // 레시피북을 살 돈이 모이면 아직 없는 맛을 주문해서 상점으로 유도, 산 맛도 가끔 주문
+const snackName = f => f === 'hotteok' ? '호떡' : (f && f !== 'red' ? FLAVOR_NAME[f] + ' ' : '') + '붕어빵';
+const fishName = q => q.flavor === 'hotteok' ? '호떡' : (q.flavor ? FLAVOR_NAME[q.flavor] + ' ' : '') + '붕어빵';
+const snackIcon = q => q.flavor === 'hotteok' ? hotteokIcon : 'assets/ui/bungeoppang.png';
+function pickFlavor() {   // 레시피북을 살 돈이 모이면 아직 없는 맛을 주문해서 상점으로 유도, 산 맛·호떡도 가끔 주문
   const buy = SHOP_RECIPES.filter(r => !ownedRecipes.has(r.id) && money >= r.price).sort((a, b) => a.price - b.price)[0];
   if (buy) return buy.id;
+  if (Math.random() < 0.25) return 'hotteok';
   const own = [...ownedRecipes];
   return own.length && Math.random() < 0.6 ? own[Math.random() * own.length | 0] : null;
 }
@@ -1183,7 +1237,7 @@ const STORY = {
       '고마워요, 새 주인님. 이제 저 노점은 당신 거예요. 할아버지도 분명 하늘에서 웃고 계실 거예요.'],
     idle: '봄이 와도, 오늘의 따뜻함은 꼭 기억할게요.' },
 };
-let storyStep = 0;                                      // 지금 '!'가 뜬 이야기 순서
+let storyStep = saved.story || 0;                       // 지금 '!'가 뜬 이야기 순서 (저장본에서 이어서)
 const storyDone = () => storyStep >= STORY_ORDER.length;
 const isChapter = id => !storyDone() && STORY_ORDER[storyStep] === id;
 const questOpen = id => storyDone() ? !(questCool[id] > 0) : isChapter(id);   // 머리 위 '!' (받을 수 있는 주문)
@@ -1222,13 +1276,14 @@ function updateHUD() {
   if (!quests.length) { const e = document.createElement('div'); e.className = 'q-empty'; e.textContent = '지금은 한가해요.'; questBox.append(e); }
   for (const id of quests) {
     const q = NPC_QUESTS[id], ok = have(q) >= q.n, card = document.createElement('div');
-    card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => openDetail(id);
+    card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => { sfx.click(); openDetail(id); };
     card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>
-      <div class="q-mid"><img src="assets/ui/bungeoppang.png" alt=""><div class="q-info"><strong>${fishName(q)} ${q.n}개</strong><em>${Math.min(have(q), q.n)}/${q.n}</em></div></div>
+      <div class="q-mid"><img src="${snackIcon(q)}" alt=""><div class="q-info"><strong>${fishName(q)} ${q.n}개</strong><em>${Math.min(have(q), q.n)}/${q.n}</em></div></div>
       <div class="q-foot"><span>답례</span><span class="q-pay"><i class="coin"></i>${q.reward.toLocaleString('ko-KR')}원</span></div>`;
     questBox.append(card);
   }
   bubble.lastChild.textContent = quests.includes('kid') && NPC_QUESTS.kid.n > 1 ? 'x' + NPC_QUESTS.kid.n : '';
+  persist();
 }
 let msgT = 0;
 function say(t, sec = 2) { const m = $('msg'); m.textContent = t; m.style.display = 'block'; msgT = sec; }
@@ -1240,22 +1295,32 @@ function enterFirst() {
   camera.position.copy(FP_POS); camera.lookAt(FP_LOOK); camera.updateMatrixWorld(true);
   dragging = false;
   mode = 'first'; player.visible = false; warm.intensity = 26; setHelp(); $('msg').style.display = 'none';
+  menuBtn.hidden = false;
 }
+// 1인칭 메뉴 전환 버튼 (Tab 키도 가능): 새로 붓는 틀부터 적용
+const menuBtn = $('menu-btn');
+function setMenu(k) { menu = k; menuBtn.innerHTML = `<img src="${MENU[k].icon}" alt=""> ${MENU[k].name} 굽는 중 <small>(클릭·Tab: ${MENU[k === 'fish' ? 'hotteok' : 'fish'].name}으로)</small>`; }
+menuBtn.onclick = () => { sfx.click(); setMenu(menu === 'fish' ? 'hotteok' : 'fish'); menuBtn.blur(); };
+setMenu('fish');
 function exitFirst() {
   player.position.copy(returnSpot);
   camera.position.set(returnSpot.x + Math.sin(yaw)*Math.cos(pitch)*camDist,
     1 + Math.sin(pitch)*camDist,returnSpot.z + Math.cos(yaw)*Math.cos(pitch)*camDist);
   camera.lookAt(returnSpot.x,1.2,returnSpot.z);
   mode = 'third'; player.visible = true; warm.intensity = 14; hoverSlot = null; setHelp();
+  menuBtn.hidden = true;
 }
 
 // ---------- 입력 ----------
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k] = true;
+  sfx.init();
+  if (k === 'm') { say(sfx.toggleMute() ? '소리 끔 (M)' : '소리 켬 (M)', 1.2); return; }
   if (ui) { if (k === 'escape') { if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
   if (mode === 'third' && k === 'e') interact();
   if (mode === 'first') {
     if (k === 'escape') exitFirst();
+    if (k === 'tab') { e.preventDefault(); menuBtn.onclick(); }
     if (k === 'x' && hoverSlot) takeOut(hoverSlot);
     if (k === ' ' && hoverSlot) clickSlot(hoverSlot);
   }
@@ -1272,6 +1337,7 @@ stream.visible = false; stream.userData.noOutline = true; scene.add(stream);
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitPt = new THREE.Vector3(), tmpV = new THREE.Vector3();
 function cursorOnPlane(h) { ray.setFromCamera(mouse, camera); dragPlane.constant = -(mold.position.y + h); return ray.ray.intersectPlane(dragPlane, hitPt); }
 renderer.domElement.addEventListener('mousedown', e => {
+  sfx.init();
   if (ui) return;
   if (mode === 'third') { dragging = true; return; }
   mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
@@ -1293,13 +1359,13 @@ addEventListener('mouseup', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   if (d.kind === 'kettle') kettleDrag = false;
   else if (d.kind === 'lid') {
-    if (!d.moved) { const s = d.slot; s.open = !s.open; if (s.open && s.state === 'ready' && s.d[0] > 0.04) { const v = s.d[0]; setSlotState(s, 'cooking'); s.d = [v, v]; } }   // 뚜껑을 열면 붕어빵이 드러난다
+    if (!d.moved) { const s = d.slot; s.open = !s.open; if (!s.open && (s.state === 'ready' || s.state === 'cooking')) sfx.start(); else sfx.click(); if (s.open && s.state === 'ready' && s.d[0] > 0.04) { const v = s.d[0]; setSlotState(s, 'cooking'); s.d = [v, v]; } }   // 뚜껑을 열면 붕어빵이 드러난다
   }   // 뚜껑을 누르면 닫혔다 열렸다
   else if (d.kind === 'spoon') {   // 숟가락을 반죽이 담긴 틀 위에서 놓으면 팥이 올라간다
     spoonDrag = false; activeSpoon.visible = false; spoonFrom.rest.visible = true;
     turn.worldToLocal(activeSpoon.getWorldPosition(tmpV));
     let best = null, bd = 0.3; for (const s of slots) { const dd = Math.hypot(s.x - tmpV.x, s.z - tmpV.z); if (dd < bd) { bd = dd; best = s; } }
-    if (best && best.open && best.state === 'batter') { best.flavor = spoonFrom.flavor; setSlotState(best, 'bean'); }
+    if (best && best.open && best.state === 'batter') { best.flavor = spoonFrom.flavor; setSlotState(best, 'bean'); sfx.bean(); if (best.kind === 'hotteok') say('틀을 클릭해 호떡을 꾹 눌러요', 1.8); }
   } else if (d.kind === 'fish') {   // 다 구운 붕어빵을 선반 위에서 놓으면 선반으로 옮겨진다
     const s = carrySlot; carrySlot = null; s.carry = false;
     ray.setFromCamera(mouse, camera);
@@ -1345,7 +1411,7 @@ function openDetail(id) {
   if (ui) return;
   const q = NPC_QUESTS[id], ok = have(q) >= q.n; ui = 'detail'; detailId = id;
   $('d-img').src = portrait(id); $('d-name').textContent = q.dName || q.name; $('d-line').textContent = q.dLine || q.line;
-  $('d-req').textContent = `${fishName(q)} ${q.n}개를 만들어 전달해 주세요`; $('d-n').textContent = `${q.n}개`;
+  $('d-req').textContent = `${fishName(q)} ${q.n}개를 만들어 전달해 주세요 (잘 구울수록 답례가 늘어요)`; $('d-n').textContent = `${q.n}개`; $('d-fish').src = snackIcon(q);
   $('d-have').textContent = `${Math.min(have(q), q.n)}/${q.n}`; $('d-state').textContent = ok ? '전달 가능' : '제작 중';
   $('d-title').textContent = q.name.split(' ').pop() + '의 부탁'; $('d-pay').textContent = q.reward.toLocaleString('ko-KR') + '원';
   veil.hidden = detailEl.hidden = false; confirmEl.hidden = true;
@@ -1358,19 +1424,20 @@ function giveUp() {   // 포기: 목록에서 제거 → NPC 머리 위 !가 바
 function acceptQuest(id) {
   if (quests.includes(id)) return; quests.push(id);
   const f = NPC_QUESTS[id].flavor, r = SHOP_RECIPES.find(r => r.id === f);
-  say(r && !ownedRecipes.has(f) ? `붕어빵 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) ? 4 : 2.5); updateHUD();
+  sfx.quest();
+  say(r && !ownedRecipes.has(f) ? `붕어빵 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : f === 'hotteok' ? '노점에서 Tab(또는 아래 버튼)으로 호떡 굽기로 바꿀 수 있어요' : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) || f === 'hotteok' ? 4 : 2.5); updateHUD();
 }
 function deliver(id) {
   const q = NPC_QUESTS[id], i = quests.indexOf(id);
   if (i < 0 || have(q) < q.n) return false;   // 중복 보상 방지
-  const used = [];   // 주문한 맛만 골라서 건넨다
+  const used = [], name = fishName(q);   // 주문한 맛만 골라서 건넨다
   const [SQ, SF] = bagOn ? [bagQ, bagF] : [tray, trayF];
   for (let k = SQ.length - 1; k >= 0 && used.length < q.n; k--) if (SF[k] === fl(q)) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); }
   delete q.flavor;
-  const avg = used.reduce((a, b) => a + b, 0) / used.length;
-  money += q.reward;
+  const avg = used.reduce((a, b) => a + b, 0) / used.length, pay = Math.round(q.reward * (0.4 + 0.8 * avg) / 10) * 10;   // 품질에 따라 답례 40%~120%
+  money += pay; doneCount++; sfx.coin(); sfx.done();
   const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 숯인데요… 😢';
-  say(`${q.name.split(' ').pop()}에게 붕어빵을 건넸어요. ${word}  +${q.reward}원`, 3);
+  say(`${q.name.split(' ').pop()}에게 ${name}을 건넸어요. ${word}  +${pay.toLocaleString('ko-KR')}원`, 3);
   quests.splice(i, 1); questCool[id] = 25;
   NPC_LIST.find(o => o.userData.id === id)?.userData.setExpr?.('happy');   // 퀘스트 완료 → 기쁜 표정
   if (isChapter(id)) { Object.assign(NPC_QUESTS[id], REPEAT[id]); storyStep++; }   // 이야기 한 장 끝 → 다음 사람에게 '!'
@@ -1383,7 +1450,7 @@ function announceNext() {
 function talkPages(lines, last) {   // 대사를 한 장씩 넘기고, 마지막 장에서 last(A, B)로 버튼을 정한다
   let i = 0; const A = $('t-a'), B = $('t-b');
   const show = () => {
-    $('t-line').textContent = lines[i];
+    $('t-line').textContent = lines[i]; sfx.talk();
     if (i < lines.length - 1) { A.textContent = '다음'; A.disabled = false; A.onclick = () => { i++; show(); }; B.textContent = '닫기'; B.onclick = endTalk; }
     else last(A, B);
   };
@@ -1403,12 +1470,12 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
   }
   talk = { pos: pos || new THREE.Vector3(n.position.x + Math.sin(n.rotation.y) * 2.2 * ht, 1.05 * ht, n.position.z + Math.cos(n.rotation.y) * 2.2 * ht), look: new THREE.Vector3(n.position.x, 1.15 * ht, n.position.z) };
   $('t-img').src = portrait(id);
-  ui = 'talk'; player.visible = false;
+  ui = 'talk'; player.visible = false; sfx.talk();
   $('t-name').textContent = q.dName || q.name; $('t-line').textContent = q.dLine || q.line;
   const A = $('t-a'), B = $('t-b'), ok = have(q) >= q.n, st = STORY[id], chapter = isChapter(id);
   A.style.display = ''; B.onclick = endTalk; talkEl.hidden = false;
   if (!acc && !('flavor' in q)) q.flavor = id === 'kid' && chapter ? null : pickFlavor();   // 이번 주문의 맛
-  const fLine = !acc && q.flavor ? `그런데… 이번엔 ${FLAVOR_NAME[q.flavor]} 붕어빵이 먹고 싶어요!${ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 붕어빵 상점에서 레시피북을 판다던데요?'}` : null;
+  const fLine = !acc && q.flavor ? `그런데… 이번엔 ${fishName(q)}이 먹고 싶어요!${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 붕어빵 상점에서 레시피북을 판다던데요?'}` : null;
   const offer = (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; };
   if (acc) {
     A.textContent = ok ? '건네주기' : `건네주기 (${have(q)}/${q.n})`; B.textContent = '닫기'; A.disabled = !ok;
@@ -1503,8 +1570,8 @@ function buyItem(tab, id) {
   if (tab === 'recipe') return buyRecipe(id);
   const r = SHOP_TABS[tab].find(r => r.id === id);
   if (!r || ownedItems.has(id)) return;
-  if (money < r.price) { say('돈이 부족해요', 1.5); return; }
-  money -= r.price; ownedItems.add(id); if (tab === 'cloth') player.userData.wear?.(id);   // 산 옷을 바로 입는다
+  if (money < r.price) { sfx.no(); say('돈이 부족해요', 1.5); return; }
+  money -= r.price; sfx.buy(); ownedItems.add(id); if (tab === 'cloth') player.userData.wear?.(id);   // 산 옷을 바로 입는다
   if (id === 'bag') {   // 쇼핑백: 카운터 오른쪽 소품을 치우고 그 자리에 쇼핑백을 둔다
     bagOn = true; for (const o of village.stallFront || []) if (o) o.visible = false;
     bagStall.visible = true; setTimeout(() => say('노점에서 진열대 붕어빵을 클릭하면 쇼핑백에 담겨요', 4), 2100);
@@ -1514,11 +1581,28 @@ function buyItem(tab, id) {
 function buyRecipe(id) {
   const i = SHOP_RECIPES.findIndex(r => r.id === id), r = SHOP_RECIPES[i];
   if (!r || ownedRecipes.has(id)) return;
-  if (money < r.price) { say('돈이 부족해요', 1.5); return; }
-  money -= r.price; ownedRecipes.add(id); addSauce(id);
+  if (money < r.price) { sfx.no(); say('돈이 부족해요', 1.5); return; }
+  money -= r.price; sfx.buy(); ownedRecipes.add(id); addSauce(id);
   updateHUD(); updateShop(); say(`${r.name}을 샀어요!`, 2);
 }
 window.__dbg.money = n => { money = n; updateHUD(); };   // 개발용: 돈 설정
+function persist() {
+  if (!saveReady) return;
+  const qf = {}; for (const id of quests) if (NPC_QUESTS[id].flavor !== undefined) qf[id] = NPC_QUESTS[id].flavor;
+  writeSave({ ...saved, money, tray, trayF, bagQ, bagF, quests, qf, story: storyStep, done: doneCount, recipesOwned: [...ownedRecipes], items: [...ownedItems] });
+}
+(function restoreSave() {
+  for (const id of saved.recipesOwned || []) if (SHOP_RECIPES.some(r => r.id === id) && !ownedRecipes.has(id)) { ownedRecipes.add(id); addSauce(id); }
+  for (const id of saved.items || []) {
+    ownedItems.add(id);
+    if (SHOP_TABS.cloth.some(r => r.id === id)) player.userData.wear?.(id);
+    if (id === 'bag') { bagOn = true; for (const o of village.stallFront || []) if (o) o.visible = false; bagStall.visible = true; }
+  }
+  if (bagOn && Array.isArray(saved.bagQ) && saved.bagF?.length === saved.bagQ.length) { bagQ.push(...saved.bagQ); bagF.push(...saved.bagF); }
+  for (const id of STORY_ORDER.slice(0, storyStep)) Object.assign(NPC_QUESTS[id], REPEAT[id]);   // 끝난 이야기는 반복 주문으로
+  for (const id of saved.quests || []) if (NPC_QUESTS[id] && !quests.includes(id)) { quests.push(id); if (saved.qf && id in saved.qf) NPC_QUESTS[id].flavor = saved.qf[id]; }
+  saveReady = true; renderShelf(); updateHUD();
+})();
 function openShop() {
   if (ui) return; ui = 'shop'; fitShop();
   shopTab = 'recipe';   // 상점은 레시피 탭부터
@@ -1538,6 +1622,12 @@ function interact() {
 }
 
 function clickSlot(s) {
+  if (s.kind === 'hotteok' && s.state !== 'empty') {   // 호떡: 소 넣은 뒤 클릭=누르기, 굽는 중(뚜껑 열림) 클릭=뒤집기
+    if (s.state === 'bean') { setSlotState(s, 'cooking'); sfx.flip(); say('꾹! 뚜껑을 닫아 한쪽 면을 구워요', 1.8); }
+    else if (s.state === 'cooking' && s.open) { s.side = 1 - (s.side || 0); sfx.flip(); say('뒤집었어요! 다시 뚜껑을 닫아 반대쪽을 구워요', 1.8); }
+    else if (s.state === 'batter') say('팥 통의 숟가락으로 설탕 소를 넣어요', 1.5);
+    return;
+  }
   if (s.state === 'empty') say('오른쪽 주전자를 끌어다 틀 위에서 반죽을 부어요', 1.5);
   else if (s.state === 'batter') say('팥 통에서 숟가락을 끌어다 반죽 위에 놓아요', 1.5);
   else if (s.state === 'bean') say('주전자로 반죽을 한 번 더 부어 덮어요', 1.5);
@@ -1549,7 +1639,7 @@ function emitSmoke(s, dt) {
   s.smokeT = (s.smokeT || 0) + dt; if (s.smokeT < 0.14) return; s.smokeT = 0;
   const p = SMOKE.find(q => !q.visible); if (!p) return;
   s.hit.getWorldPosition(p.position); p.position.x += (Math.random() - 0.5) * 0.3; p.position.z += (Math.random() - 0.5) * 0.2; p.position.y += 0.25;
-  const dark = Math.min(1, Math.max(0, (s.d[0] - 1.12) / 0.5)), c = 0.94 * (1 - dark) + 0.08 * dark; p.material.color.setRGB(c, c, c);
+  const dark = Math.min(1, Math.max(0, (s.d[s.side || 0] - 1.12) / 0.5)), c = 0.94 * (1 - dark) + 0.08 * dark; p.material.color.setRGB(c, c, c);
   p.userData.life = 0; p.userData.max = 1.6 + Math.random() * 0.6; p.scale.setScalar(0.12); p.visible = true;
 }
 // 완성 순간 반짝임: 별 모양 스프라이트 몇 개가 잠깐 반짝이고 사라진다 (굽기 시간·판정과 무관한 연출)
@@ -1587,11 +1677,12 @@ function updateFirstPerson(dt) {
   if (kettleDrag) {
     turn.worldToLocal(spoutTip.getWorldPosition(tmpV));
     let best = null, bd = 0.28; for (const s of slots) { const dd = Math.hypot(s.x - tmpV.x, s.z - tmpV.z); if (dd < bd) { bd = dd; best = s; } }
-    if (best && best.open && (best.state === 'empty' || best.state === 'bean')) {   // 빈 틀엔 첫 반죽, 팥 올린 틀엔 덮는 반죽
+    if (best && best.open && (best.state === 'empty' || (best.state === 'bean' && best.kind !== 'hotteok'))) {   // 빈 틀엔 첫 반죽, 팥 올린 틀엔 덮는 반죽 (호떡은 한 번만)
       const second = best.state === 'bean';
       pouring = true; best.fill = Math.min(1, (best.fill || 0) + dt * 0.9);
       if (!best.pour) {
-        const g = new THREE.Group(), pm = makePourMat(), bm = new THREE.Mesh(batterShape, pm); bm.scale.set(0.92, second ? 1.8 : 1, 0.92); g.add(bm); g.position.set(best.x, second ? 0.175 : 0.155, best.z); g.rotation.y = best.rot; turn.add(g); best.pour = g; best.pourU = pm.userData.u;
+        if (!second) best.kind = menu; sfx.pour();   // 첫 반죽을 부을 때 지금 메뉴(붕어빵/호떡)로 정해진다
+        const g = new THREE.Group(), pm = makePourMat(), bm = new THREE.Mesh(best.kind === 'hotteok' ? hotDough : batterShape, pm); bm.scale.set(0.92, second ? 1.8 : 1, 0.92); g.add(bm); g.position.set(best.x, second ? 0.175 : 0.155, best.z); g.rotation.y = best.rot; turn.add(g); best.pour = g; best.pourU = pm.userData.u;
         best.pourU.uC.value.set(-0.08, 0);   // 틀 몸통 가운데부터 퍼진다
       }
       best.pourU.uR.value = 0.03 + 0.5 * best.fill; best.pourU.uT.value = clock.elapsedTime;
@@ -1615,10 +1706,12 @@ function quality(d) { return Math.max(0, 1 - Math.abs(d - 1.0) / 0.7); }
 function takeOut(s) {
   if (s.state !== 'cooking') return;
   const q = (quality(s.d[0]) + quality(s.d[1])) / 2;
-  tray.push(q); trayF.push(s.flavor || 'red');
+  const f = s.kind === 'hotteok' ? 'hotteok' : s.flavor || 'red';
+  tray.push(q); trayF.push(f);
   setSlotState(s, 'empty');
+  if (q > 0.25) sfx.take(); else sfx.burnt();
   const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : q > 0.25 ? '설익었거나 탔어요' : '숯덩이…';
-  say(`붕어빵 꺼냄 — ${word}`, 1.5); updateHUD();
+  say(`${snackName(f)} 꺼냄 — ${word}`, 1.5); updateHUD();
 }
 
 // ---------- 루프 ----------
@@ -1684,17 +1777,19 @@ function tick() {
   }
 
   // 굽기: 뚜껑이 닫혀 있는 동안에만 익는다(안 덮으면 타지 않음). 다 익으면 하얀 연기, 더 익히면 서서히 검은 연기
+  let anyBake = false;
   for (const s of slots) {
     const baking = !s.open && (s.state === 'ready' || s.state === 'cooking');
-    if (baking) { const was = s.d[0]; s.d[0] = s.d[1] = s.d[0] + dt / 6; if (was < 1 && s.d[0] >= 1) sparkle(s); }   // 딱 알맞게 익은 순간 반짝
+    if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (was < 1 && s.d[k] >= 1) sparkle(s); }   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
     if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(cookColor(s.d[0]));
     if (s.state === 'cooking') {
-      const f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : 0.3; f.rotation.x = 0;
+      const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0;
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
-    if (baking && s.d[0] > 0.95) emitSmoke(s, dt);
+    if (baking && s.d[s.side || 0] > 0.95) emitSmoke(s, dt);
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
+  sfx.sizzle(mode === 'first' && anyBake ? 1 : 0);
   if (mode === 'first') { ray.setFromCamera(mouse, camera); hoverTool = !down && ray.intersectObjects([pitcherHit, trayHit, ...SAUCE_HITS, ...lids], false).length > 0; }
   setCursor(down || dragging ? 'closed' : (mode === 'first' && (hoverSlot || hoverTool)) ? 'point' : 'arrow');
 
