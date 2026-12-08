@@ -153,9 +153,7 @@ export async function buildDecor(v, ctx) {
     prop('gingerbread-woman', -1.0, (ctx.STALL.z + 0.55), { s: 1.5, y: cy, fixed: true, rot: -0.15 });
     v.stallFront.push(prop('candy-cane-red', 2.6, (ctx.STALL.z + 1), { s: 1.5, y: cy, rot: 0.6 })); prop('candy-cane-green', -2.6, (ctx.STALL.z + 0.9), { s: 1.5, y: cy, rot: -0.4 });
     // 바닥
-    ['present-a-cube', 'present-b-round', 'present-a-rectangle'].forEach((n, i) => prop(n, -3.6 - i * 0.8, (ctx.STALL.z + 1.7) - i * 0.5, { s: 2.0 + i * 0.1 }));
-    ['present-b-cube', 'present-a-round'].forEach((n, i) => prop(n, 3.6 + i * 0.85, (ctx.STALL.z + 1.6) - i * 0.4, { s: 2.1 }));
-    prop('present-b-rectangle', 5.3, (ctx.STALL.z + 2.2), { s: 1.5 });
+    for (let i = 0; i < 18; i++) rng();   // 노점 앞 선물 6개 삭제: prop 1개가 쓰던 rng 3번씩만 소비해 다른 배치는 그대로
     woodPile(-3.7, (ctx.STALL.z - 1.3), 0.1); woodPile(3.8, (ctx.STALL.z - 1.4), -0.2);
     prop('candy-cane-red', -2.8, (ctx.STALL.z + 2.7), { s: 2.2 }); prop('candy-cane-green', 2.9, (ctx.STALL.z + 2.8), { s: 2.2 });
     snowballs(-4.4, (ctx.STALL.z + 1), 3); snowballs(4.5, (ctx.STALL.z + 0.6), 3); drift(-4.4, (ctx.STALL.z - 1), 3.5); drift(4.5, (ctx.STALL.z - 1.2), 3.5); drift(0, (ctx.STALL.z - 2.4), 7, 0, 0.3);

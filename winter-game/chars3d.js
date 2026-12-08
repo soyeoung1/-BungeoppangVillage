@@ -4,19 +4,23 @@ import { FBXLoader } from './vendor/addons/loaders/FBXLoader.js';
 import { clone as skClone } from './vendor/addons/utils/SkeletonUtils.js';
 import { mergeVertices } from './vendor/addons/utils/BufferGeometryUtils.js';
 
-export async function loadChars({ THREE }) {
+export async function loadChars({ THREE, toonGrad }) {
   const L = new FBXLoader(), base = 'assets/characters/';
   const [sheep, sheepIdle] = await Promise.all([L.loadAsync(base + 'sheep/CozySheep.fbx'), L.loadAsync(base + 'sheep/Idle.fbx')]);
-  // 무광 부드러운 재질: 마을과 같은 툰 계열이되 단계가 부드럽게 이어지는 그라데이션 (마을 조명·그림자를 그대로 받음)
-  const grad = new THREE.DataTexture(new Uint8Array([140, 170, 200, 225, 245, 255]), 6, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.LinearFilter; grad.needsUpdate = true;
+  // 무광 부드러운 재질: 마을과 같은 음영 그라데이션(main.js toonGrad)을 공유
+  const grad = toonGrad;
   const MATS = new Map(), GEOS = new Map();
-  const soft = c => { const k = 's' + c; if (!MATS.has(k)) MATS.set(k, new THREE.MeshToonMaterial({ color: c, gradientMap: grad, emissive: c, emissiveIntensity: 0.08 })); return MATS.get(k); };
+  // 모든 캐릭터 툰 재질 공통: 약한 주황기 자체광 + 윤곽의 은은한 따뜻한 림 라이트
+  const EM_TINT = new THREE.Color(0xffa860);
+  const rimShader = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float rimK = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), 3.0);\n outgoingLight += vec3(1.0, 0.72, 0.45) * rimK * 0.22;\n#include <opaque_fragment>'); };
+  const warm = m => { m.emissive.copy(m.color).lerp(EM_TINT, 0.25); m.emissiveIntensity = 0.18; m.gradientMap = grad; m.onBeforeCompile = rimShader; m.customProgramCacheKey = () => 'charRim'; return m; };
+  const soft = c => { const k = 's' + c; if (!MATS.has(k)) MATS.set(k, warm(new THREE.MeshToonMaterial({ color: c }))); return MATS.get(k); };
   const flat = (c, o) => { const k = 'b' + c + (o ? 'o' : ''); if (!MATS.has(k)) MATS.set(k, new THREE.MeshBasicMaterial(o ? { color: c, transparent: true, opacity: o } : { color: c })); return MATS.get(k); };
   const geo = (k, f) => { if (!GEOS.has(k)) GEOS.set(k, f()); return GEOS.get(k); };
   const SP = geo('sp', () => new THREE.SphereGeometry(1, 16, 12));
   const arcG = (arc, t) => geo('arc' + arc + t, () => new THREE.TorusGeometry(1, t, 5, 14, arc));   // 반지름 1 호(눈썹·입·반달눈·주름)
   const BOX = geo('box', () => new THREE.BoxGeometry(1, 1, 1)), CYL = geo('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 16));
-  const mesh = (g, mt, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, mt); m.position.set(x, y, z); m.userData.noOutline = true; m.castShadow = true; m.receiveShadow = true; return m; };
+  const mesh = (g, mt, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, mt); m.position.set(x, y, z); m.userData.noOutline = true; m.castShadow = true; m.receiveShadow = false; return m; };
   const ell = (c, r, x, y, z, sx = 1, sy = 1, sz = 1, mt) => { const m = mesh(SP, mt || soft(c), x, y, z); m.scale.set(r * sx, r * sy, r * sz); return m; };
   const arc = (c, r, x, y, z, rot, arcLen = Math.PI, t = 0.16, mt) => { const m = mesh(arcG(arcLen, t), mt || flat(c), x, y, z); m.scale.set(r, r, r); m.rotation.z = rot; return m; };
   const dup = o => { const c = skClone(o); c.animations = o.animations; return c; };
@@ -32,7 +36,7 @@ export async function loadChars({ THREE }) {
   // root: FBX 루트. 키를 height에, 발을 y=0에 맞춘다. wide = 몸통 가로 비율, bones = {뼈 이름: 배율} (매 프레임 애니메이션 뒤에 곱함)
   function finish(root, parts, height, opts = {}) {
     const kill = [];
-    root.traverse(o => { if (o.isMesh) { o.userData.noOutline = true; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (parts && !parts.includes(o.name)) kill.push(o); } });
+    root.traverse(o => { if (o.isMesh) { o.userData.noOutline = true; o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (parts && !parts.includes(o.name)) kill.push(o); } });
     kill.forEach(o => o.parent.remove(o));
     const wrap = new THREE.Group(), pivot = new THREE.Group(); pivot.add(root); wrap.add(pivot);
     wrap.updateMatrixWorld(true);
@@ -44,12 +48,13 @@ export async function loadChars({ THREE }) {
     for (const [n, k] of Object.entries(opts.bones || {})) { let b = null; root.traverse(o => { if (o.isBone && o.name === n && !b) b = o; }); if (b) boneMul.push([b, k]); }
     opts.after?.(wrap, root);
     const mixer = new THREE.AnimationMixer(root); mixer.clipAction(opts.clip).play();
-    let ph = Math.random() * 6;
+    let ph = Math.random() * 6, mv = 0;   // mv: 걷기 정도 0~1 (걷기/서기 전환을 부드럽게)
     wrap.userData.update = (dt, t, moving) => {
       mixer.update(dt); for (const [b, k] of boneMul) b.scale.multiplyScalar(k);   // 클립이 매 프레임 scale을 덮어쓰므로 곱해도 누적되지 않음
-      ph += dt * (moving ? 11 : 2.2);
-      pivot.position.y = -box.min.y * s + (moving ? Math.abs(Math.sin(ph)) * 0.09 : Math.sin(ph) * 0.012);
-      pivot.rotation.z = moving ? Math.sin(ph) * 0.07 : 0;
+      mv += ((moving ? 1 : 0) - mv) * Math.min(1, dt * 6);
+      ph += dt * (2.2 + (11 - 2.2) * mv);
+      pivot.position.y = -box.min.y * s + mv * Math.abs(Math.sin(ph)) * 0.09 + (1 - mv) * Math.sin(ph) * 0.012;
+      pivot.rotation.z = mv * Math.sin(ph) * 0.07;
     };
     wrap.userData.setExpr = name => { const x = wrap.userData.expr; if (!x) return; for (const k in x) x[k].visible = k === name; };
     return wrap;
@@ -59,7 +64,7 @@ export async function loadChars({ THREE }) {
   sheep.traverse(o => {
     if (!o.isMesh) return;
     const c = o.material.color ? o.material.color.clone() : new THREE.Color(0xffffff);
-    o.material = new THREE.MeshToonMaterial({ color: c, gradientMap: grad, emissive: c, emissiveIntensity: 0.08 });
+    o.material = warm(new THREE.MeshToonMaterial({ color: c }));
     if (['fur', 'base_body', 'sweater', 'ears', 'Scarf'].includes(o.name)) {
       const g = o.geometry.clone(); g.deleteAttribute('normal'); if (g.attributes.uv) g.deleteAttribute('uv');
       const m = mergeVertices(g, 1e-3); m.computeVertexNormals(); o.geometry = m;
@@ -155,7 +160,7 @@ export async function loadChars({ THREE }) {
     for (let i = 0; i < 64; i += 32) { g2.fillRect(i + 8, 0, 12, 64); g2.fillRect(0, i + 8, 64, 12); }
     g2.fillStyle = 'rgba(255,236,220,.55)'; for (let i = 0; i < 64; i += 32) { g2.fillRect(i + 26, 0, 3, 64); g2.fillRect(0, i + 26, 64, 3); }
     const plaid = new THREE.CanvasTexture(cv); plaid.colorSpace = THREE.SRGBColorSpace; plaid.wrapS = plaid.wrapT = THREE.RepeatWrapping; plaid.repeat.set(1, 2.5);
-    const plaidM = new THREE.MeshToonMaterial({ color: 0xffffff, map: plaid, gradientMap: grad });
+    const plaidM = warm(new THREE.MeshToonMaterial({ color: 0xffffff, map: plaid }));
     // 귀마개: 양쪽 복슬 귀덮개 + 머리 위로 넘어가는 빨간 띠
     const em = new THREE.Group();
     for (const sd of [-1, 1]) { em.add(ell(CREAM, 0.15, sd * 0.47, 1.06, 0.12, 0.62, 1, 1)); em.add(ell(0xe2c3a8, 0.1, sd * 0.545, 1.06, 0.12, 0.3, 1, 1)); }
@@ -190,9 +195,10 @@ export async function loadChars({ THREE }) {
   const sheepWith = (c = {}) => () => {
     const o = dup(sheep);
     o.traverse(m => {
-      if (!m.isMesh) return; m.material = m.material.clone();
+      if (!m.isMesh) return; m.material = m.material.clone(); m.receiveShadow = false;
       const col = { fur: c.fur, sweater: c.sweater, Scarf: c.scarf, base_body: c.skin, ears: c.skin, Horns: c.horn }[m.name];
       if (col != null) m.material.color.set(col);
+      if (m.material.isMeshToonMaterial) warm(m.material);   // 복제 재질(FBX 원래 재질 기반)도 같은 자체광·그라데이션·림 (바꾼 색에 맞춰 다시)
     });
     if (c.horns) reshapeHorns(o, c.horns);
     return finish(o, SHEEP_PARTS, c.h || 1.3, { clip: sheepIdle.animations[0], wide: c.wide, bones: c.bones, after: (w, r) => {

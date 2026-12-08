@@ -388,6 +388,7 @@ function latticeWindow(face, cx, cy, ww, hh, shutter) {
 }
 
 function house(x, z, color = 0xdcb878, ry, o = {}) {
+  const rg = o.rng || rng;   // 새로 바꾼 집은 자기 시드를 써서 다른 랜덤 배치를 밀지 않음
   const { w = 6.4, d = 5, h = 2.9, roofH = 2.6, light = true, shutter = 0x7a3a2a, sign = null, roof = null, chim = 1, floors = 1, wing = 0, porch = false } = o;
   // 집마다 모양을 다르게: roof=지붕 나무색 [r,g,b], chim=굴뚝 쪽(±1), floors=2면 2층(위층 창 한 줄 더), wing=±1이면 그쪽 옆에 낮은 별채, porch=문 위 작은 지붕
   const roofMat = roof ? wt(roof, { planks: 5 }) : MATS.roof;
@@ -472,8 +473,8 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
     const bulge = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, RD, 14), MATS.snow);       // 처마 끝 둥근 눈
     bulge.rotation.x = Math.PI / 2; bulge.scale.set(1, 1, 0.85); bulge.position.set(s * (ex - 0.08), ey + 0.32, 0); bulge.userData.noOutline = true; g.add(bulge);
     for (let i = 0; i < 9; i++) {                                                                  // 늘어진 눈
-      const rr = 0.1 + rng() * 0.1;
-      blob(g, rr, rr * (1.3 + rng() * 0.8), rr, s * (ex - 0.1), ey + 0.1 - rr * 0.6, -RD / 2 + 0.2 + i * (RD - 0.4) / 8 + (rng() - 0.5) * 0.15);
+      const rr = 0.1 + rg() * 0.1;
+      blob(g, rr, rr * (1.3 + rg() * 0.8), rr, s * (ex - 0.1), ey + 0.1 - rr * 0.6, -RD / 2 + 0.2 + i * (RD - 0.4) / 8 + (rg() - 0.5) * 0.15);
     }
   }
   const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, RD, 14), MATS.snow);
@@ -534,8 +535,8 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
 
   // 집 둘레 눈더미 (문 앞쪽은 비움)
   for (let i = 0; i < 9; i++) {
-    const th = (0.8 + (i / 8) * (Math.PI * 2 - 1.6)) * (i % 2 ? 1 : 1), r = 0.55 + rng() * 0.75;
-    blob(g, r, r * (0.45 + rng() * 0.15), r * (0.8 + rng() * 0.3), Math.sin(th) * (w / 2 + 0.9 + rng() * 0.6), 0, Math.cos(th) * (d / 2 + 0.9 + rng() * 0.6));
+    const th = (0.8 + (i / 8) * (Math.PI * 2 - 1.6)) * (i % 2 ? 1 : 1), r = 0.55 + rg() * 0.75;
+    blob(g, r, r * (0.45 + rg() * 0.15), r * (0.8 + rg() * 0.3), Math.sin(th) * (w / 2 + 0.9 + rg() * 0.6), 0, Math.cos(th) * (d / 2 + 0.9 + rg() * 0.6));
   }
 
   // 집 앞 주황빛
@@ -586,7 +587,7 @@ function cabinHouse(x, z, o = {}) {
 }
 // 집은 광장(0,1)을 중심으로 반지름 17 원 위에 약 36° 간격으로 고르게 (입구(남)·언덕(북)은 비움), 모두 광장을 바라봄
 const ringPos = deg => [Math.cos(deg * Math.PI / 180) * 17, PLAZA.z + Math.sin(deg * Math.PI / 180) * 17];
-const hE = cabinHouse(...ringPos(128), { wreath: true, S: 3.0 });   // 새 집(통나무 오두막): 입구 왼쪽 빈자리
+const hE = house(...ringPos(128), 0xead2b8, undefined, { w: 5.4, d: 4.8, roofH: 3.4, shutter: 0x3f6b4a, porch: true, chim: -1, rng: mulberry32(128) });   // 하프팀버 집 (뾰족 지붕 + 현관): 입구 왼쪽
 const hA = house(...ringPos(165), 0xd6a96a, undefined, { w: 5.4, d: 4.6, h: 4.4, roofH: 2.3, floors: 2, shutter: 0x2f5a7a, roof: [70, 82, 104], chim: -1 });   // 좁고 높은 2층집 (푸른 지붕)
 const hB = house(...ringPos(236), 0xe2c69a, undefined, { w: 5.6, roofH: 2.2, shutter: 0x3f6b4a, wing: -1, roof: [62, 86, 60] });   // 왼쪽 별채가 붙은 집 (초록 지붕)
 // 레시피북 상점: 일반 집보다 크고 화려한 가게 건물 (빨간 벽 + 크림 장식, 가로 지붕, 모서리 뾰족탑, 진열창, 줄무늬 차양, 큰 간판, 앞 데크)
@@ -666,7 +667,7 @@ function recipeShop(x, z) {
   return g;
 }
 const hC = recipeShop(16, 5.2);   // 상점: 광장 동쪽 (맨 오른쪽 집과 자리 교환, 옆집과 간격을 두려고 입구 쪽으로)
-const hD = cabinHouse(...ringPos(304), { S: 2.3 });          // 통나무 오두막 (작은 것)
+const hD = house(...ringPos(304), 0xe2c69a, undefined, { w: 5.0, d: 4.6, roofH: 3.2, shutter: 0x7a4a6a, porch: true, rng: mulberry32(304) });   // 하프팀버 집 (작은 것)
 const hShop = house(...ringPos(340), 0xd9b27a, undefined, { w: 6.2, d: 4.8, sign: '상점', shutter: 0xb5483d, porch: true, wing: 1, roof: [128, 52, 40] });   // 현관 지붕 + 오른쪽 별채 (붉은 지붕)
 const hTea = house(...ringPos(200), 0xead2b8, undefined, { w: 5.0, d: 4.8, roofH: 3.6, shutter: 0x7a4a6a, porch: true, chim: -1 });   // 뾰족 지붕 작은 집 + 현관 지붕
 // 겨울 마을 GLB (assets/world): 집은 기존 위치·방향·충돌·문 앞 지점 그대로 두고 모양만 snow_cottage로 교체 (조명·글로우·상점 간판은 유지)
@@ -1057,7 +1058,7 @@ function setSlotState(s, st) {
 
 // ---------- 플레이어 / 손님 ----------
 // 2등신 겨울 캐릭터 (characters.js: 옵션 조합식)
-const CH = await loadChars({ THREE });   // 주인공 양 + NPC 6명 (chars3d.js의 DESIGN 파라미터로 차별화)
+const CH = await loadChars({ THREE, toonGrad });   // 주인공 양 + NPC 6명 (chars3d.js의 DESIGN 파라미터로 차별화)
 const player = CH.heroM();
 player.add(bagHand);   // 붕어빵을 담은 쇼핑백을 오른손에 든다
 player.position.set(0, 0, 24.2); player.rotation.y = Math.PI;   // 시작: 다리 위에서 북쪽(광장·민수 쪽)을 바라봄
@@ -1070,7 +1071,7 @@ window.__dbg = window.__dbg || {}; window.__dbg.THREE = THREE; window.__dbg.play
 // 마을 주민 5명 (손님 자리의 꼬마 포함 총 6명 + 플레이어): 집 앞/광장에 배치, 각자 다른 대기 모션
 const NPC_LIST = [customer];
 // 주민 6명: kid=모모(양, 위 customer) · postman=루루(흰 유령) · grandma=북극곰 · cafe=토끼 · prankster=다람쥐 · popo=눈사람
-const NPC_SPOTS = { grandma: [-5.6, -4.6], postman: [6.4, 3.0], cafe: [-3.8, 6.6], prankster: [3.6, -6.4], popo: [3.4, 7.2] };   // 모두 광장 둘레 (중앙은 붕어빵 노점)
+const NPC_SPOTS = { grandma: [-2.6, -6.4], postman: [6.4, 3.0], cafe: [-3.8, 6.6], prankster: [3.6, -6.4], popo: [3.4, 7.2] };   // 모두 광장 둘레 (중앙은 붕어빵 노점)
 for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const n = CH.npc(id); n.position.set(x, 0, z);
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
@@ -1091,31 +1092,53 @@ scene.add(player, ...NPC_LIST);
 // 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤
 const WALKERS = [...NPC_LIST.filter(o => o !== customer).map(o => ({ o, r: 4, sp: 1.1, roam: true }))]
   .map(w => ({ ...w, home: w.o.position.clone(), to: null, wait: Math.random() * 2, moving: false }));
-const walkFree = (x, z) => COLLIDERS.every(c => Math.hypot(x - c.x, z - c.z) > c.r + 0.6) && Math.hypot(x - STALL.x, z - STALL.z) > 4.2 && Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA_R - 1;   // 광장 밖으로 못 나감
-function pickTarget(w) {
-  const k = Math.random();
-  if (w.roam && k < 0.75) for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = 3.2 + Math.random() * 5, x = PLAZA.x + Math.cos(a) * r, z = PLAZA.z + Math.sin(a) * r; if (walkFree(x, z)) return new THREE.Vector3(x, 0, z); }   // 광장 안 아무 곳
-  if (w.roam && k < 0.8) return w.home.clone();                                                                                   // 제자리로 돌아오기
-  for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = w.r * Math.sqrt(Math.random()), x = w.home.x + Math.cos(a) * r, z = w.home.z + Math.sin(a) * r; if (walkFree(x, z)) return new THREE.Vector3(x, 0, z); }
+const walkFree = (x, z) => COLLIDERS.every(c => Math.hypot(x - c.x, z - c.z) > c.r + 0.6) && Math.hypot(x - STALL.x, z - STALL.z) > 4.2 && Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA_R - 1
+  && !(Math.abs(x - STALL.x) < 5.4 && z < STALL.z + 1.2 && z > STALL.z - 4.2);   // 광장 밖, 노점 옆·뒤(통·장작 사이 막다른 틈)는 못 들어감
+const lineFree = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4); for (let i = 1; i <= n; i++) if (!walkFree(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; return true; };
+function pickTarget(w) {   // 가는 직선 경로가 막히지 않은 목적지만 고름
+  const p = w.o.position, ok = (x, z) => walkFree(x, z) && lineFree(p.x, p.z, x, z), k = Math.random();
+  if (w.roam && k < 0.75) for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2, r = 3.2 + Math.random() * 5, x = PLAZA.x + Math.cos(a) * r, z = PLAZA.z + Math.sin(a) * r; if (ok(x, z)) return new THREE.Vector3(x, 0, z); }   // 광장 안 아무 곳
+  if (w.roam && k < 0.8 && ok(w.home.x, w.home.z)) return w.home.clone();                                                       // 제자리로 돌아오기
+  for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2, r = w.r * Math.sqrt(Math.random()), x = w.home.x + Math.cos(a) * r, z = w.home.z + Math.sin(a) * r; if (ok(x, z)) return new THREE.Vector3(x, 0, z); }
   return null;
 }
+const NPC_GAP = 0.9;
+const npcAt = (w, x, z) => WALKERS.find(o => o !== w && Math.hypot(o.o.position.x - x, o.o.position.z - z) < NPC_GAP) || (Math.hypot(customer.position.x - x, customer.position.z - z) < NPC_GAP ? { o: customer, i: -1 } : null);
+WALKERS.forEach((w, i) => { w.i = i; w.side = 0; w.sideT = 0; w.blockT = 0; w.watch = false; });
 function updateWalkers(dt) {
   for (const w of WALKERS) {
     const p = w.o.position; w.moving = false;
     if (mode === 'first') continue;
-    if (ui || player.position.distanceTo(p) < 3) {                               // 멈춰서 플레이어 쪽 보기 (대화 중엔 그대로)
+    const pd = player.position.distanceTo(p); w.watch = w.watch ? pd < 3.6 : pd < 3;   // 멈춤 3 / 다시 걷기 3.6 (경계에서 반복 전환 방지)
+    if (ui || w.watch) {                                                         // 멈춰서 플레이어 쪽 보기 (대화 중엔 그대로)
       if (!ui) { const a = Math.atan2(player.position.x - p.x, player.position.z - p.z), d = Math.atan2(Math.sin(a - w.o.rotation.y), Math.cos(a - w.o.rotation.y)); w.o.rotation.y += d * Math.min(1, dt * 6); }
       continue;
     }
     if (w.wait > 0) { w.wait -= dt; continue; }
-    if (!w.to) { w.to = pickTarget(w); w.stuck = 0; if (!w.to) { w.wait = 1; continue; } }
+    if (!w.to) { w.to = pickTarget(w); w.stuck = 0; w.side = 0; if (!w.to) { w.wait = 1; continue; } }
+    if ((w.pt = (w.pt || 0) + dt) > 3) { if (w.lp && w.lp.distanceTo(p) < 0.3 && !w.esc) w.trapped = true; w.lp = p.clone(); w.pt = 0; }   // 3초 동안 거의 못 움직였으면 갇힌 것
     const dx = w.to.x - p.x, dz = w.to.z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.15) { w.to = null; w.wait = 1 + Math.random() * 2.5; continue; }
     const st = Math.min(d, w.sp * dt), base = Math.atan2(dx, dz);
+    if (!walkFree(p.x, p.z) || w.trapped) {   // 막다른 틈에 갇혔으면 가장 가까운 빈 자리로 곧장 걸어 나옴 (잠깐 소품을 통과)
+      if (!w.esc) for (let r = w.trapped ? 2 : 0.5; r < 7 && !w.esc; r += 0.5) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (walkFree(x, z)) { w.esc = new THREE.Vector3(x, 0, z); break; } }
+      if (w.esc) { const ex = w.esc.x - p.x, ez = w.esc.z - p.z, ed = Math.hypot(ex, ez), es = Math.min(ed, w.sp * dt), ea = Math.atan2(ex, ez); p.x += Math.sin(ea) * es; p.z += Math.cos(ea) * es; w.moving = true; w.o.rotation.y += Math.atan2(Math.sin(ea - w.o.rotation.y), Math.cos(ea - w.o.rotation.y)) * Math.min(1, dt * 8); if (ed < 0.05) { w.esc = w.trapped = null; w.to = null; } continue; }
+    } else w.esc = null;
+    // NPC끼리 마주치면 순번이 늦은 쪽이 잠깐 기다림
+    const ahead = npcAt(w, p.x + Math.sin(base) * 0.5, p.z + Math.cos(base) * 0.5);
+    if (ahead && ahead.i < w.i) { w.wait = 0.6 + Math.random() * 0.5; continue; }
+    const stepOk = a => { const nx = p.x + Math.sin(a) * st, nz = p.z + Math.cos(a) * st, o = npcAt(w, nx, nz); return walkFree(nx, nz) && (!o || Math.hypot(o.o.position.x - nx, o.o.position.z - nz) > Math.hypot(o.o.position.x - p.x, o.o.position.z - p.z)); };
     let dir = null;
-    const clear = (x, z) => Math.min(...COLLIDERS.map(c => Math.hypot(x - c.x, z - c.z) - c.r)), stuckIn = !walkFree(p.x, p.z), c0 = stuckIn ? clear(p.x, p.z) : 0;   // 소품에 끼어 있으면 벗어나는 쪽으로는 걸을 수 있게
-    for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2, 3.1]) { const a = base + off, nx = p.x + Math.sin(a) * st, nz = p.z + Math.cos(a) * st; if (walkFree(nx, nz) || (stuckIn && clear(nx, nz) > c0)) { dir = a; break; } }   // 막히면 옆으로 돌아가기
-    if (dir === null || (w.stuck += dt) > 25) { w.to = null; w.wait = 0.5; continue; }
+    w.sideT = Math.max(0, w.sideT - dt);
+    if (w.sideT <= 0 && stepOk(base)) { dir = base; w.side = 0; }                  // 앞이 뚫려 있고 돌아가는 중이 아니면 곧장
+    else {                                                                          // 돌아가기: 한 번 고른 쪽(왼/오른)을 최소 0.8초 유지
+      const sides = w.side ? [w.side] : [1, -1];
+      for (const sd of sides) { for (const off of [0.5, 1.0, 1.5, 2.2]) if (stepOk(base + sd * off)) { dir = base + sd * off; break; } if (dir !== null) { if (!w.side) w.sideT = 0.8; w.side = sd; break; } }
+      if (dir === null && w.side && w.sideT <= 0) w.side = 0;                       // 유지 시간이 끝났는데 그쪽도 막혔으면 다음엔 반대쪽도 봄
+    }
+    if (dir === null) { if ((w.blockT += dt) > 0.3) { w.blockT = 0; w.to = null; w.side = 0; w.wait = 0.6 + Math.random() * 0.8; } continue; }   // 비비지 말고 서 있다가 새 목적지
+    w.blockT = 0;
+    if ((w.stuck += dt) > 8) { w.to = null; w.wait = 0.5; continue; }               // 오래 못 가면 다른 목표로
     p.x += Math.sin(dir) * st; p.z += Math.cos(dir) * st; w.moving = true;
     const da = Math.atan2(Math.sin(dir - w.o.rotation.y), Math.cos(dir - w.o.rotation.y)); w.o.rotation.y += da * Math.min(1, dt * 8);
   }
