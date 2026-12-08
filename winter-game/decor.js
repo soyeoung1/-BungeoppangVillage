@@ -67,7 +67,7 @@ export async function buildDecor(v, ctx) {
 
   // ───────── ③ 가로등: 광장 둘레 8개 + 다리 4개 ─────────
   const lampSpots = [];
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4 + (i === 6 ? 0.4 : 0); /* 6번은 상점 앞을 막지 않게 옆으로 */ lampSpots.push([Math.cos(a) * 13.7, Math.sin(a) * 13.7 + 1, i % 2 === 0]); }
+  [40, 70, 110, 146, 182, 218, 322, 357].forEach((deg, i) => { const a = deg * Math.PI / 180; lampSpots.push([Math.cos(a) * 13.7, Math.sin(a) * 13.7 + 1, i % 2 === 0]); });   // 집과 집 사이 (문 앞을 막지 않게)
   [[-2.2, 19], [2.2, 15], [-2.2, 27.5], [2.2, 27.5]].forEach(([x, z]) => lampSpots.push([x, z, false]));   // 입구 길 등불: 글로우만 (실시간 조명 최소화)
   const lamps = [];
   for (const [x, z, lit] of lampSpots) {
@@ -79,7 +79,7 @@ export async function buildDecor(v, ctx) {
   upd.push((dt, t) => { for (const l of lamps) { const f = 0.93 + 0.07 * Math.sin(t * 3.1 + l.ph) + 0.03 * Math.sin(t * 7.3 + l.ph * 2); l.gl.material.opacity = 0.8 * f; if (l.pl) l.pl.intensity = 9 * f; } });
 
   // ───────── ③ 눈사람: 광장 옆 1 + 눈사람 놀이터 3 (크기·표정(모자 유무)·방향 다르게) ─────────
-  [[-6, 7, 'snowman-hat', 2.5], [3.6, 31, 'snowman-hat', 2.3]].forEach(([x, z, k, s]) => {
+  [[-6.2, 6.8, 'snowman', 2.5], [6.4, 7.2, 'snowman-hat', 2.4]].forEach(([x, z, k, s]) => {
     prop(k, x, z, { s, collide: 0.42, rot: faceTo(x, z, 0, 8) + R(-0.5, 0.5) });
     snowballs(x + R(-1.2, 1.2), z + R(1.0, 2.0), 2 + Math.floor(rng() * 3), 0.7); drift(x, z - 0.6, 2.4);
   });
@@ -89,7 +89,7 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 광장 트리: 중앙은 붕어빵 노점이므로 광장 오른쪽 앞(입구에서 보이는 자리)으로 ─────────
   {
-    const S = 4.0, cx = 7.4, cz = 7.8;
+    const S = 4.0, cx = 6.6, cz = -4.6;   // 노점 오른쪽 뒤 (참고 이미지 배치)
     if (has('tree-decorated-snow')) prop('tree-decorated-snow', cx, cz, { s: S, fixed: true, rot: 0.3, collide: 0.3, sway: 0.006 }); else v.fallbackTree(cx, cz, 3.5);
     const H = 2.29 * S, bulbs = [], pal = [0xffd54a, 0xff6b6b, 0x7ad7ff, 0xffffff];
     const bg = new THREE.SphereGeometry(0.11, 8, 6);
@@ -141,6 +141,37 @@ export async function buildDecor(v, ctx) {
     // 순록 + 썰매
     prop('reindeer', -4.8, (ctx.STALL.z + 3.6), { s: 1.7, collide: 0.5, rot: faceTo(-4.8, (ctx.STALL.z + 3.6), 0, 1) + 0.3 });
     prop('sled-long', -6.6, (ctx.STALL.z + 2.4), { s: 2.0, rot: 0.5, collide: 0.5 }); prop('present-b-cube', -6.6, (ctx.STALL.z + 2.5), { s: 1.5, y: 0.5 }); prop('present-a-round', -6.35, (ctx.STALL.z + 2.1), { s: 1.4, y: 0.5 });
+  }
+
+  // ───────── Holiday 소품으로 풍성하게: 상점 앞 · 빈 틈 · 언덕 계단 · 입구 ─────────
+  {
+    const shop = HOUSES.find(h => h.w === 7.6);                    // 레시피북 상점 (main.js recipeShop)
+    if (shop) {
+      const at = (n, lx, lz, o = {}) => { const [x, z] = toWorld(shop, lx, lz); return prop(n, x, z, { fixed: true, rot: shop.phi, ...o }); }, fz = shop.d / 2;
+      for (const s of [-1, 1]) at('nutcracker', s * 1.75, fz + 1.95, { s: 2.0, collide: 0.25 });                // 계단 양옆 호두까기 인형 문지기
+      at('wreath-decorated', 0, fz + 0.22, { s: 1.3, y: 1.8, out: false });                                      // 문 위 화환
+      at('gingerbread-man', -2.4, fz + 0.28, { s: 1.3, y: 1.06 }); at('gingerbread-woman', 2.4, fz + 0.28, { s: 1.3, y: 1.06 });   // 진열창의 진저브레드
+      [['present-a-cube', -3.3, 1.7, 2.0], ['present-b-round', -2.8, 2.3, 1.8], ['present-a-rectangle', -3.6, 2.4, 1.7]].forEach(([n, lx, lz, s]) => at(n, lx, fz + lz, { s, rot: shop.phi + R(-0.5, 0.5) }));
+      at('candy-cane-red', 3.3, fz + 1.9, { s: 2.4 }); at('candy-cane-green', 2.8, fz + 2.3, { s: 2.0 });
+    }
+    const ok = (x, z) => v.free(x, z, 1.6, 5.5);
+    // 울타리 (참고 이미지처럼): 집 앞마당 한쪽에 ㄱ자 눈 쌓인 나무 울타리 (집마다 좌우 번갈아) + 광장 남쪽 입구 양옆
+    HOUSES.filter(h => h !== shop).forEach((h, i) => {
+      const s = i % 2 ? 1 : -1, xs = s * (h.w / 2 + 0.4), zf = h.d / 2 + 2.4;
+      const p = (lx, lz) => toWorld(h, lx, lz), a = p(xs, h.d / 2 + 0.2), b = p(xs, zf), c = p(s * 2.6, zf);
+      fenceLine(a[0], a[1], b[0], b[1]); fenceLine(b[0], b[1], c[0], c[1]);
+    });
+    for (const sx of [-1, 1]) fenceLine(sx * 3.2, 12.5, sx * 6.4, 12.0);
+    // 광장 동남쪽 틈: 작은 장식 트리 + 선물 + 등불
+    if (ok(12.6, 13.4)) { prop('tree-decorated-snow', 12.6, 13.4, { s: 2.3, fixed: true, collide: 0.3, sway: 0.006 }); prop('present-b-cube', 11.4, 12.6, { s: 1.8 }); prop('present-a-round', 13.6, 12.3, { s: 1.6 }); prop('lantern', 11.6, 14.4, { s: 2.0 }); glow(scene, 11.6, 0.9, 14.4, 2.2, 0.7); }
+    // 광장 서남쪽 틈: 눈싸움 진지 + 눈사람 + 눈뭉치
+    if (ok(-12.6, 13.6)) { prop('snow-bunker', -12.6, 13.6, { s: 2.6, rot: faceTo(-12.6, 13.6, 0, 1), collide: 0.6 }); prop('snowman', -14.6, 11.4, { s: 2.2, collide: 0.4, rot: faceTo(-14.6, 11.4, 0, 1) }); snowballs(-11.2, 12.4, 4, 0.8); }
+    // 언덕 계단 양옆 등불 + 썰매(언덕 서쪽 아래)
+    for (const x of [-1.8, 1.8]) { prop('lantern', x, -16.1, { s: 2.2, fixed: true }); glow(scene, x, 1.0, -16.1, 2.4, 0.75); }
+    if (ok(-6.4, -15.6)) { prop('sled-long', -6.4, -15.6, { s: 1.8, rot: 0.4, collide: 0.5 }); prop('present-a-cube', -6.5, -15.5, { s: 1.4, y: 0.5 }); }
+    // 입구 문: 사탕지팡이 한 쌍 + 화환
+    prop('candy-cane-red', -3.6, 31.6, { s: 3.2, fixed: true, rot: 0.3 }); prop('candy-cane-green', 3.6, 31.6, { s: 3.2, fixed: true, rot: -0.3 });
+    prop('wreath', -2.3, 31.2, { s: 1.4, y: 0.9, fixed: true, rot: 0, out: false }); prop('wreath', 2.3, 31.2, { s: 1.4, y: 0.9, fixed: true, rot: 0, out: false });
   }
 
   // ───────── 개울 다리 (0,24) + 스폰(0,29) 첫인상: 양옆 작은 나무·눈더미·등불 ─────────
@@ -234,8 +265,7 @@ export async function buildDecor(v, ctx) {
     for (const [lx, lz, len, a] of [[-(h.w / 2 + 0.9), 0, h.d, Math.PI / 2], [h.w / 2 + 0.9, 0, h.d, Math.PI / 2], [0, -(h.d / 2 + 0.9), h.w, 0]]) { [x, z] = toWorld(h, lx, lz); drift(x, z, len, a + h.phi * -1); }
   }
   // 우편함 / 장작 / 선물 (마을배치도 소품 위치)
-  mailbox(-3, 19, 0.2); woodPile(3.4, 13, 0.4); woodPile(-10, -12, 1.1);
-  prop('present-b-cube', -17, 2, { s: 2.1 }); prop('present-a-rectangle', -17.7, 2.5, { s: 1.9 });
+  mailbox(-3, 19, 0.2); woodPile(3.4, 13, 0.4);
 
   // ───────── ④ 길가 장식: 8m 간격으로 선물·작은 전나무·사탕지팡이·눈뭉치를 흩뿌려 빈 곳이 없게 ─────────
   {

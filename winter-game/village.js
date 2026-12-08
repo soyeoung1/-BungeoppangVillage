@@ -2,7 +2,7 @@
 // 배치는 마을배치도.html 기준. 모델 로드에 실패하면 코드로 만든 간단한 물체로 대체해서 게임이 멈추지 않는다.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// 건물(cabin-*)은 쓰지 않는다. 울타리(cabin-fence)만 예외로 사용.
+// 건물(cabin-*)은 main.js의 cabinHouse에서 따로 조립한다. 여기서는 울타리(cabin-fence)만 사용.
 export const KIT_NAMES = [
   'tree', 'tree-snow-a', 'tree-snow-b', 'tree-snow-c', 'tree-decorated', 'tree-decorated-snow',
   'snowman', 'snowman-hat', 'snow-pile', 'snow-flat', 'snow-flat-large', 'snow-bunker', 'snowflake-a', 'snowflake-b', 'snowflake-c',
@@ -16,6 +16,14 @@ export const KIT_NAMES = [
   'trainset-rail-straight', 'trainset-rail-bend', 'trainset-rail-corner', 'trainset-rail-detailed-straight', 'trainset-rail-detailed-bend', 'trainset-rail-detailed-corner',
 ];
 
+// Kenney Platformer Kit / Tower Defense Kit (CC0): 눈 단(지형 턱)·전나무·바위·표지판·울타리·통. 키트별 colormap 1장 → 재질 1개 공유
+export const KENNEY = {
+  'pf:block-snow-large': 'platformer/block-snow-large', 'pf:block-snow-low-large': 'platformer/block-snow-low-large',
+  'pf:tree-pine-snow': 'platformer/tree-pine-snow', 'pf:tree-pine-snow-small': 'platformer/tree-pine-snow-small',
+  'pf:sign': 'platformer/sign', 'pf:fence-straight': 'platformer/fence-straight', 'pf:rocks': 'platformer/rocks', 'pf:barrel': 'platformer/barrel', 'pf:crate': 'platformer/crate',
+  'td:snow-detail-rocks-large': 'tower/snow-detail-rocks-large', 'td:snow-detail-tree-large': 'tower/snow-detail-tree-large',
+};
+
 export async function buildVillage(ctx) {
   const { THREE, scene, mat, toonGrad, rng, R, PLAZA, HOUSES, COLLIDERS, ROADPTS, PATHS, glow } = ctx, STREAMPTS = ctx.STREAMPTS || [];
   const loadingEl = document.getElementById('loading');
@@ -24,6 +32,7 @@ export async function buildVillage(ctx) {
   const kit = {}, failed = [];
   const loader = new GLTFLoader();
   const TINT = new THREE.Color(0xe4ecff);                                   // 마을의 푸른 밤 톤에 맞춘 약한 색 보정
+  const kitMat = {};                                                        // Kenney 키트: 키트당 재질 1개
   function prepare(root, name) {
     root.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(root), c = bb.getCenter(new THREE.Vector3());
@@ -34,16 +43,19 @@ export async function buildVillage(ctx) {
       const old = o.material, map = old.map;
       if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.needsUpdate = true; }
       const col = old.color ? old.color.clone().multiply(TINT) : TINT.clone();     // 텍스처 없는 모델은 재질 색 그대로
+      const kk = name.slice(0, 3);
+      if (map && (kk === 'pf:' || kk === 'td:')) { o.material = kitMat[kk] ||= new THREE.MeshToonMaterial({ map, gradientMap: toonGrad, color: TINT, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 }); o.castShadow = o.receiveShadow = true; o.userData.noOutline = true; return; }
       o.material = new THREE.MeshToonMaterial(map ? { map, gradientMap: toonGrad, color: TINT, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 } : { gradientMap: toonGrad, color: col, emissive: col, emissiveIntensity: 0.08 });
       o.castShadow = true; o.receiveShadow = true; o.userData.noOutline = true;
     });
     return wrap;
   }
   let done = 0;
-  await Promise.all(KIT_NAMES.map(async n => {
-    try { kit[n] = prepare((await loader.loadAsync(`assets/holiday/${n}.glb`)).scene, n); }
+  const ALL = [...KIT_NAMES.map(n => [n, `assets/holiday/${n}.glb`]), ...Object.entries(KENNEY).map(([n, f]) => [n, `assets/kenney/${f}.glb`])];
+  await Promise.all(ALL.map(async ([n, url]) => {
+    try { kit[n] = prepare((await loader.loadAsync(url)).scene, n); }
     catch (e) { failed.push(n); }
-    if (loadingEl) loadingEl.textContent = `마을 불러오는 중... ${Math.round(++done / KIT_NAMES.length * 100)}%`;
+    if (loadingEl) loadingEl.textContent = `마을 불러오는 중... ${Math.round(++done / ALL.length * 100)}%`;
   }));
   if (failed.length) console.warn('[village] 로드 실패 → 코드 물체로 대체:', failed.join(', '));
   if (loadingEl) loadingEl.style.display = 'none';
@@ -97,7 +109,38 @@ export async function buildVillage(ctx) {
   const dStream = (x, z) => { let d = 1e9; for (const p of STREAMPTS) { const e = Math.hypot(x - p[0], z - p[1]); if (e < d) d = e; } return d; };
   const nearHouse = (x, z, r) => HOUSES.some(h => Math.hypot(h.x - x, h.z - z) < r);
   const inKeep = (x, z) => KEEP.some(k => Math.hypot(x - k[0], z - k[1]) < k[2]);
-  const free = (x, z, pathD = 3.4, houseD = 6.5) => dPath(x, z) > pathD && dStream(x, z) > 3.2 && !nearHouse(x, z, houseD) && !inKeep(x, z);
+  const TERR = [];                                                          // 눈 단(지형 턱) 자리: 나무가 파묻히지 않게 피함
+  const onTerr = (x, z, m = 1.2) => TERR.some(t => Math.hypot(x - t.x, z - t.z) < t.r + m);
+  const free = (x, z, pathD = 3.4, houseD = 6.5) => dPath(x, z) > pathD && dStream(x, z) > 3.2 && !nearHouse(x, z, houseD) && !inKeep(x, z) && !onTerr(x, z);
+  const xfs = (x, y, z, sx, sy, sz, rot = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(sx, sy, sz));
+
+  // ───────── ① 눈 단: Platformer block-snow(흰 눈 윗면 + 갈색 흙 옆면)로 마을 둘레를 낮은 턱으로 감싼다 (걷는 곳은 평지 그대로) ─────────
+  {
+    const big = [], low = [], top = {}, onTop = (k, m) => (top[k] ||= []).push(m);
+    const add = (x, z, w, h, rot) => { big.push(xfs(x, 0, z, w / 2.08, h, w / 2.08, rot)); TERR.push({ x, z, r: w * 0.5, top: h }); COLLIDERS.push({ x, z, r: w * 0.56 }); };
+    for (let i = 0, N = 30; i < N; i++) {                          // 바깥 둘레 (입구(남쪽)만 비움)
+      const a = i / N * Math.PI * 2 + 0.05; if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.36) continue;
+      const r = 25.5 + R(-0.8, 1.2), x = Math.cos(a) * r, z = Math.sin(a) * r, w = R(5.2, 6.0), h = R(1.0, 1.5); add(x, z, w, h, -a);
+      const k = rng();                                               // 단 위: 전나무 / 작은 전나무 / 바위
+      if (k < 0.5) onTop(k < 0.3 ? 'pf:tree-pine-snow' : 'pf:tree-pine-snow-small', xf(x + R(-1.2, 1.2), z + R(-1.2, 1.2), R(2.3, 3.1), rng() * 6, h));
+      else if (k < 0.65) onTop('td:snow-detail-rocks-large', xf(x + R(-1, 1), z + R(-1, 1), R(2.2, 3), rng() * 6, h));
+      else if (k < 0.8) onTop('td:snow-detail-tree-large', xf(x + R(-1, 1), z + R(-1, 1), R(3.5, 4.5), rng() * 6, h));
+    }
+    for (const [x, z] of [[-2.7, -20], [2.7, -20], [-2.7, -25.2], [2.7, -25.2]]) add(x, z, 5.4, 1.3, 0);   // 북쪽 전망 언덕 (광장 뒤 정면)
+    low.push(xfs(0, 0, -17.0, 1.25, 1.8, 0.29), xfs(0, 0, -16.4, 1.25, 0.9, 0.29)); COLLIDERS.push({ x: 0, z: -16.6, r: 1.4 });   // 언덕 계단 2칸
+    instanced('pf:block-snow-large', big); instanced('pf:block-snow-low-large', low);
+    for (const [k, list] of Object.entries(top)) instanced(k, list);
+    // 언덕 위: 표지판 · 울타리 · 전나무 · 바위
+    prop('pf:sign', 2.4, -20.6, { s: 3, y: 1.3, rot: 0.25, fixed: true });
+    for (const x of [-4.6, -2.8, 2.8, 4.6]) prop('pf:fence-straight', x, -17.75, { s: 1.8, y: 1.3, rot: 0, fixed: true, out: false });
+    prop('pf:tree-pine-snow', -3.6, -23.6, { s: 3.0, y: 1.3, sway: 0.008 }); prop('pf:tree-pine-snow', 3.9, -24.4, { s: 2.6, y: 1.3, sway: 0.008 });
+    prop('pf:tree-pine-snow-small', -0.6, -24.6, { s: 2.8, y: 1.3, sway: 0.01 }); prop('td:snow-detail-rocks-large', -4.2, -19.6, { s: 2.2, y: 1.3 });
+    // 단 아랫자락 바위 (Platformer rocks)
+    for (const [x, z] of [[-7.4, -18.6], [7.0, -19.4], [-21.5, 9.5], [20.8, 11.2], [-9.5, 21.2], [9.8, 21.8]]) prop('pf:rocks', x, z, { s: R(2.2, 3.0), collide: 0.3 });
+    // 노점 양옆 나무통 (Platformer barrel)
+    for (const sx of [-1, 1]) prop('pf:barrel', sx * 3.0, ctx.STALL.z - 0.9, { s: 2.0, collide: 0.3, fixed: true });
+    prop('pf:crate', -3.1, ctx.STALL.z - 2.0, { s: 1.6, rot: 0.3, fixed: true });
+  }
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
   // ───────── ② 나무: tree() 원뿔 나무 → Kenney 나무 (눈 얹힌 종류를 섞어서) ─────────

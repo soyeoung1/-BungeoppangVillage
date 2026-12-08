@@ -8,6 +8,7 @@ import { loadChars } from './chars3d.js';
 import { buildVillage } from './village.js';
 import { buildDecor } from './decor.js';
 import { makeWinterProp } from './winter-art.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 await Promise.all([document.fonts.load('400 20px NPS'), document.fonts.load('700 20px NPS'), document.fonts.load('800 20px NPS')]);   // 캔버스 글씨(간판 등)를 그리기 전에 글꼴 준비
 
@@ -161,10 +162,10 @@ const BG_TEX = {};
     const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 64, 1, true), new THREE.MeshBasicMaterial({ map: t, color: tint, transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false, side: THREE.BackSide }));
     m.position.y = y0 + H / 2; m.renderOrder = -8; m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); return m;
   };
-  ring('winter_mountains', 330, 6, 133 / 928, -4, 0x9ea6d0, farGroup);     // 은은하게: 채도·밝기 낮춤
-  ring('winter_forest', 240, 8, 139 / 928, -11, 0x8a96c4, nearBgGroup);
+  ring('winter_mountains', 120, 4, 133 / 928, -4, 0x9ea6d0, farGroup);     // 은은하게: 채도·밝기 낮춤
+  ring('winter_forest', 50, 4, 139 / 928, -2, 0x8a96c4, nearBgGroup);
 }
-const BG_PARALLAX = [[farGroup, 0.92], [nearBgGroup, 0.84]];              // 1 = 카메라와 함께 이동(움직임 없음), 작을수록 더 움직여 보임
+const BG_PARALLAX = [[farGroup, 0.85], [nearBgGroup, 0]];                 // 1 = 카메라와 함께 이동, 0 = 제자리(숲은 마을 바로 뒤 r=50에 고정 → 사이가 비어 보이지 않음)
 
 // 바닥 텍스처: cobblestone_texture.png(광장·길) / snow_texture.png(눈 덮인 지면). 거울 반복으로 이음매 없이 타일링, 이미지 1장을 clone으로 공유
 function floorTex(n) {
@@ -179,7 +180,7 @@ function cobbleMat(wd, len) {
   return new THREE.MeshToonMaterial({ map: cobbleBase.share(wd / COBBLE_TILE, len / COBBLE_TILE), color: 0xd6d0ec, gradientMap: toonGrad, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }
 // 눈 덮인 땅 (아주 넓게 → 안개와 섞여 원거리 숲 아랫단으로 이어짐)
-const ground = new THREE.Mesh(new THREE.CircleGeometry(300, 48), mat(0xffffff, { map: snowBase.share(600 / SNOW_TILE, 600 / SNOW_TILE) }));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(130, 48), mat(0xffffff, { map: snowBase.share(260 / SNOW_TILE, 260 / SNOW_TILE) }));
 ground.userData.noOutline = true;
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const ROADPTS = [], PATHS = [];
@@ -508,55 +509,129 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   return g;
 }
 // 마을배치도 기준 건물 6채: 집A(-16,4) 집B(-12,-14) 집C(12,-14) 집D(16,2) 상점(14,-6) 찻집(-14,-6)
-const hA = house(-16, 4, 0xd6a96a, 1.4, { w: 5.8, d: 4.6, shutter: 0x2f5a7a });
-const hB = house(-12, -14, 0xdcb878, 0.2, { shutter: 0x3f6b4a });
-// 레시피북 상점: 붕어빵 노점 오른쪽 집(12,-14) 자리에 눈 덮인 나무 노점 (빨강·흰 줄무늬 차양, 전구, 냄비 2개)
-const awningTex = canvasTex(256, 64, (x, W, H) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f4ead8' : '#c8443a'; x.fillRect(i * W / 8, 0, W / 8, H); } });
-function recipeShop(x, z) {
-  const W = 4.4, D = 2.6, g = new THREE.Group(); g.position.set(x, 0, z);
+// 눈 덮인 통나무 오두막: Holiday Kit cabin-* 모듈(1칸 = 1단위)을 2×2칸으로 조립해 크게(×S) 키움. 일반 집(코드로 만든 하프팀버)과 섞어 마을이 단조롭지 않게
+const CABIN_PARTS = ['cabin-wall', 'cabin-doorway', 'cabin-door-rotate', 'cabin-window-a', 'cabin-window-large', 'cabin-corner-logs', 'cabin-roof-snow', 'cabin-roof-snow-chimney', 'cabin-wall-roof', 'cabin-wall-wreath'];
+const CAB = {};
+{
+  const ld = new GLTFLoader(); let cabMat = null;
+  await Promise.all(CABIN_PARTS.map(async n => {
+    try {
+      const root = (await ld.loadAsync(`assets/holiday/${n}.glb`)).scene;
+      root.traverse(o => { if (!o.isMesh) return; const map = o.material.map;
+        if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; }
+        o.material = cabMat ||= new THREE.MeshToonMaterial({ map, gradientMap: toonGrad, color: 0xe4ecff, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 });   // 조각 전부 재질 1개 공유
+        o.castShadow = o.receiveShadow = true; o.userData.noOutline = true; });
+      CAB[n] = root;
+    } catch (e) { console.warn('[cabin] 로드 실패', n); }
+  }));
+}
+function cabinHouse(x, z, o = {}) {
+  if (CABIN_PARTS.some(n => !CAB[n])) return house(x, z, 0xdcb878, undefined, o);   // 모델이 없으면 일반 집으로 대체
+  const S = o.S ?? 2.7, g = new THREE.Group(); g.position.set(x, 0, z);
   const phi = Math.atan2(PLAZA.x - x, PLAZA.z - z); g.rotation.y = phi; scene.add(g);
-  const wood = MATS.timberLight, dark = MATS.timber, fz = D / 2;
-  part(W + 0.6, 0.25, D + 0.8, MATS.roof, 0, 0.125, 0.2, g, { out: true, shadow: true });                 // 나무 데크
-  part(W, 2.9, 0.18, wood, 0, 1.7, -fz, g, { out: true, shadow: true });                                   // 뒷벽
-  for (const s of [-1, 1]) {
-    part(0.18, 2.9, D, wood, s * W / 2, 1.7, 0, g, { out: true, shadow: true });                           // 옆벽
-    part(0.24, 3.3, 0.24, dark, s * (W / 2 + 0.06), 1.9, fz, g, { out: true, shadow: true });              // 앞 기둥
-  }
-  part(W - 0.2, 1.0, 0.7, wood, 0, 0.75, fz - 0.25, g, { out: true, shadow: true });                       // 카운터
-  part(W + 0.1, 0.12, 0.9, dark, 0, 1.31, fz - 0.2, g, { out: true });                                     // 카운터 상판
-  const potM = mat(0x4a4f5a);
-  for (const px of [-0.95, 0.95]) {                                                                        // 냄비 2개 + 뚜껑
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.27, 0.42, 16), potM); p.position.set(px, 1.58, fz - 0.2); p.castShadow = true; g.add(p);
-    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x8a8f99)); lid.scale.y = 0.35; lid.position.set(px, 1.79, fz - 0.2); g.add(lid);
-    glow(g, px, 1.9, fz, 1.2, 0.35);
-  }
-  const roof = part(W + 1.0, 0.18, D + 0.9, MATS.roof, 0, 3.6, 0.2, g, { out: true, shadow: true }); roof.rotation.x = 0.12;
-  const rs = part(W + 1.1, 0.4, D + 1.0, MATS.snow, 0, 3.86, 0.18, g, { shadow: true }); rs.rotation.x = 0.12;   // 두툼한 지붕 눈
-  for (let i = 0; i < 8; i++) { const rr = 0.12 + rng() * 0.1; blob(g, rr, rr * 1.6, rr, -W / 2 - 0.3 + i * (W + 0.6) / 7, 3.55, fz + 0.6); }   // 처마 끝 늘어진 눈
-  const awM = mat(0xffffff, { map: awningTex, side: THREE.DoubleSide });
-  const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.06, 1.2), awM); aw.position.set(0, 2.95, fz + 0.5); aw.rotation.x = 0.5; g.add(aw);   // 줄무늬 차양
-  for (let i = 0; i < 8; i++) {                                                                            // 차양 끝 물결
-    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 14, 1, false, 0, Math.PI), mat(i % 2 ? 0xf4ead8 : 0xc8443a));
-    sc.rotation.set(Math.PI / 2, 0, Math.PI / 2); sc.position.set(-W / 2 - 0.2 + (i + 0.5) * (W + 0.4) / 8, 2.68, fz + 1.03); sc.scale.set(1, 1, (W + 0.4) / 8 / 0.6); g.add(sc);
-  }
-  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(2.2) });
-  for (let i = 0; i < 7; i++) {                                                                            // 전구줄
-    const bx = -W / 2 + 0.2 + i * (W - 0.4) / 6, by = 2.45 - Math.sin(i / 6 * Math.PI) * 0.18;
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), bulbM); b.position.set(bx, by, fz + 0.05); g.add(b); glow(g, bx, by, fz + 0.1, 0.8, 0.7);
-  }
-  const board = part(2.4, 0.62, 0.1, MATS.timberLight, 0, 4.35, fz + 0.45, g, { out: true }); board.material = mat(0xffffff, { map: signTexture('붕어빵 상점') });
-  blob(g, 1.25, 0.1, 0.12, 0, 4.68, fz + 0.45);
-  part(0.8, 0.6, 0.6, wood, W / 2 + 0.75, 0.55, fz - 0.2, g, { out: true, shadow: true }); blob(g, 0.42, 0.08, 0.32, W / 2 + 0.75, 0.86, fz - 0.2);   // 나무 상자
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 14), MATS.log); bar.position.set(-W / 2 - 0.7, 0.65, fz - 0.3); bar.castShadow = true; g.add(bar); blob(g, 0.34, 0.08, 0.34, -W / 2 - 0.7, 1.05, fz - 0.3);   // 나무 통
-  const pl = new THREE.PointLight(0xffa04a, 9, 10, 2); pl.position.set(0, 2.2, fz + 1.4); g.add(pl);
-  HOUSES.push({ x, z, phi, w: W, d: D, base: 0.25, h: 2.9 }); COLLIDERS.push({ x, z, r: 2.6 });
-  const dist = fz + 1.8; g.userData.front = [x + Math.sin(phi) * dist, z + Math.cos(phi) * dist];
+  const c = new THREE.Group(); c.scale.setScalar(S); g.add(c);
+  const put = (n, px, py, pz, rot, mirror = false) => { const m = CAB[n].clone(true); m.position.set(px, py, pz); m.rotation.y = rot; if (mirror) m.scale.x = -1; c.add(m); return m; };
+  const F = 0, Rt = Math.PI / 2, B = Math.PI, L = -Math.PI / 2;   // 앞(+z, 광장 쪽) / 오른쪽 / 뒤 / 왼쪽
+  put('cabin-window-large', -0.5, 0, 0.5, F); put('cabin-doorway', 0.5, 0, 0.5, F); put('cabin-door-rotate', 0.5, 0, 0.5, F);   // 앞: 큰 창 + 문
+  put('cabin-wall', -0.5, 0, -0.5, B); put('cabin-window-a', 0.5, 0, -0.5, B);                                                   // 뒤
+  put('cabin-window-a', -0.5, 0, 0.5, L); put('cabin-wall', -0.5, 0, -0.5, L);                                                   // 왼쪽
+  put(o.wreath ? 'cabin-wall-wreath' : 'cabin-window-a', 0.5, 0, 0.5, Rt); put('cabin-wall', 0.5, 0, -0.5, Rt);                 // 오른쪽
+  put('cabin-corner-logs', -0.5, 0, 0.5, F); put('cabin-corner-logs', 0.5, 0, 0.5, Rt); put('cabin-corner-logs', 0.5, 0, -0.5, B); put('cabin-corner-logs', -0.5, 0, -0.5, L);
+  for (const j of [0.5, -0.5]) { put('cabin-roof-snow', -0.5, 1, j, B); put(j < 0 ? 'cabin-roof-snow-chimney' : 'cabin-roof-snow', 0.5, 1, j, 0); }   // 눈 지붕 (용마루는 가운데)
+  put('cabin-wall-roof', 0.5, 1, 0.5, F); put('cabin-wall-roof', -0.5, 1, 0.5, F, true);                                          // 박공 (앞)
+  put('cabin-wall-roof', -0.5, 1, -0.5, B); put('cabin-wall-roof', 0.5, 1, -0.5, B, true);                                        // 박공 (뒤)
+  // 창·문의 따뜻한 불빛 (조명 대신 글로우)
+  for (const [gx, gy, gz, sz] of [[-0.5, 0.5, 0.9, 2.6], [0.5, 0.45, 0.85, 2.2], [-0.95, 0.5, 0, 1.8], [0.95, 0.5, 0, 1.8]]) glow(g, gx * S, gy * S, gz * S, sz, 0.6);
+  const w = 2 * S, d = 2 * S;
+  HOUSES.push({ x, z, phi, w, d, base: 0, h: S }); COLLIDERS.push({ x, z, r: w * 0.62 });
+  const dist = d / 2 + 2.1; g.userData.front = [x + Math.sin(phi) * dist, z + Math.cos(phi) * dist];
   return g;
 }
-const hC = recipeShop(8.5, -15.5);   // 노점 쪽(왼쪽)으로 당김
-const hD = house(16, 2, 0xe0bf8a, -1.4, { w: 6, d: 4.6, shutter: 0x8a3f5a });
-const hShop = house(14, -6, 0xd9b27a, -1.57, { w: 6.2, d: 4.8, sign: '상점', shutter: 0xb5483d });
-const hTea = house(-14, -6, 0xdcb878, 1.57, { w: 5.8, d: 4.8, shutter: 0x2f5a7a });
+// 집은 광장(0,1)을 중심으로 반지름 17 원 위에 약 36° 간격으로 고르게 (입구(남)·언덕(북)은 비움), 모두 광장을 바라봄
+const ringPos = deg => [Math.cos(deg * Math.PI / 180) * 17, PLAZA.z + Math.sin(deg * Math.PI / 180) * 17];
+const hE = cabinHouse(...ringPos(128), { wreath: true });   // 새 집(통나무 오두막): 입구 왼쪽 빈자리
+const hA = house(...ringPos(165), 0xd6a96a, undefined, { w: 5.8, d: 4.6, shutter: 0x2f5a7a });
+const hB = house(...ringPos(236), 0xdcb878, undefined, { shutter: 0x3f6b4a });
+// 레시피북 상점: 일반 집보다 크고 화려한 가게 건물 (빨간 벽 + 크림 장식, 가로 지붕, 모서리 뾰족탑, 진열창, 줄무늬 차양, 큰 간판, 앞 데크)
+const awningTex = canvasTex(256, 64, (x, W, H) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f4ead8' : '#c8443a'; x.fillRect(i * W / 8, 0, W / 8, H); } });
+function recipeShop(x, z) {
+  const W = 7.6, D = 5.6, base = 0.5, h = 3.6, topY = base + h, fz = D / 2, g = new THREE.Group(); g.position.set(x, 0, z);
+  const phi = Math.atan2(PLAZA.x - x, PLAZA.z - z); g.rotation.y = phi; scene.add(g);
+  const wall = mat(0xc0604c, { map: stuccoTex }), trim = MATS.timberLight, dark = MATS.timber;
+  part(W + 0.5, base, D + 0.5, MATS.stone, 0, base / 2, 0, g, { out: true, shadow: true });              // 돌 기단
+  part(W, h, D, wall, 0, base + h / 2, 0, g, { out: true, shadow: true });                                // 빨간 벽
+  for (const s of [-1, 1]) part(0.3, h + 0.1, 0.3, trim, s * W / 2, base + h / 2, fz, g, { out: true }); // 모서리 크림 기둥
+  part(W + 0.3, 0.26, 0.3, trim, 0, topY, fz + 0.02, g, { out: true });                                 // 처마 띠
+  // 앞면: 가운데 아치 문 + 양쪽 큰 진열창(안쪽 따뜻한 불빛)
+  const f = new THREE.Group(); f.position.z = fz; g.add(f);
+  archMesh(f, 0.95, 1.3, 0.14, dark, 0, base, 0.04); archMesh(f, 0.78, 1.3, 0.06, MATS.glassWarm, 0, base, 0.13);
+  glow(f, 0, base + 1.3, 0.8, 3.8, 0.8);
+  for (const s of [-1, 1]) {
+    const cx = s * 2.4, cy = base + 1.45;
+    part(2.1, 1.75, 0.14, trim, cx, cy, 0.05, f, { out: true });
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.45, 0.1), MATS.glassWarm); gl.position.set(cx, cy, 0.1); f.add(gl);
+    part(0.07, 1.45, 0.06, trim, cx, cy, 0.17, f);
+    part(2.4, 0.12, 0.45, trim, cx, cy - 0.95, 0.2, f, { out: true }); blob(f, 1.15, 0.1, 0.2, cx, cy - 0.88, 0.22);   // 진열대 + 눈
+    glow(f, cx, cy, 0.6, 3.4, 0.55);
+  }
+  // 줄무늬 차양 + 물결 끝
+  const awM = mat(0xffffff, { map: awningTex, side: THREE.DoubleSide });
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.06, 1.3), awM); aw.position.set(0, base + 2.7, fz + 0.55); aw.rotation.x = 0.5; g.add(aw);
+  for (let i = 0; i < 10; i++) {
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 14, 1, false, 0, Math.PI), mat(i % 2 ? 0xf4ead8 : 0xc8443a));
+    sc.rotation.set(Math.PI / 2, 0, Math.PI / 2); sc.position.set(-(W - 0.2) / 2 + (i + 0.5) * (W - 0.2) / 10, base + 2.42, fz + 1.12); sc.scale.set(1, 1, (W - 0.2) / 10 / 0.6); g.add(sc);
+  }
+  const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(2.2) });
+  for (let i = 0; i < 9; i++) { const bx = -W / 2 + 0.4 + i * (W - 0.8) / 8, by = base + 2.22 - Math.sin(i / 8 * Math.PI) * 0.16; const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), bulbM); b.position.set(bx, by, fz + 1.15); g.add(b); }
+  // 큰 간판 (차양 위, 벽 위쪽)
+  const board = part(3.8, 0.95, 0.16, trim, 0, topY + 0.6, fz + 0.75, g, { out: true }); board.material = mat(0xffffff, { map: signTexture('붕어빵 상점') });
+  blob(g, 1.95, 0.12, 0.16, 0, topY + 1.1, fz + 0.75); for (const s of [-1, 1]) part(0.12, 0.9, 0.12, dark, s * 1.5, topY + 0.1, fz + 0.7, g);   // 지붕 앞 간판 + 받침
+  // 지붕: 가로 방향 박공(집은 앞이 삼각형, 상점은 옆이 삼각형) + 두꺼운 눈
+  const rg = new THREE.Group(); rg.rotation.y = Math.PI / 2; g.add(rg);
+  const a = 0.62, rh = D / 2 * Math.tan(a), gs = new THREE.Shape(); gs.moveTo(-D / 2, 0); gs.lineTo(D / 2, 0); gs.lineTo(0, rh); gs.closePath();
+  const gable = new THREE.Mesh(new THREE.ExtrudeGeometry(gs, { depth: W, bevelEnabled: false }), wall); gable.position.set(0, topY, -W / 2); gable.castShadow = true; gable.userData.noOutline = true; rg.add(gable);
+  const ov = 0.8, ex = D / 2 + ov, ey = topY - ov * Math.tan(a), ay = topY + rh + 0.05, L = Math.hypot(ex, ay - ey), RD = W + 1.2;
+  for (const s of [-1, 1]) {
+    const r = part(L, 0.22, W + 0.9, MATS.roof, s * ex / 2, (ay + ey) / 2, 0, rg, { out: true, shadow: true }); r.rotation.z = -s * a;
+    const sn = part(L * 0.97, 0.42, RD, MATS.snow, s * ex / 2 + s * Math.sin(a) * 0.3, (ay + ey) / 2 + Math.cos(a) * 0.3, 0, rg, { shadow: true }); sn.rotation.z = -s * a;
+    const bulge = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, RD, 14), MATS.snow); bulge.rotation.x = Math.PI / 2; bulge.position.set(s * (ex - 0.08), ey + 0.32, 0); bulge.userData.noOutline = true; rg.add(bulge);
+  }
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, RD, 14), MATS.snow); ridge.rotation.x = Math.PI / 2; ridge.position.set(0, ay + 0.2, 0); ridge.userData.noOutline = true; rg.add(ridge);
+  // 앞 지붕 위 작은 박공 창(도머): 둥근 창에 불빛
+  const dm = new THREE.Group(); dm.position.set(-2.7, topY + 0.55, fz - 0.4); g.add(dm);
+  part(1.5, 1.1, 1.2, wall, 0, 0.3, 0, dm, { out: true, shadow: true });
+  const ds = new THREE.Shape(); ds.moveTo(-0.95, 0); ds.lineTo(0.95, 0); ds.lineTo(0, 0.8); ds.closePath();
+  const dr = new THREE.Mesh(new THREE.ExtrudeGeometry(ds, { depth: 1.5, bevelEnabled: false }), MATS.snow); dr.position.set(0, 0.85, -0.75); dr.userData.noOutline = true; dm.add(dr);
+  const ow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), MATS.glassWarm); ow.position.set(0, 0.35, 0.61); dm.add(ow); glow(dm, 0, 0.35, 0.9, 1.8, 0.6);
+  // 오른쪽 앞 모서리 뾰족탑 (가게의 상징)
+  const tw = new THREE.Group(); tw.position.set(W / 2 - 0.1, 0, fz - 0.1); g.add(tw);
+  part(1.7, base + h + 1.6, 1.7, trim, 0, (base + h + 1.6) / 2, 0, tw, { out: true, shadow: true });
+  const tt = topY + 1.6;
+  for (const s of [-1, 1]) part(0.12, 0.9, 0.1, dark, s * 0.3, tt - 0.75, 0.86, tw);
+  const tg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.08), MATS.glassWarm); tg.position.set(0, tt - 0.75, 0.86); tw.add(tg); glow(tw, 0, tt - 0.75, 1.2, 1.8, 0.6);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.45, 2.4, 4), MATS.roof); cone.rotation.y = Math.PI / 4; cone.position.y = tt + 1.2; cone.castShadow = true; tw.add(cone);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.5, 4), MATS.snow); cap.rotation.y = Math.PI / 4; cap.position.y = tt + 1.62; cap.userData.noOutline = true; tw.add(cap);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd54a).multiplyScalar(2) })); knob.position.y = tt + 2.5; tw.add(knob);
+  // 굴뚝 + 연기 (뒤쪽)
+  part(0.8, 2.0, 0.8, MATS.stoneChim, -W * 0.3, topY + rh * 0.55, -fz * 0.4, g, { out: true, shadow: true });
+  blob(g, 0.58, 0.2, 0.58, -W * 0.3, topY + rh * 0.55 + 1.05, -fz * 0.4); addSmoke(g, -W * 0.3, topY + rh * 0.55 + 1.1, -fz * 0.4);
+  // 앞 데크 + 계단 + 문 옆 랜턴
+  part(W - 0.4, base, 1.5, trim, 0, base / 2, fz + 0.75, g, { out: true, shadow: true }); blob(g, 0.5, 0.06, 0.4, -W / 2 + 0.8, base, fz + 1.1);
+  part(2.6, base / 2, 0.5, MATS.stoneStep, 0, base / 4, fz + 1.75, g, { out: true });
+  const lanM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(2.0) });
+  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), lanM); l.position.set(s * 1.25, base + 2.0, fz + 0.25); g.add(l); glow(g, s * 1.25, base + 2.0, fz + 0.5, 2.0, 0.9); }
+  // 문 앞 소품: 나무 상자 · 통
+  part(0.8, 0.6, 0.6, trim, W / 2 + 0.8, 0.3, fz + 0.4, g, { out: true, shadow: true }); blob(g, 0.42, 0.08, 0.32, W / 2 + 0.8, 0.61, fz + 0.4);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 14), MATS.log); bar.position.set(-W / 2 - 0.6, 0.4, fz + 0.3); bar.castShadow = true; g.add(bar); blob(g, 0.34, 0.08, 0.34, -W / 2 - 0.6, 0.8, fz + 0.3);
+  const pl = new THREE.PointLight(0xffa04a, 10, 11, 2); pl.position.set(0, 2.4, fz + 1.8); g.add(pl);
+  HOUSES.push({ x, z, phi, w: W, d: D, base, h }); COLLIDERS.push({ x, z, r: W * 0.58 });
+  const dist = fz + 2.1; g.userData.front = [x + Math.sin(phi) * dist, z + Math.cos(phi) * dist];
+  return g;
+}
+const hC = recipeShop(16, 5.2);   // 상점: 광장 동쪽 (맨 오른쪽 집과 자리 교환, 옆집과 간격을 두려고 입구 쪽으로)
+const hD = cabinHouse(...ringPos(304));                     // 통나무 오두막
+const hShop = house(...ringPos(340), 0xd9b27a, undefined, { w: 6.2, d: 4.8, sign: '상점', shutter: 0xb5483d });
+const hTea = house(...ringPos(200), 0xdcb878, undefined, { w: 5.8, d: 4.8, shutter: 0x2f5a7a });
 // 겨울 마을 GLB (assets/world): 집은 기존 위치·방향·충돌·문 앞 지점 그대로 두고 모양만 snow_cottage로 교체 (조명·글로우·상점 간판은 유지)
 const WPN = ['snow_cottage', 'banner_lamp', 'plaza_tree', 'snow_fence'], WPT = {};
 for (const n of WPN) WPT[n] = await makeWinterProp(n);
@@ -564,7 +639,7 @@ const wp = n => WPT[n].clone(true);
 // 길: 회보라 돌바닥 (입구 → 중앙 광장의 메인 길 + 광장 → 각 집 문 앞). 광장이 노점을 한 바퀴 도는 순환 동선
 const trail = pathRibbon;
 trail([[0, 33], [0, 25], [0.8, 17], [0, 9.5]], 3.0);                                           // 입구 → 광장 (곧게: 들어오자마자 노점이 정면)
-for (const h of [hA, hB, hC, hD, hShop, hTea]) { const f = h.userData.front, dx = f[0] - PLAZA.x, dz = f[1] - PLAZA.z, l = Math.hypot(dx, dz); trail([[PLAZA.x + dx / l * 9.5, PLAZA.z + dz / l * 9.5], [PLAZA.x + dx * 0.72 + dz / l * 1.2, PLAZA.z + dz * 0.72 - dx / l * 1.2], f], 2.0); }
+for (const h of [hA, hB, hC, hD, hE, hShop, hTea]) { const f = h.userData.front, dx = f[0] - PLAZA.x, dz = f[1] - PLAZA.z, l = Math.hypot(dx, dz); trail([[PLAZA.x + dx / l * 9.5, PLAZA.z + dz / l * 9.5], [PLAZA.x + dx * 0.72 + dz / l * 1.2, PLAZA.z + dz * 0.72 - dx / l * 1.2], f], 2.0); }
 
 const STREAMPTS = [];                                   // 개울(물 표현)은 쓰지 않음: 평지 중심
 
@@ -581,12 +656,12 @@ const STREAMPTS = [];                                   // 개울(물 표현)은
     P.setY(i, amp * (0.1 + 0.14 * (Math.sin(x * 0.21 + 1.3) * Math.cos(z * 0.17) + 0.6 * Math.sin(x * 0.47 + z * 0.39) + 0.3 * Math.sin(z * 0.83 - x * 0.31))));
   }
   g.computeVertexNormals();
-  const bump = new THREE.Mesh(g, mat(0xffffff, { map: snowBase.share(110 / SNOW_TILE, 110 / SNOW_TILE, 1.25, 1.25) }));   // 오프셋으로 바깥 땅과 무늬를 맞춤 bump.receiveShadow = true; bump.userData.noOutline = true; scene.add(bump);
+  const bump = new THREE.Mesh(g, mat(0xffffff, { map: snowBase.share(110 / SNOW_TILE, 110 / SNOW_TILE, 0.75, 0.75) }));   // 오프셋으로 바깥 땅과 무늬를 맞춤 bump.receiveShadow = true; bump.userData.noOutline = true; scene.add(bump);
   ground.position.y = -0.06;
 }
 
 // 소품/나무/눈사람/가로등/눈더미: Kenney Holiday Kit (village.js, decor.js)
-const village = await buildVillage({ wp, STALL, THREE, scene, mat, toonGrad, rng, R, PLAZA, HOUSES, COLLIDERS, ROADPTS, PATHS, STREAMPTS, catmull, ribbonGeo, glow, glowTex, addOutlines, box, skyGroup, HOUSE_FRONTS: [hA, hB, hC, hD, hShop, hTea].map(h => h.userData.front), PLAZA_R,
+const village = await buildVillage({ wp, STALL, THREE, scene, mat, toonGrad, rng, R, PLAZA, HOUSES, COLLIDERS, ROADPTS, PATHS, STREAMPTS, catmull, ribbonGeo, glow, glowTex, addOutlines, box, skyGroup, HOUSE_FRONTS: [hA, hB, hC, hD, hE, hShop, hTea].map(h => h.userData.front), PLAZA_R,
   extra: (v, c) => buildDecor(v, c) });
 
 // ---------- 붕어빵 노점 ----------
@@ -947,7 +1022,7 @@ window.__dbg = window.__dbg || {}; window.__dbg.THREE = THREE; window.__dbg.play
 // 마을 주민 5명 (손님 자리의 꼬마 포함 총 6명 + 플레이어): 집 앞/광장에 배치, 각자 다른 대기 모션
 const NPC_LIST = [customer];
 // 주민 6명: kid=모모(양, 위 customer) · postman=루루(흰 유령) · grandma=북극곰 · cafe=토끼 · prankster=다람쥐 · popo=눈사람
-const NPC_SPOTS = { grandma: [-6.4, 1.6], postman: [6.0, 1.8], cafe: [-4.6, 6.2], prankster: [5.0, -5.4], popo: [3.4, 7.2] };   // 모두 광장 둘레 (중앙은 붕어빵 노점)
+const NPC_SPOTS = { grandma: [-6.4, 1.6], postman: [6.0, 1.8], cafe: [-3.8, 6.6], prankster: [3.6, -6.4], popo: [3.4, 7.2] };   // 모두 광장 둘레 (중앙은 붕어빵 노점)
 for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const n = CH.npc(id); n.position.set(x, 0, z);
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);

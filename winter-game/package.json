@@ -28,6 +28,7 @@
       "assets/fonts/*.ttf",
       "assets/sky/*.png",
       "assets/backdrop/*.png",
+      "assets/kenney/**/*",
       "electron-main.js",
       "vendor/**/*",
       "package.json"
