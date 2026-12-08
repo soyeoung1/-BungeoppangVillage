@@ -73,7 +73,7 @@ button.btn,#c-yes,#c-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110p
 #shop::before{content:"";position:absolute;inset:0;background:rgba(40,18,70,.3)}
 #shop[hidden]{display:none}
 #msg{z-index:40}
-#shop-stage{position:absolute;left:50%;top:50%;width:1448px;height:1086px;transform:translate(-50%,-50%);zoom:var(--s,1)}
+#shop-stage{position:absolute;left:50%;top:50%;width:1448px;height:1086px;transform:translate(-50%,-50%) scale(var(--s,1));will-change:transform}/* zoom 대신 원래 크기로 그린 뒤 통째로 축소 → 9조각 이미지 이음새(선)가 안 생김 */
 #shop-stage>*,.sh-card>*{position:absolute;box-sizing:border-box;margin:0;padding:0}
 #shop button{border:0;background:none;font-family:inherit;cursor:inherit}
 .sh-panel{left:105px;top:105px;width:1225px;height:945px;border-image:url(assets/ui/panel_horizontal_plain.png) 70 140 100 140 fill/70px 140px 100px 140px stretch;background:linear-gradient(#FDE4BE,#FDE4BE) 30px 30px/calc(100% - 60px) calc(100% - 60px) no-repeat}/* 밑에 같은 색을 깔아 조각 이음새(격자 선)가 안 보이게 */
