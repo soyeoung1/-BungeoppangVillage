@@ -807,7 +807,7 @@ centers.forEach(([cx,rz],k)=>{
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=2.0;
 });
 const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.012,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.03,bevelOffset:-0.03,bevelSegments:6,curveSegments:24});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
-const batterStd=()=>{const m=new THREE.MeshStandardMaterial({color:0xf2c86e,emissive:0x40280c,roughness:0.92,metalness:0});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
+const batterStd=()=>{const m=new THREE.MeshStandardMaterial({color:0x7a5a2e,emissive:0xd4972f,roughness:0.55,metalness:0});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
 function makePourMat(){
  const m=batterStd(),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
@@ -2109,7 +2109,7 @@ function tick() {
   for (const s of slots) {
     const baking = menu === 'fish' && !s.open && (s.state === 'ready' || s.state === 'cooking');
     if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (s.kind === 'hotteok' && was < 1 && s.d[k] >= 1) sparkle(s); }   // 붕어빵은 아래 황금 시간 반짝임으로 대신   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
-    if (s.state === 'ready' && s.group) { const c0 = cookColor(0), c = cookColor(s.d[0]); s.group.children[0].material.color.copy(batterMaterial.color).multiply(c.set(c.r / c0.r, c.g / c0.g, c.b / c0.b)); }   // 반죽 색에서 시작해 같은 비율로 구운 색으로
+    if (s.state === 'ready' && s.group) { const c0 = cookColor(0), c = cookColor(s.d[0]); const m = s.group.children[0].material; c.set(c.r / c0.r, c.g / c0.g, c.b / c0.b); m.color.copy(batterMaterial.color).multiply(c); m.emissive.copy(batterMaterial.emissive).multiply(c); }   // 반죽 색에서 시작해 같은 비율로 구운 색으로
     if (s.state === 'cooking') {
       const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
