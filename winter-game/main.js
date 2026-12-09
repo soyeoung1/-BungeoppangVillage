@@ -2513,4 +2513,4 @@ function tick() {
 }
 tick();
 ui = 'title';   // 처음엔 타이틀 화면: '게임 시작'을 눌러야 움직이고 안내가 뜬다
-$('ti-start').onclick = () => { sfx.click(); $('title').hidden = true; ui = null; say('E를 눌러 NPC에게 말을 걸어보자', 5); };
+$('ti-start').onclick = () => { sfx.click(); $('title').hidden = true; ui = null; if (phase !== 'COOKING_TUTORIAL') say('E를 눌러 NPC에게 말을 걸어보자', 5); };   // 튜토리얼 중엔 위 민수 안내창만
