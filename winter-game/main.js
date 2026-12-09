@@ -857,7 +857,7 @@ function grainMat(base, specks, n, rough) {
 const lumpy = (g, amt, f = 9) => { const p = g.attributes.position, v = new THREE.Vector3();   // 위치 기반 잡음이라 이음새가 벌어지지 않음
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + amt * (Math.sin(v.x * f * 7.1 + v.z * f * 3.3) * Math.cos(v.z * f * 6.7 - v.y * f * 4.1) + 0.5 * Math.sin((v.x + v.z) * f * 13.7)); if (v.y > 1e-4) v.y *= k; v.x *= 1 + (k - 1) * 0.4; v.z *= 1 + (k - 1) * 0.4; p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); return g; };
-const steelM = steel, pasteM = grainMat('#5c1a1e', ['#7d2a26', '#43101a', '#8e3a2e', '#2e0a10'], 900, 0.32);   // 촉촉한 팥소 (알갱이 + 윤기)
+const steelM = steel, pasteM = grainMat('#5c1a1e', ['#7d2a26', '#43101a', '#8e3a2e', '#2e0a10'], 900, 0.72);   // 팥소 (알갱이, 은은한 윤기)
 function makeSpoon(withPaste, pm = pasteM) {
   const g = new THREE.Group();
   cartPart(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 8), steelM, 0, 0, -0.23, g).rotation.x = Math.PI / 2;
@@ -867,7 +867,7 @@ function makeSpoon(withPaste, pm = pasteM) {
 }
 const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); beanBowl.scale.setScalar(0.8); fishKit.add(beanBowl);   // 소스통 크기 80%
 cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, beanBowl);
-const mound = cartPart(lumpy(new THREE.SphereGeometry(0.29, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0.12), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
+const mound = cartPart(lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
 const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; fishKit.add(activeSpoon);
 const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
