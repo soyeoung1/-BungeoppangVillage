@@ -2139,7 +2139,7 @@ function tick() {
     if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (s.kind === 'hotteok' && was < 1 && s.d[k] >= 1) sparkle(s); }   // 붕어빵은 아래 황금 시간 반짝임으로 대신   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
     if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(cookColor(s.d[0]));
     if (s.state === 'cooking') {
-      const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0;
+      const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.15) emitSmoke(s, dt);
