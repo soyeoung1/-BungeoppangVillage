@@ -1717,7 +1717,7 @@ addEventListener('mouseup', e => {
   } else if (d.kind === 'fish') {   // 다 구운 붕어빵을 선반 위에서 놓으면 선반으로 옮겨진다
     const s = carrySlot; carrySlot = null; s.carry = false;
     ray.setFromCamera(mouse, camera);
-    const fail = slotQ(s) <= 0.25;   // 실패작은 클릭만 해도 버림
+    const fail = slotQ(s) <= 0.25;   // 실패작은 클릭만 해도 진열대로
     if ((!d.moved && fail) || ray.intersectObject(shelfHit, false).length) takeOut(s); else if (s.group) s.group.position.set(s.x, s.group.position.y, s.z);
   } else if (d.kind === 'shelf') {
     ray.setFromCamera(mouse, camera);
@@ -2087,7 +2087,6 @@ function takeOut(s) {
   if (s.state !== 'cooking') return;
   const q = slotQ(s);
   const f = s.kind === 'hotteok' ? 'hotteok' : s.flavor || 'red';
-  if (q <= 0.25) { setSlotState(s, 'empty'); sfx.burnt(); say(`실패한 ${snackName(f)}은 버렸어요`, 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
   tray.push(q); trayF.push(f); trayB.push([s.d[0], s.d[1]]);
   setSlotState(s, 'empty');
   if (q > 0.25) sfx.take(); else sfx.burnt();
