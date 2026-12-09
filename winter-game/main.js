@@ -791,7 +791,7 @@ function cartSign(text,w,h,x,y,z) {
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
   return cartPart(new THREE.PlaneGeometry(w,h),mat(0xffffff,{map,emissive:0x33200c,emissiveMap:map}),x,y,z);
 }
-cartSign('옛날 붕어빵',2.2,0.55,0,0.69,0.871);
+cartSign('원조 붕어빵',2.2,0.55,0,0.69,0.871);
 addSmoke(cart,0.9,4.2,-0.3);
 const MOLD_Y=1.08, mold=new THREE.Group();
 mold.position.set(STALL.x,MOLD_Y,STALL.z);scene.add(mold);
