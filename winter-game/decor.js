@@ -150,7 +150,7 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 전망 언덕 노점 주변: 전구줄·양말·화환·장식을 달아 따뜻하게 ─────────
   {
-    for (const s of [-1, 1]) { if (has('lantern-hanging')) R(0, 1); glow(scene, s * 2.58, 2.65, (ctx.STALL.z + 1.2), 1.5, 0.35); }   // 기둥 등불 빛 (예전 매단 등불이 쓰던 난수는 그대로 소비 → 다른 배치 유지)
+    for (const s of [-1, 1]) { if (has('lantern-hanging')) R(0, 1); glow(scene, s * 2.42, 2.45, (ctx.STALL.z + 1.35), 1.6, 0.4); }   // 양쪽 빨간 등 빛 (예전 매단 등불이 쓰던 난수는 그대로 소비 → 다른 배치 유지)
     for (const n of ['snowflake-a', 'snowflake-b', 'snowflake-c', 'snowflake-b']) if (has(n)) R(0, 1);
     // 카운터 위
     const cy = 1.08;

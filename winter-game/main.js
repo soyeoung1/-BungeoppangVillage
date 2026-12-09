@@ -681,61 +681,60 @@ function cartPart(geometry, material, x, y, z, parent = cart) {
 const steel = new THREE.MeshStandardMaterial({color:0xa89f91, roughness:0.52, metalness:0.15});
 const rubber = mat(0x3e3632);
 function panel(w,h,d,m,x,y,z) { return cartPart(new THREE.BoxGeometry(w,h,d),m,x,y,z); }
-// 나무 노점: 눈 덮인 지붕 + 지붕 위 큰 붕어빵 + 전구줄 + 리본·종 + 물결 차양 + 기둥 등불·목도리
-const woodD=MATS.timber, woodL=MATS.timberLight, snowM=mat(0xf7f8ff), redM=mat(0xc8443a), creamM=mat(0xfbe9cc,{side:THREE.DoubleSide}), redC=mat(0xc8443a,{side:THREE.DoubleSide}), goldM=mat(0xf2b437);
-panel(4.95,0.99,1.72,woodL,0,0.495,0);
-panel(5.05,0.12,1.82,woodD,0,0.06,0);
-panel(5.12,0.09,2.36,snowM,0,1.035,0);
-panel(5.12,0.1,0.08,woodD,0,0.94,1.15);
-for(const x of [-2.42,2.42]){ for(const z of [-2.30,1.12]) panel(0.2,3.6,0.2,woodD,x,1.8,z); panel(0.06,0.9,3.42,woodL,x,0.45,-0.59); }
-// 지붕: 나무 판 + 눈 이불 + 앞쪽으로 흘러내린 눈 덩이
-panel(5.7,0.14,4.1,MATS.roof,0,3.62,-0.6);
-panel(5.7,0.44,0.16,woodD,0,3.44,1.45);
-panel(5.8,0.16,4.2,snowM,0,3.76,-0.6);
-const snowBall=new THREE.SphereGeometry(1,14,10);
-for(let i=0;i<13;i++){const x=-2.85+i*0.475,b=cartPart(snowBall,snowM,x,3.8+0.04*Math.sin(i*2.1),1.42);b.scale.set(0.34,0.2+0.05*((i*7)%3)/2,0.3);}
-// 물결 차양 (빨강·크림 번갈아, 무늬 없음)
-const VW=5.6/8,valShape=new THREE.Shape();
-valShape.moveTo(-VW/2,0);valShape.lineTo(VW/2,0);valShape.lineTo(VW/2,-0.42);valShape.quadraticCurveTo(0,-0.66,-VW/2,-0.42);valShape.closePath();
-const valGeo=new THREE.ShapeGeometry(valShape,12);
-for(let i=0;i<8;i++) cartPart(valGeo,i%2?redC:creamM,-2.8+VW*(i+0.5),3.24,1.54);
-// 전구줄: 처마 앞에서 늘어진 줄 + 따뜻한 전구
-for(let k=0;k<4;k++){
- const x0=-2.8+k*1.4,pts=[];for(let j=0;j<=8;j++){const t=j/8;pts.push(new THREE.Vector3(x0+t*1.4,3.66-0.16*Math.sin(t*Math.PI),1.56));}
- cartPart(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,0.012,5),rubber,0,0,0);
- for(const t of [0.25,0.75]) cartPart(new THREE.SphereGeometry(0.085,12,8),MATS.glassWarm,x0+t*1.4,3.56-0.16*Math.sin(t*Math.PI),1.58);
+// 붕어빵 포차 (assets/stall/*.png 투명 에셋 + 기본 도형): 눈 쌓인 줄무늬 천막, 가운데 간판·붕어빵, 양쪽 빨간 등, 기둥에 이어진 비닐막, 천막 아래 전구줄, 바퀴 2개
+const redM=mat(0xc8443a), woodM2=mat(0x8a5a35), creamTop=mat(0xf6efe2), snowM=mat(0xf7f8ff), poleM=mat(0x9a948c), hubM=mat(0xe8cf9e);
+const stallTex=f=>{const t=new THREE.TextureLoader().load('assets/stall/'+f);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
+function stallPlane(map,w,h,x,y,z,{glow=0,opacity=1,ry=0}={}) {   // 투명 PNG 평면: 장면 조명을 받는 툰 재질(따로 놀지 않게), 등·전구는 스스로 빛남
+  const m=mat(0xffffff,{map,transparent:true,alphaTest:0.04,opacity,side:THREE.DoubleSide,depthWrite:opacity>=1,...(glow?{emissive:0xffffff,emissiveMap:map,emissiveIntensity:glow}:{})});
+  const p=cartPart(new THREE.PlaneGeometry(w,h),m,x,y,z);p.castShadow=false;p.rotation.y=ry;return p;
 }
-// 리본 + 종 (처마 가운데)
-{const g=new THREE.Group();g.position.set(0,3.42,1.6);cart.add(g);
- for(const s of [-1,1]){const l=cartPart(new THREE.SphereGeometry(1,14,10),redM,s*0.2,0.05,0,g);l.scale.set(0.22,0.13,0.07);l.rotation.z=s*0.35;
-  const t=cartPart(new THREE.BoxGeometry(0.1,0.32,0.03),redM,s*0.12,-0.2,0,g);t.rotation.z=s*0.4;}
- cartPart(new THREE.SphereGeometry(0.07,10,8),redM,0,0.05,0.04,g);
- const bell=cartPart(new THREE.LatheGeometry([[0,0.2],[0.06,0.19],[0.09,0.12],[0.11,0.02],[0.15,-0.06],[0,-0.06]].map(([x,y])=>new THREE.Vector2(x,y)),20),goldM,0,-0.2,0.06,g);bell.scale.setScalar(1.1);
- cartPart(new THREE.SphereGeometry(0.035,8,6),goldM,0,-0.29,0.06,g);}
-// 앞 기둥: 등불 + 빨간 목도리(흰 방울)
-for(const s of [-1,1]){
- const x=s*2.62,g=new THREE.Group();g.position.set(x,2.45,1.12);g.scale.setScalar(1.35);cart.add(g);
- cartPart(new THREE.BoxGeometry(0.22,0.05,0.06),woodD,-s*0.1,0.42,0,g);
- cartPart(new THREE.CylinderGeometry(0.12,0.14,0.06,12),woodD,0,0.39,0,g);
- cartPart(new THREE.CylinderGeometry(0.15,0.15,0.34,12),MATS.glassWarm,0,0.18,0,g);
- cartPart(new THREE.ConeGeometry(0.2,0.16,12),woodD,0,0.44,0,g);
- const cap=cartPart(snowBall,snowM,0,0.52,0,g);cap.scale.set(0.17,0.07,0.17);
- cartPart(new THREE.CylinderGeometry(0.14,0.12,0.05,12),woodD,0,-0.02,0,g);
- cartPart(new THREE.TorusGeometry(0.14,0.06,8,16),redM,s*0.16,-0.55,0,g).rotation.x=Math.PI/2;
- const tail=cartPart(new THREE.BoxGeometry(0.14,0.42,0.05),redM,s*0.2,-0.78,0.12,g);tail.rotation.z=s*0.15;
- cartPart(new THREE.SphereGeometry(0.1,10,8),snowM,s*0.24,-1.03,0.13,g);
+// 본체: 빨간 몸통 + 원목 테두리 + 크림색 작업대
+panel(4.95,0.66,1.72,redM,0,0.69,0);
+panel(5.05,0.08,1.8,woodM2,0,0.36,0);
+panel(5.05,0.08,1.8,woodM2,0,1.0,0);
+panel(5.12,0.09,2.36,creamTop,0,1.035,0);
+for(const x of [-2.42,2.42]) panel(0.05,0.66,3.3,redM,x,0.69,-0.61);
+// 바퀴 2개 (앞면)
+for(const x of [-1.75,1.75]){
+  const w=cartPart(new THREE.CylinderGeometry(0.34,0.34,0.14,20),rubber,x,0.34,0.93);w.rotation.x=Math.PI/2;
+  const h=cartPart(new THREE.CylinderGeometry(0.2,0.2,0.16,16),hubM,x,0.34,0.93);h.rotation.x=Math.PI/2;
+  const c=cartPart(new THREE.CylinderGeometry(0.06,0.06,0.18,10),woodM2,x,0.34,0.93);c.rotation.x=Math.PI/2;
 }
+// 지지대: 네 모서리 원기둥
+for(const x of [-2.42,2.42]) for(const z of [-2.30,1.12]) cartPart(new THREE.CylinderGeometry(0.06,0.06,3.4,10),poleM,x,1.75,z);
+// 지붕: 위에서 봐도 비지 않게 빨간 판 + 눈 이불 (앞 천막 그림 뒤)
+panel(5.9,0.12,3.9,redM,0,3.52,-0.55);
+panel(5.95,0.14,3.95,snowM,0,3.64,-0.55);
+// 천막 (앞, 살짝 앞으로 기울임)
+const awning=stallPlane(stallTex('01_awning_snow_stripes.png'),6.2,6.2*334/1388,0,3.35,1.5);awning.rotation.x=-0.12;
+// 가운데 간판 + '붕어빵 포차' + 위 붕어빵
+{
+  const c=document.createElement('canvas');c.width=674;c.height=301;const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  const im=new Image();im.onload=()=>{const g=c.getContext('2d');g.drawImage(im,0,0);g.fillStyle='#5a3318';g.font='bold 88px "NPS","Malgun Gothic",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('붕어빵 포차',337,196,500);map.needsUpdate=true;};
+  im.src='assets/stall/02_blank_signboard.png';
+  stallPlane(map,2.3,2.3*301/674,0,3.98,1.66);
+  stallPlane(stallTex('07_taiyaki_icon.png'),0.62,0.62*162/236,0,4.22,1.68);
+}
+// 천막 아래 전구줄 (두 줄 이어서)
+const lightsTex=stallTex('06_string_lights.png');
+for(const x of [-1.25,1.25]) stallPlane(lightsTex,2.5,2.5*162/587,x,2.55,1.4,{glow:0.55});
+// 양쪽 빨간 등 (앞 기둥)
+const lanternTex=stallTex('03_lantern.png');
+for(const s of [-1,1]) stallPlane(lanternTex,0.6,0.6*315/235,s*2.42,2.45,1.24,{glow:0.7});
+// 투명 비닐막: 앞 기둥에서 바깥으로
+stallPlane(stallTex('04_vinyl_curtain_left.png'),1.25,1.25*573/320,-3.0,1.15,1.14,{opacity:0.92});
+stallPlane(stallTex('05_vinyl_curtain_right.png'),1.25,1.25*572/317,3.0,1.15,1.14,{opacity:0.92});
 function cartSign(text,w,h,x,y,z) {
   const c=document.createElement('canvas');c.width=768;c.height=192;
-  const pen=c.getContext('2d');pen.fillStyle='#c8443a';pen.fillRect(0,0,768,192);
-  pen.fillStyle='#fbeccf';pen.beginPath();pen.roundRect(22,22,724,148,40);pen.fill();
-  pen.strokeStyle='#c8443a';pen.lineWidth=4;pen.setLineDash([14,10]);pen.beginPath();pen.roundRect(36,36,696,120,30);pen.stroke();
+  const pen=c.getContext('2d');pen.fillStyle='#8a5a35';pen.beginPath();pen.roundRect(0,0,768,192,26);pen.fill();
+  pen.fillStyle='#f6e2b8';pen.beginPath();pen.roundRect(16,16,736,160,18);pen.fill();
+  pen.fillStyle='#b98a55';for(const [cx,cy] of [[44,96],[724,96]]){pen.beginPath();pen.arc(cx,cy,9,0,7);pen.fill();}
   pen.fillStyle='#4a2a18';pen.font='bold 92px "NPS","Malgun Gothic",sans-serif';pen.textAlign='center';pen.textBaseline='middle';pen.fillText(text,384,101,600);
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
   return cartPart(new THREE.PlaneGeometry(w,h),mat(0xffffff,{map,emissive:0x33200c,emissiveMap:map}),x,y,z);
 }
-cartSign('옛날 붕어빵',2.3,0.58,0,0.55,0.871);
-addSmoke(cart,0.9,4.0,0.6);
+cartSign('옛날 붕어빵',2.2,0.55,0,0.69,0.871);
+addSmoke(cart,0.9,3.8,0.6);
 const MOLD_Y=1.08, mold=new THREE.Group();
 mold.position.set(STALL.x,MOLD_Y,STALL.z);scene.add(mold);
 const slots=[],hitMat=new THREE.MeshBasicMaterial({visible:false});
@@ -773,14 +772,6 @@ const fishSilhouette=new THREE.Shape();
  q(0.31,0.08,0.28,0);q(0.31,-0.08,0.335,-0.15);                  // 꼬리 가운데 홈 → 아래쪽 끝
  q(0.27,-0.15,0.2,-0.08);
  fs.splineThru([V(0.12,-0.17),V(0,-0.215),V(-0.13,-0.21),V(-0.25,-0.16),V(-0.32,-0.08),V(-0.335,-0.02)]);   // 배 → 턱
-}
-{ // 지붕 위 큰 붕어빵 간판 (틀과 같은 윤곽) + 눈
- const g=new THREE.Group();g.position.set(0,4.45,0.9);g.scale.setScalar(2.9);cart.add(g);
- const geo=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.05,bevelEnabled:true,bevelThickness:0.04,bevelSize:0.03,bevelSegments:4,curveSegments:24});geo.translate(0,0,-0.025);
- cartPart(geo,mat(0xf7c55e),0,0,0,g);
- cartPart(new THREE.SphereGeometry(0.025,10,8),mat(0x3a2412),-0.2,0.06,0.075,g);
- for(const x of [0.0,0.07,0.14]){const r=cartPart(new THREE.TorusGeometry(0.09,0.008,6,16,Math.PI*0.8),mat(0xc9822e),x,0,0.07,g);r.rotation.z=Math.PI*0.6;}
- const sn=cartPart(new THREE.SphereGeometry(1,14,10),snowM,-0.02,0.21,0,g);sn.scale.set(0.2,0.05,0.09);
 }
 // 은색 원형 철판 둘레에 검은 주철 물고기 틀 4개를 방사형으로 (머리=바깥, 꼬리=가운데 쪽). 앞(+z, 플레이어 정면: 머리가 나를 향함)·오른쪽·뒤·왼쪽
 const R0=0.6,ANGS=[Math.PI/2,0,-Math.PI/2,Math.PI];
