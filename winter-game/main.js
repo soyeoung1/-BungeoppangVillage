@@ -41,6 +41,7 @@ const cavityPass = new ShaderPass({
     float lin(float d){ return near*far/(far-(far-near)*d); }
     void main(){
       vec4 base = texture2D(tDiffuse, vUv); float d0 = texture2D(tDepth, vUv).x;
+      base.rgb = vec3(base.r >= 0.0 ? min(base.r, 16.0) : 0.0, base.g >= 0.0 ? min(base.g, 16.0) : 0.0, base.b >= 0.0 ? min(base.b, 16.0) : 0.0);   // NaN/무한대 픽셀 제거: 블룸이 번지게 해 화면 전체가 검게 깜빡이는 것 방지
       if (d0 >= 0.9999) { gl_FragColor = base; return; }
       float z0 = lin(d0), Rw = 0.2, rpx = clamp(Rw*proj/z0, 1.0, 5.0), acc = 0.0, cnt = 0.0;
       for (int i = 0; i < 4; i++) {
@@ -913,7 +914,7 @@ const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned'], onGrill = 
 const GREEN = { bake: [0.8, 1.25], press: [0.55, 0.85] }, RING_C = [new THREE.Color(0xfff1c0), new THREE.Color(0x4fd65a), new THREE.Color(0xe8503a)];   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
 const cakes = []; let dragCake = null, pressOn = null, pressDrag = false;
-const sugarPile = lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18), ringGeo = new THREE.RingGeometry(0.3, 0.345, 64, 1, Math.PI / 2); ringGeo.rotateX(-Math.PI / 2);   // 반죽 위 소복한 설탕 더미 / 타이밍 고리(위에서부터 차오름)
+const sugarPile = fixNormals(lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18)), ringGeo = new THREE.RingGeometry(0.3, 0.345, 64, 1, Math.PI / 2); ringGeo.rotateX(-Math.PI / 2);   // 반죽 위 소복한 설탕 더미 / 타이밍 고리(위에서부터 차오름)
 function setCake(c, st) { c.state = st; c.pop = 1; c.sugar.visible = st === 'dough_filled'; }
 function newCake() {
   const g = makeHotteok(), sugar = new THREE.Mesh(sugarPile, sugarM); sugar.scale.y = 0.6; sugar.visible = false; g.add(sugar);
@@ -1219,7 +1220,7 @@ function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (�
   const g = new THREE.Group(), m = hotMat;
   const geo = hotGeo.clone(), p = geo.attributes.position, A = [0.03, 0.012, 0.012, 0.006].map(v => v * (0.6 + Math.random() * 0.8));
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), th = Math.atan2(z, x), r = 1 + A[0] * Math.cos(2 * th) + A[1] * Math.cos(3 * th) + A[2] * Math.cos(5 * th) + A[3] * Math.cos(7 * th); p.setX(i, x * r); p.setZ(i, z * r); }   // cos만 써서 z 대칭 → 뒤집은 아래쪽과 테두리가 딱 맞음
-  geo.computeVertexNormals();
+  geo.computeVertexNormals(); fixNormals(geo);   // 꼭대기 꼭짓점 법선이 0이 되어 검은 깜빡임을 내지 않게
   const inner = new THREE.Group(); inner.rotation.y = Math.random() * Math.PI * 2; g.add(inner);
   const a = new THREE.Mesh(geo, m()), b = new THREE.Mesh(geo, m());
   a.scale.y = b.scale.y = 0.22; a.rotation.x = Math.PI; a.castShadow = b.castShadow = true; inner.add(a, b);
@@ -1386,7 +1387,11 @@ addOutlines(scene);
     if (o.isInstancedMesh) e.instanceMatrix = o.instanceMatrix;
     e.userData.isOutline = e.userData.noOutline = true; e.castShadow = e.receiveShadow = false; o.add(e);
   }
+  // 길이 0인 법선(겹친 꼭짓점)은 조명 계산에서 NaN → 검은 깜빡임의 원인이라 위쪽(0,1,0)으로 바꿔 둔다
+  const fixed = new Set(); scene.traverse(o => { const g = o.geometry; if (!g || fixed.has(g)) return; fixed.add(g); fixNormals(g); });
 }
+function fixNormals(g) { const n = g.attributes.normal; if (!n) return g;
+  for (let i = 0; i < n.count; i++) { const x = n.getX(i), y = n.getY(i), z = n.getZ(i); if (!(x * x + y * y + z * z > 1e-8)) { n.setXYZ(i, 0, 1, 0); n.needsUpdate = true; } } return g; }
 
 // ---------- 눈 ----------
 const SN = 300;                                   // 눈은 적게, 가볍게
