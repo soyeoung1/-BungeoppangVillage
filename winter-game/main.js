@@ -1175,10 +1175,20 @@ const fishSkin = (() => {
     }; im.src = `assets/fish/${f}.png`;
   });
   return t;
-})(), FISH_SKIN_MIX = 0.6;   // 그림을 입히는 정도 (0: 모델 색만, 1: 그림만)
+})(), FISH_SKIN_MIX = 0.6;
+const fishTop = (() => {   // 위에서 본 잘 구운 붕어빵 사진(꼬리 위·머리 아래): 주황 부분만 잘라 겉면에 씌운다
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const im = new Image(); im.onload = () => {
+    const tc = document.createElement('canvas'); tc.width = im.width; tc.height = im.height; const tx = tc.getContext('2d'); tx.drawImage(im, 0, 0);
+    const d = tx.getImageData(0, 0, im.width, im.height).data; let x0 = im.width, y0 = im.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) { const i = (y * im.width + x) * 4; if (d[i] - d[i + 2] > 80) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    const c = cv.getContext('2d'); c.fillStyle = '#ee8a2c'; c.fillRect(0, 0, 512, 512); c.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, 512, 512); t.needsUpdate = true;
+  }; im.src = 'assets/fish/top_golden.webp';
+  return t;
+})();   // 그림을 입히는 정도 (0: 모델 색만, 1: 그림만)
 function fishMat(geo) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0, sheen: 0.2, sheenColor: new THREE.Color(0xfff0c8), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
-  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char }, uSkin: { value: fishSkin }, uSkinMix: { value: FISH_SKIN_MIX } };
+  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char }, uSkin: { value: fishSkin }, uSkinMix: { value: FISH_SKIN_MIX }, uTop: { value: fishTop } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -1188,6 +1198,7 @@ uniform float uBake;
 uniform vec3 cBat, cGold, cCar, cEdge, cBurn, cLight, cChar;
 uniform sampler2D uSkin;
 uniform float uSkinMix;
+uniform sampler2D uTop;
 float gGold, gPatch;
 float fhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fhash(i), fhash(i + vec2(1, 0)), f.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), f.x), f.y); }
@@ -1207,20 +1218,23 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       vec3 sk = mix(texture2D(uSkin, su + vec2(0.0, 0.5)).rgb, texture2D(uSkin, su + vec2(0.5, 0.5)).rgb, smoothstep(0.15, 0.55, uBake));
       sk = mix(sk, texture2D(uSkin, su).rgb, smoothstep(0.55, 0.95, uBake));
       sk = mix(sk, texture2D(uSkin, su + vec2(0.5, 0.0)).rgb, smoothstep(1.1, 1.5, uBake));
-      col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix);   // 그림은 반죽 색 위에 오버레이로 씌운다
+      col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix * (1.0 - smoothstep(0.3, 0.9, uBake) * (1.0 - burn)));   // 덜 익었을 땐 단계별 그림 오버레이
+      vec3 top = texture2D(uTop, vec2(1.0 - vAlphaMapUv.y, vAlphaMapUv.x)).rgb;   // 위에서 본 사진 (꼬리=위, 등지느러미=왼쪽)
+      col = mix(col, mix(top, cBurn, burn * 0.7), smoothstep(0.3, 0.9, uBake));   // 익을수록 사진 색으로
+      col *= 1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(outgoingLight * 1.15, diffuseColor.rgb * vec3(0.42, 0.34, 0.26));   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
+      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.1, diffuseColor.rgb, 0.5), diffuseColor.rgb * vec3(0.5, 0.42, 0.34));   // 사진 자체 명암을 살리도록 조명은 절반만   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust9';
+  m.customProgramCacheKey = () => 'fishCrust10';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
 function makeFish() {
   const g = new THREE.Group();
-  if (!fishGeo) fishGeo = buildFishHalf();
+  if (!fishGeo) fishGeo = buildFishHalf(true);   // 무늬는 사진으로 (양각과 겹치지 않게)
   const mk = () => { const h = new THREE.Mesh(fishGeo, fishMat(fishGeo)); h.castShadow = true; h.receiveShadow = false;   // 자기 그림자 줄무늬(검은 얼룩) 방지
     h.customDepthMaterial = fishGeo.userData.depth; h.customDistanceMaterial = fishGeo.userData.dist; h.userData.noOutline = true; return h; };
   const top = mk(), bot = mk();
