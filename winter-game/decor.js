@@ -63,20 +63,24 @@ export async function buildDecor(v, ctx) {
     const snow = new THREE.Mesh(ballGeo, snowMat); snow.scale.set(0.34, 0.07, 0.36); snow.position.y = 1.27; snow.userData.noOutline = true;
     g.add(box, flag, snow); g.traverse(o => { if (o.isMesh) o.userData.noOutline = true; }); g.userData.bridgeProp = true; COLLIDERS.push({ x, z, r: 0.3 }); return g;
   }
-  function fenceLine(x1, z1, x2, z2) {
-    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 1.1)), a = Math.atan2(z2 - z1, x2 - x1);
-    for (let i = 0, m = Math.ceil(len / 0.4); i <= m; i++) COLLIDERS.push({ x: x1 + (x2 - x1) * i / m, z: z1 + (z2 - z1) * i / m, r: 0.28 });   // 울타리를 따라 촘촘히 막음
-    if (has('cabin-fence')) {   // Kenney Holiday 키트 울타리 (모델 길이 1.1)
-      const S = 1.8, nn = Math.max(1, Math.round(len / (1.1 * S)));   // 크기 줄임 (높이 약 0.7)
-      for (let i = 0; i < nn; i++) {
-        const t = (i + 0.5) / nn, g = new THREE.Group(), m = kit['cabin-fence'].clone(true);
-        g.add(m);   // 키트 모델은 village.js에서 이미 가운데 정렬됨. 외곽선 없음
-        g.scale.set(len / nn / 1.1, S, S); g.position.set(x1 + (x2 - x1) * t, 0, z1 + (z2 - z1) * t); g.rotation.y = -a; scene.add(g);
-      }
-      return;
+  // 울타리: 직선 3D 목재 울타리 (기둥 약 1.7m 간격 + 가로대 2개 + 가로대 위 얇은 눈 + 기둥 위 둥근 눈 + 기둥 아래 쌓인 눈).
+  // 모든 울타리 조각을 모아 두었다가 마지막에 부위별 InstancedMesh 5개로 한 번에 그림
+  const FENCE = { post: [], rail: [], railSnow: [], cap: [], base: [] }, fdm = new THREE.Object3D();
+  function fenceLine(x1, z1, x2, z2, solid = true) {
+    const len = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(z2 - z1, x2 - x1);
+    if (solid) for (let i = 0, m = Math.ceil(len / 0.4); i <= m; i++) COLLIDERS.push({ x: x1 + (x2 - x1) * i / m, z: z1 + (z2 - z1) * i / m, r: 0.28 });   // 울타리를 따라 촘촘히 막음
+    const N = Math.max(1, Math.round(len / 1.7)), gap = len / N, ux = (x2 - x1) / len, uz = (z2 - z1) / len;
+    const put = (arr, d, y, sx, sy, sz) => { fdm.position.set(x1 + ux * d, y, z1 + uz * d); fdm.rotation.set(0, -a, 0); fdm.scale.set(sx, sy, sz); fdm.updateMatrix(); arr.push(fdm.matrix.clone()); };
+    for (let i = 0; i <= N; i++) { const d = i * gap; put(FENCE.post, d, 0.47, 0.17, 0.94, 0.17); put(FENCE.cap, d, 0.95, 0.13, 0.075, 0.13); put(FENCE.base, d, 0, 0.26, 0.09, 0.24); }
+    for (let i = 0; i < N; i++) for (const y of [0.36, 0.68]) { const d = (i + 0.5) * gap; put(FENCE.rail, d, y, gap - 0.12, 0.12, 0.07); put(FENCE.railSnow, d, y + 0.075, gap - 0.2, 0.035, 0.09); }
+  }
+  function buildFences() {
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    for (const [k, g, m] of [['post', box, mat(0xc0763c)], ['rail', box, mat(0xdc9554)], ['railSnow', box, snowMat], ['cap', ballGeo, snowMat], ['base', ballGeo, driftMat]]) {
+      const L = FENCE[k]; if (!L.length) continue;
+      const im = new THREE.InstancedMesh(g, m, L.length); L.forEach((mx, i) => im.setMatrixAt(i, mx));
+      im.castShadow = k !== 'base'; im.receiveShadow = true; im.userData.noOutline = true; scene.add(im);
     }
-    const nn = Math.max(1, Math.round(len / 2.5));                                   // snow_fence(GLB, 길이 2.5)
-    for (let i = 0; i < nn; i++) { const t = (i + 0.5) / nn, f = ctx.wp('snow_fence'); f.scale.setScalar(len / nn / 2.5); f.position.set(x1 + (x2 - x1) * t, 0, z1 + (z2 - z1) * t); f.rotation.y = -a; scene.add(f); }
   }
   const hang = (name, x, y, z, s, amp = 0.1, drop = 0) => {                 // 줄에 매달린 장식: 윗부분을 축으로 살랑살랑
     if (!has(name)) return null;
@@ -197,27 +201,9 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 개울 다리 (0,24) + 스폰(0,29) 첫인상: 양옆 작은 나무·눈더미·등불 ─────────
   {
-    // 입구 길 양옆 울타리: 곧은 길(x=0)과 평행한 직선 목재 울타리 (기둥 일정 간격 + 가로대 2개 + 기둥 위·아래 눈). 양 끝(입구·광장 쪽)은 열어 둠
+    // 입구 길 양옆 울타리: 곧은 길(x=0)과 평행한 직선 목재 울타리. 양 끝(입구·광장 쪽)은 열어 둠
     const EP = PATHS.find(P => P.wd >= 3);
-    if (EP) {
-      const Z1 = 12.6, Z2 = 31, N = Math.round((Z2 - Z1) / 1.7), GAP = (Z2 - Z1) / N, xs = [-1, 1].map(sd => sd * (EP.wd / 2 + 0.5));
-      const parts = [   // [모양, 재질, 개수, 배치(i,k) → [x,y,z,sx,sy,sz]]
-        [new THREE.BoxGeometry(1, 1, 1), mat(0xc0763c), (N + 1) * 2, (i, x) => [x, 0.47, Z1 + i * GAP, 0.17, 0.94, 0.17]],                          // 기둥
-        [new THREE.BoxGeometry(1, 1, 1), mat(0xdc9554), N * 4, (i, x, r) => [x, r ? 0.68 : 0.36, Z1 + (i + 0.5) * GAP, 0.07, 0.12, GAP - 0.12]],    // 가로대 2개
-        [new THREE.BoxGeometry(1, 1, 1), snowMat, N * 4, (i, x, r) => [x, (r ? 0.68 : 0.36) + 0.075, Z1 + (i + 0.5) * GAP, 0.09, 0.035, GAP - 0.2]],  // 가로대 위 얇은 눈
-        [ballGeo, snowMat, (N + 1) * 2, (i, x) => [x, 0.95, Z1 + i * GAP, 0.13, 0.075, 0.13]],                                                       // 기둥 위 둥근 눈
-        [ballGeo, driftMat, (N + 1) * 2, (i, x) => [x, 0.0, Z1 + i * GAP, 0.26, 0.09, 0.24]],                                                         // 기둥 아래 쌓인 눈
-      ], dm = new THREE.Object3D();
-      for (const [g, m, cnt, at] of parts) {
-        const im = new THREE.InstancedMesh(g, m, cnt); let k = 0;
-        for (const x of xs) for (let i = 0; i <= N; i++) for (const r of cnt > (N + 1) * 2 ? [0, 1] : [0]) {
-          if (cnt > (N + 1) * 2 && i === N) continue;
-          const [px, py, pz, sx, sy, sz] = at(i, x, r); dm.position.set(px, py, pz); dm.scale.set(sx, sy, sz); dm.updateMatrix(); im.setMatrixAt(k++, dm.matrix);
-        }
-        im.count = k; im.castShadow = m !== driftMat; im.receiveShadow = true; im.userData.noOutline = true; scene.add(im);
-      }
-      for (const x of xs) for (let i = 0, m = Math.ceil((Z2 - Z1) / 0.4); i <= m; i++) COLLIDERS.push({ x, z: Z1 + (Z2 - Z1) * i / m, r: 0.28 });   // 울타리를 따라 촘촘히 막음 (전과 같은 방식)
-    }
+    if (EP) for (const sd of [-1, 1]) fenceLine(sd * (EP.wd / 2 + 0.5), 12.6, sd * (EP.wd / 2 + 0.5), 31);
     // 한 쌍씩 작은 전나무 + 눈더미 (통과 가능한 작은 소품)
     [[-6.4, 30.6, 'tree-snow-a'], [6.6, 30.0, 'tree-snow-c'], [-6.2, 26.9, 'tree-snow-b'], [6.4, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]
       .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.2, 1.6) * 2, sway: 0.02 }); drift(x, z + 0.6, 2.6); });
@@ -234,13 +220,12 @@ export async function buildDecor(v, ctx) {
     const boxG = new THREE.BoxGeometry(2.1, 1, 0.6), capG = new THREE.SphereGeometry(1, 10, 6), WN = 120, wallM = [], capM = [], fenceM = [], tmp = new THREE.Matrix4();
     for (let i = 0; i < WN; i++) {
       const a = i / WN * Math.PI * 2, r = 35.6 + R(-0.25, 0.25), x = Math.cos(a) * r, z = Math.sin(a) * r, rot = -a + Math.PI / 2, h = R(0.55, 1.0);
-      if (Math.abs(Math.sin(i * 0.37) + Math.cos(i * 0.11)) > 1.35) { fenceM.push(v.xf(x, z, 1.9, rot)); continue; }          // 울타리 구간
+      if (Math.abs(Math.sin(i * 0.37) + Math.cos(i * 0.11)) > 1.35) { const tx = -Math.sin(a) * 0.93, tz = Math.cos(a) * 0.93; fenceLine(x - tx, z - tz, x + tx, z + tz, false); continue; }   // 울타리 구간 (원 둘레 방향 직선 한 칸)
       wallM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1, h, 1)));
       capM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h + 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1.25, 0.26, 0.5)));
     }
     const wi = new THREE.InstancedMesh(boxG, mat(0x8d8a99), wallM.length), ci = new THREE.InstancedMesh(capG, snowSoft, capM.length);
     wallM.forEach((m, i) => wi.setMatrixAt(i, m)); capM.forEach((m, i) => ci.setMatrixAt(i, m)); wi.userData.noOutline = ci.userData.noOutline = true; wi.frustumCulled = ci.frustumCulled = false; scene.add(wi, ci);
-    if (fenceM.length) v.instanced('cabin-fence', fenceM, true);
     const rocks = []; for (let i = 0; i < 26; i++) { const a = R(0, 6.28), r = R(36.5, 46); rocks.push(v.xf(Math.cos(a) * r, Math.sin(a) * r, R(1.6, 3.4), R(0, 6))); }
     v.instanced('rocks-large', rocks.filter((_, i) => i % 3 === 0), true); v.instanced('rocks-medium', rocks.filter((_, i) => i % 3 === 1), true); v.instanced('rocks-small', rocks.filter((_, i) => i % 3 === 2), true);
   }
@@ -253,13 +238,12 @@ export async function buildDecor(v, ctx) {
     const boxG = new THREE.BoxGeometry(2.1, 1, 0.6), capG = new THREE.SphereGeometry(1, 10, 6), WN = 120, wallM = [], capM = [], fenceM = [], tmp = new THREE.Matrix4();
     for (let i = 0; i < WN; i++) {
       const a = i / WN * Math.PI * 2, r = 35.6 + R(-0.25, 0.25), x = Math.cos(a) * r, z = Math.sin(a) * r, rot = -a + Math.PI / 2, h = R(0.55, 1.0);
-      if (Math.abs(Math.sin(i * 0.37) + Math.cos(i * 0.11)) > 1.35) { fenceM.push(v.xf(x, z, 1.9, rot)); continue; }          // 울타리 구간
+      if (Math.abs(Math.sin(i * 0.37) + Math.cos(i * 0.11)) > 1.35) { const tx = -Math.sin(a) * 0.93, tz = Math.cos(a) * 0.93; fenceLine(x - tx, z - tz, x + tx, z + tz, false); continue; }   // 울타리 구간 (원 둘레 방향 직선 한 칸)
       wallM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1, h, 1)));
       capM.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h + 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1.25, 0.26, 0.5)));
     }
     const wi = new THREE.InstancedMesh(boxG, mat(0x8d8a99), wallM.length), ci = new THREE.InstancedMesh(capG, snowSoft, capM.length);
     wallM.forEach((m, i) => wi.setMatrixAt(i, m)); capM.forEach((m, i) => ci.setMatrixAt(i, m)); wi.userData.noOutline = ci.userData.noOutline = true; wi.frustumCulled = ci.frustumCulled = false; scene.add(wi, ci);
-    if (fenceM.length) v.instanced('cabin-fence', fenceM, true);
     const rocks = []; for (let i = 0; i < 26; i++) { const a = R(0, 6.28), r = R(36.5, 46); rocks.push(v.xf(Math.cos(a) * r, Math.sin(a) * r, R(1.6, 3.4), R(0, 6))); }
     v.instanced('rocks-large', rocks.filter((_, i) => i % 3 === 0), true); v.instanced('rocks-medium', rocks.filter((_, i) => i % 3 === 1), true); v.instanced('rocks-small', rocks.filter((_, i) => i % 3 === 2), true);
   }
@@ -362,5 +346,6 @@ export async function buildDecor(v, ctx) {
       }
     });
   }
+  buildFences();
   return v;
 }
