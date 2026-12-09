@@ -790,7 +790,8 @@ function makeBakeBar(){
  return g;
 }
 const _bq=new THREE.Quaternion();
-const iron=mat(0x35323a), cavity=mat(0x1c1a1f), detail=mat(0x4a4650);
+const ironStd=c=>{const m=new THREE.MeshStandardMaterial({color:c,roughness:0.42,metalness:0.15,side:THREE.DoubleSide});m.userData.keep=true;return m;};   // 뚜껑과 같은 윤기 있는 주철 재질
+const iron=ironStd(0x4f4b57), cavity=mat(0x1c1a1f), detail=mat(0x4a4650);
 const turn=new THREE.Group();mold.add(turn);   // 드래그로 돌아가는 불판
 const fishTurn=new THREE.Group(),fishKit=new THREE.Group();turn.add(fishTurn);mold.add(fishKit);   // 붕어빵 도구 묶음 (Tab으로 호떡 도구와 바꿔 보임)
 const fishSilhouette=new THREE.Shape();
@@ -819,9 +820,9 @@ centers.forEach(([x,z],k)=>{
 cartPart(new THREE.CylinderGeometry(1.06,1.03,0.12,64),cavity,0,0.06,0,mold);
 const topPlate=new THREE.ExtrudeGeometry(plate,{depth:0.05,bevelEnabled:false,curveSegments:32});topPlate.rotateX(-Math.PI/2);
 cartPart(topPlate,iron,0,0.121,0,fishTurn);
-const rim=cartPart(new THREE.TorusGeometry(1.04,0.04,8,80),mat(0x24222a),0,0.17,0,mold);rim.rotation.x=Math.PI/2;
+const rim=cartPart(new THREE.TorusGeometry(1.04,0.04,8,80),ironStd(0x3c3943),0,0.17,0,mold);rim.rotation.x=Math.PI/2;
 const lidGeo=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.035,bevelEnabled:false});lidGeo.rotateX(-Math.PI/2);lidGeo.scale(1.12,1,1.12);const lidGeoR=lidGeo.clone();lidGeo.translate(0.39,0,0);lidGeoR.translate(-0.39,0,0);   // 바깥쪽 가장자리를 경첩으로: 왼쪽 틀은 왼쪽, 오른쪽 틀은 오른쪽으로 열린다
-const lidGeoC=lidGeo.clone().translate(-0.39,0,0),lidMat=mat(0x2a292e),lids=[],castIron=mat(0x232227),floorIron=mat(0x3b3944),engrave=mat(0x08080b),pitRim=mat(0x6a6774);
+const lidGeoC=lidGeo.clone().translate(-0.39,0,0),lidMat=mat(0x2a292e),lids=[],castIron=ironStd(0x46434e),floorIron=ironStd(0x55515d),engrave=mat(0x08080b),pitRim=mat(0x6a6774);
 const fp16=outline.map(p=>new THREE.Vector2(p.x,p.y));
 const frameShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.18,p.y*1.18)));frameShape.holes.push(new THREE.Path(fp16));
 const lidRingShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.12,p.y*1.12)));lidRingShape.holes.push(new THREE.Path(fp16.map(p=>new THREE.Vector2(p.x*0.98,p.y*0.98))));
@@ -1215,7 +1216,7 @@ function makeFish() {
 { const dg = buildFishHalf(), P = dg.attributes.position, I = dg.index.array, keep = [];   // 붕어빵 실루엣 밖 격자(네모)는 버림
   for (let k = 0; k < I.length; k += 3) if (P.getY(I[k]) > 0 && P.getY(I[k + 1]) > 0 && P.getY(I[k + 2]) > 0) keep.push(I[k], I[k + 1], I[k + 2]);
   dg.setIndex(keep);
-  const shell = new THREE.MeshStandardMaterial({ color: 0x45424c, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }); shell.userData.keep = true;   // 테두리와 같은 재질, 윤기로 볼록한 양감이 보이게   // 양면: 위는 봉긋, 뚜껑을 열면 안쪽이 붕어빵 모양으로 파여 보임
+  const shell = new THREE.MeshStandardMaterial({ color: 0x5c5866, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }); shell.userData.keep = true;   // 테두리와 같은 재질, 윤기로 볼록한 양감이 보이게   // 양면: 위는 봉긋, 뚜껑을 열면 안쪽이 붕어빵 모양으로 파여 보임
   for (const lm of [...lids]) { lm.material = shell; const d = new THREE.Mesh(dg, shell); d.scale.set(1.02, 1.5, 1.02); d.position.set(0, 0.0, 0.235); d.castShadow = true; d.userData.slot = lm.userData.slot; lm.add(d); lids.push(d); } }
 
 // 호떡: 위/아래 반쪽을 따로 익힌다 (top=처음 불판에 닿는 면, d[0] / bot=뒤집은 뒤 닿는 면, d[1])
