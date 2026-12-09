@@ -882,7 +882,7 @@ function pasteMat(id) {   // 팥은 사진 그대로, 다른 맛은 같은 결�
 }
 const moundGeo = lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4);
 { const P = moundGeo.attributes.position, uv = moundGeo.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, 0.5 + P.getX(i) / 0.62, 0.5 - P.getZ(i) / 0.62); }   // 위에서 내려 찍는 평면 UV
-const mound = cartPart(moundGeo, pasteMat('red'), 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
+const mound = cartPart(moundGeo, pasteMat('red'), 0, 0.14, 0, beanBowl); mound.scale.set(1.08, 0.4, 1.08);   // 테두리까지 빈틈없이 채움
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
 const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; mold.add(activeSpoon);   // 붕어빵·호떡 모드에서 함께 쓰는 끄는 숟가락
 const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
@@ -892,9 +892,9 @@ let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 
 const SAUCE_COLOR = { red: 0x6b1f2a, pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 }, SAUCE_HITS = [];
 let sauceN = 0;
 function addSauce(id) {
-  const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, beanBowl.position.z); g.scale.setScalar(0.8); fishKit.add(g);
+  const g = new THREE.Group(); g.position.set([-0.56, 0.56, -1.12][sauceN++ % 3], 0, beanBowl.position.z);   // 통 사이 살짝만 띄움 g.scale.setScalar(0.8); fishKit.add(g);
   buildBowl(g);                                                                                       // 팥 통과 같은 그릇
-  const m = cartPart(moundGeo, pasteMat(id), 0, 0.14, 0, g); m.scale.y = 0.4;                        // 팥과 같은 모양·결, 색만 맛에 맞게
+  const m = cartPart(moundGeo, pasteMat(id), 0, 0.14, 0, g); m.scale.set(1.08, 0.4, 1.08);                        // 팥과 같은 모양·결, 색만 맛에 맞게
   const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); hit.userData = { flavor: id, rest: sp }; g.add(hit); SAUCE_HITS.push(hit);
 }
