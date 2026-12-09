@@ -2267,7 +2267,6 @@ function tick() {
   for (const k in questCool) if (questCool[k] > 0) questCool[k] -= dt;
   if (mode === 'third') warm.intensity = 14;
   updateFirstPerson(dt);
-  updateBubble();
   { const carry = bagOn && bagQ.length > 0; bagHand.visible = carry && mode === 'third'; bagStall.visible = bagOn && !(carry && mode === 'third'); }   // 담으면 들고 나간다
   { const dk = player.position.distanceTo(customer.position);   // 부탁을 받기 전까지는 민수 근처로 올 때마다 민수가 먼저 말을 건다
     if (dk > 2.4) kidGreeted = false;
@@ -2275,6 +2274,7 @@ function tick() {
 
   village.update(dt, clock.elapsedTime, player, moving);
   player.userData.update(dt, clock.elapsedTime, moving); updateWalkers(dt); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, walking(n));
+  camera.updateMatrixWorld(); updateBubble();   // 이번 프레임 카메라로 투영 → 시점을 돌려도 말풍선이 밀리지 않고 머리 위에 붙어 있음
   if (USE_BLOOM) { cavityPass.uniforms.tDepth.value = composer.readBuffer.depthTexture; cavityPass.uniforms.proj.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); cavityPass.uniforms.res.value.set(renderer.domElement.width, renderer.domElement.height); composer.render(); } else renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
