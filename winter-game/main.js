@@ -807,7 +807,7 @@ centers.forEach(([cx,rz],k)=>{
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=2.0;
 });
 const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.012,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.03,bevelOffset:-0.03,bevelSegments:6,curveSegments:24});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
-const batterStd=()=>{const m=new THREE.MeshStandardMaterial({color:0xe8cd86,roughness:0.75,metalness:0});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
+const batterStd=()=>{const m=new THREE.MeshStandardMaterial({color:0xf5dd9e,emissive:0x3a2a12,roughness:0.7,metalness:0});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
 function makePourMat(){
  const m=batterStd(),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
@@ -902,7 +902,8 @@ const GREEN = { bake: [0.8, 1.25], press: [0.55, 0.85] };   // 고리가 초록�
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
 const cakes = []; let dragCake = null, pressOn = null, pressDrag = false;
 const sugarPile = fixNormals(lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18));   // 반죽 위 소복한 설탕 더미 / 
-const HOT_MAX = 1.6, gaugeGeo = new THREE.PlaneGeometry(0.72, 0.72), gaugeMarkGeo = new THREE.CapsuleGeometry(0.017, 0.036, 4, 10), gaugeMarkM = new THREE.MeshBasicMaterial({ color: 0xfff3dc, depthWrite: false }); gaugeGeo.rotateX(-Math.PI / 2); gaugeMarkGeo.rotateZ(Math.PI / 2);
+const HOT_MAX = 1.6, gaugeGeo = new THREE.PlaneGeometry(0.72, 0.72); gaugeGeo.rotateX(-Math.PI / 2);
+const GPX = 0.00036, gaugeNeedle = [[needleTop, 166, 0.305 + (136 + 83) * GPX], [needleBot, 136, 0.305 + 68 * GPX]].map(([t, h, u]) => { const g = new THREE.PlaneGeometry(164 * GPX, h * GPX); g.rotateX(-Math.PI / 2); g.translate(0, 0.006, -u); return [g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })]; }), _gv = new THREE.Vector3();   // 붕어빵 바와 같은 초침: 끝이 고리 칸을 가리키게 눕혀 둔다
 const gaugeTex = (() => {   // 호떡 굽기 고리: 붕어빵 바처럼 칸이 미리 그려져 있고 표시가 위에서 시계 방향으로 돈다 (연한 칸 → 노란 칸(맛있음) → 붉은 칸(탐))
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), R = 115, a0 = -Math.PI / 2, A = f => a0 + f * Math.PI * 2;
   const lo = GREEN.bake[0] / HOT_MAX, hi = GREEN.bake[1] / HOT_MAX, mix = (p, q, t) => `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * t))})`;
@@ -916,7 +917,7 @@ function newCake() {
   const g = makeHotteok(), sugar = new THREE.Mesh(sugarPile, sugarM); sugar.scale.y = 0.6; sugar.visible = false; g.add(sugar);
   g.traverse(o => { o.userData.noOutline = true; });
   const ring = new THREE.Mesh(gaugeGeo, new THREE.MeshBasicMaterial({ map: gaugeTex, transparent: true, depthWrite: false })); ring.visible = false; ring.userData.noOutline = true; turn.add(ring);
-  const mk = new THREE.Group(), pill = new THREE.Mesh(gaugeMarkGeo, gaugeMarkM); pill.position.set(0, 0.006, -0.32); pill.userData.noOutline = true; mk.add(pill); ring.add(mk); ring.userData.mk = mk;   // 도는 크림색 표시
+  const mk = new THREE.Group(); for (const [g, m] of gaugeNeedle) { const n = new THREE.Mesh(g, m); n.renderOrder = 2; n.userData.noOutline = true; mk.add(n); } ring.renderOrder = 1; ring.add(mk); ring.userData.mk = mk;   // 도는 초침
   const c = { state: 'dough_raw', g, hit: g, sugar, ring, d: [0, 0], side: 0, press: 0, pop: 0, flipT: 1, sugarT: 0, back: false, sx: 0.5, sy: 1 };
   g.position.set(0, 0.25, -1.3); mold.add(g); cakes.push(c); return c;
 }
@@ -1009,7 +1010,7 @@ function updateCakes(dt, k) {
     c.ring.visible = cooking;   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
     if (c.ring.visible) {
       const v = c.d[c.side];
-      c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75));
+      c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75)); turn.worldToLocal(camera.getWorldPosition(_gv)); c.ring.rotation.y = Math.atan2(_gv.x - c.ring.position.x, _gv.z - c.ring.position.z);   // 시작(12시)이 늘 화면 위쪽
       c.ring.userData.mk.rotation.y = -Math.min(1, v / HOT_MAX) * Math.PI * 2;
     }
   }
@@ -2108,7 +2109,7 @@ function tick() {
   for (const s of slots) {
     const baking = menu === 'fish' && !s.open && (s.state === 'ready' || s.state === 'cooking');
     if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (s.kind === 'hotteok' && was < 1 && s.d[k] >= 1) sparkle(s); }   // 붕어빵은 아래 황금 시간 반짝임으로 대신   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
-    if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(cookColor(s.d[0]));
+    if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(batterMaterial.color).lerp(cookColor(s.d[0]), Math.min(1, s.d[0] / 0.5));   // 붓던 반죽 색에서 시작해 서서히 구운 색으로
     if (s.state === 'cooking') {
       const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
