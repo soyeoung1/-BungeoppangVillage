@@ -1911,7 +1911,7 @@ function deliver(id) {
   delete q.flavor;
   const avg = used.reduce((a, b) => a + b, 0) / used.length, pay = Math.round(q.reward * (0.4 + 0.8 * avg) / 10) * 10;   // 품질에 따라 답례 40%~120%
   money += pay; doneCount++; sfx.coin(); sfx.done();
-  const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 숯인데요… 😢';
+  const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 좀 실패작 같아요… 😢';
   say(`${q.name.split(' ').pop()}에게 ${name}을 건넸어요. ${word}  +${pay.toLocaleString('ko-KR')}원`, 3);
   quests.splice(i, 1); questCool[id] = 25;
   NPC_LIST.find(o => o.userData.id === id)?.userData.setExpr?.('happy');   // 퀘스트 완료 → 기쁜 표정
@@ -2191,8 +2191,9 @@ function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어�
   if (q <= 0.25) { removeCake(c); sfx.burnt(); say('실패한 호떡은 버렸어요', 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
   tray.push(q); trayF.push(f); trayB.push([c.d[0], c.d[1]]);
   removeCake(c);
-  if (q > 0.25) sfx.take(); else sfx.burnt();
-  const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : q > 0.25 ? '설익었거나 탔어요' : '숯덩이…';
+  const raw = s.kind === 'hotteok' ? (s.d[0] + s.d[1]) / 2 < 1.0 : s.d[0] < FISH_PEAK;   // 덜 익은 쪽인지 탄 쪽인지
+  if (q > 0.25 || raw) sfx.take(); else sfx.burnt();
+  const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : raw ? (q > 0.25 ? '조금 덜 익었어요' : '설익었어요…') : (q > 0.25 ? '조금 탔어요' : '숯덩이…');
   say(`${snackName(f)} 꺼냄 — ${word}`, 1.5); updateHUD();
 }
 
