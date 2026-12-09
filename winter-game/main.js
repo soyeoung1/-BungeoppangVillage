@@ -902,7 +902,7 @@ function addSauce(id) {
 const hotPlate = cartPart(new THREE.CylinderGeometry(1.04, 1.04, 0.05, 64), iron, 0, 0.146, 0, turn); hotPlate.visible = false;   // 물고기 구멍 없는 평평한 철판
 const hotKit = new THREE.Group(); mold.add(hotKit); hotKit.visible = false;   // 호떡 도구 묶음
 const woodM = mat(0x9a6a44);
-const press = new THREE.Group(); press.position.copy(KETTLE_HOME); hotKit.add(press);
+const PRESS_HOME = KETTLE_HOME.clone().add(new THREE.Vector3(0, 0, 0.35)), press = new THREE.Group(); press.position.copy(PRESS_HOME); hotKit.add(press);   // 누르개 자리: 주전자 자리보다 조금 위(안쪽)
 { const pSteel = new THREE.MeshStandardMaterial({ color: 0x9a9ca3, roughness: 0.6, metalness: 0.2 }), pWood = new THREE.MeshStandardMaterial({ color: 0x7a4628, roughness: 0.7 });   // 반사·발광 없이 차분하게 pSteel.userData.keep = pWood.userData.keep = true;   // 에셋처럼: 은색 둥근 판 + 은색 목 + 세운 나무 손잡이
   cartPart(new THREE.CylinderGeometry(0.235, 0.25, 0.05, 40), pSteel, 0, 0.025, 0, press);                     // 누르는 둥근 판 (두툼하게)
   cartPart(new THREE.CylinderGeometry(0.045, 0.06, 0.07, 20), pSteel, 0, 0.085, 0, press);                     // 은색 목
@@ -915,7 +915,7 @@ const planarUV = (g, r) => { const P = g.attributes.position, uv = g.attributes.
 const doughM = new THREE.MeshStandardMaterial({ color: 0xefd9b8, roughness: 0.95, metalness: 0 }); doughM.userData.keep = true;   // 따뜻한 크림 베이지 무광 밀가루 반죽
 function makeBowl(x, m, spoon, z = -1.3) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(0.8); hotKit.add(g);   // 소스통 크기 80%
-  cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);
+  if (spoon) buildBowl(g); else cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);   // 설탕 통은 팥 통과 같은 갈색 원목 그릇
   cartPart(spoon ? planarUV(lumpy(new THREE.SphereGeometry(0.29, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0.012, 6), 0.29) : new THREE.SphereGeometry(0.27, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0.14, 0, g).scale.y = spoon ? 0.4 : 0.55;   // 설탕은 고운 더미, 반죽은 살짝 납작한 둥근 덩어리
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); g.add(hit);
   if (spoon) { const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp); hit.userData = { rest: sp }; }   // 설탕 숟가락 (팥 숟가락처럼 끌어서 넣음)
@@ -927,8 +927,8 @@ cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.
 // ---------- 호떡 만들기: 상태는 데이터(c.state)로 두고, 메시는 상태에 맞춰 모양·색만 바꾼다 ----------
 // dough_raw(끌고 가는 덩어리) → dough_flat(작업판에서 퍼짐) → dough_filled(설탕) → dough_closed(오므림)
 // → grilling(철판) → pressed(누르개) → flipped(뒤집음) → cooked(완성) / burned(탐·터짐)
-const HOT_SHAPE = { dough_raw: [0.85, 2.8], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.2, 1.15], flipped: [1.2, 1.15], cooked: [1.2, 1.15], burned: [1.2, 1.15] };   // 철판에 6개가 들어가는 크기   // [가로, 세로] 배율
-const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned'], onGrill = c => GRILL.includes(c.state);
+const HOT_SHAPE = { dough_raw: [0.85, 2.8], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.2, 1.15], flipped: [1.2, 1.15], cooked: [1.2, 1.15], burned: [1.2, 1.15], burst: [1.3, 0.85] };   // 철판에 6개가 들어가는 크기   // [가로, 세로] 배율
+const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned', 'burst'], onGrill = c => GRILL.includes(c.state);
 const GREEN = { bake: [0.8, 1.25], press: [0.73, 1] };   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
 const cakes = []; let dragCake = null, pressOn = null, pressDrag = false;
@@ -943,7 +943,7 @@ const gaugeTex = (() => {   // 호떡 굽기 고리: 붕어빵 바처럼 칸이 
   x.lineCap = 'butt'; x.lineWidth = 15; for (let k = 0; k < 180; k++) { const f = k / 180; x.strokeStyle = col(f + 0.5 / 180); x.beginPath(); x.arc(128, 128, R, A(f), A(f + 1 / 180) + 0.01); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
-function setCake(c, st) { c.state = st; c.pop = 1; c.sugar.visible = st === 'dough_filled'; }
+function setCake(c, st) { c.state = st; c.pop = 1; c.sugar.visible = st === 'dough_filled' || st === 'burst'; }   // 터지면 설탕 속이 밖으로 보임
 function newCake() {
   const g = makeHotteok(), sugar = new THREE.Mesh(sugarPile, sugarM); sugar.scale.y = 0.6; sugar.visible = false; g.add(sugar);
   g.traverse(o => { o.userData.noOutline = true; });
@@ -971,6 +971,11 @@ function dropSugar() {   // 설탕 숟가락을 작업판 반죽 위에서 놓�
 }
 function dropCake(c) {
   dragCake = null; { const p = cursorOnPlane(0.35); if (p) { c.g.parent.worldToLocal(tmpV.copy(p)); c.g.position.x = tmpV.x; c.g.position.z = tmpV.z; c.g.updateMatrixWorld(true); } }   // 놓은 순간의 마우스 위치로
+  if (c.state === 'burst') {   // 터진 호떡: 쓰레기통 위에서 놓으면 버림, 아니면 제자리로
+    ray.setFromCamera(mouse, camera);
+    if (ray.intersectObject(binHit, false).length) { removeCake(c); sfx.burnt(); say('터진 호떡은 버렸어요', 1.4); } else c.g.position.copy(c.home);
+    return;
+  }
   if (c.state === 'dough_raw') {   // 작업판이면 퍼지고, 아니면 통으로 돌아간다
     mold.worldToLocal(c.g.getWorldPosition(tmpV));
     if (Math.hypot(tmpV.x - BOARD.x, tmpV.z - BOARD.z) < 0.45) { c.g.position.set(BOARD.x, c.g.position.y, BOARD.z); setCake(c, 'dough_flat'); sfx.bean(); say('설탕 숟가락을 끌어 반죽 위에 놓아요', 1.6); }
@@ -994,6 +999,7 @@ function clickCake(c) {
   else if (st === 'dough_filled') { setCake(c, 'dough_closed'); sfx.flip(); say('닫힌 반죽을 철판으로 끌어 올려요', 1.6); }   // 3) 설탕이 있어야 닫힌다
   else if (st === 'dough_closed') say('닫힌 반죽을 철판으로 끌어 올려요', 1.4);
   else if (st === 'grilling') say('누르개로 먼저 꾹 눌러요', 1.4);
+  else if (st === 'burst') say('터진 호떡은 X키를 누르거나 쓰레기통으로 끌어 버려요', 1.6);
   else if (st === 'pressed') { c.side = 1; c.flipT = 0; setCake(c, 'flipped'); sfx.flip(); say(c.d[0] >= GREEN.bake[0] ? '톡! 잘 뒤집었어요' : '아직 덜 익었는데 뒤집었어요', 1.4); }   // 6) 뒤집기
   else if (st === 'flipped') { if (c.d[1] >= GREEN.bake[0]) { setCake(c, 'cooked'); takeOutCake(c); } else say('반대쪽도 표시가 노란 칸에 올 때까지 기다려요', 1.5); }   // 고리가 초록이면 바로 꺼냄
   else takeOutCake(c);   // 완성(또는 탄) 호떡은 클릭하면 진열대로
@@ -1001,7 +1007,7 @@ function clickCake(c) {
 function updateCakes(dt, k) {
   if (menu !== 'hotteok') return;   // 붕어빵 도구를 보는 동안 호떡은 숨기고 멈춰 둔다
   // 누르개: 끄는 동안 마우스를 따라오고, 철판 위 굽는 호떡 위에 있으면 꾹 눌러진다
-  let tx = KETTLE_HOME.x, ty = 0, tz = KETTLE_HOME.z, tgt = null;
+  let tx = PRESS_HOME.x, ty = 0, tz = PRESS_HOME.z, tgt = null;
   if (mode === 'first' && pressDrag) {
     const p = cursorOnPlane(0.3);
     if (p) {
@@ -1012,18 +1018,18 @@ function updateCakes(dt, k) {
   }
   pressOn = tgt;
   if (tgt) { tgt.press += dt / PRESS_T; ty = GRILL_Y + 0.042 * (2.2 - 1.2 * Math.min(1, tgt.press)) * 2;
-    tgt.press = Math.min(1, tgt.press); }   // 오래 눌러도 타지 않음
+    if (tgt.press * 1.1 >= HOT_MAX) { setCake(tgt, 'burst'); pressOn = null; sfx.burnt(); say('앗, 너무 세게 눌러 호떡이 터졌어요! X키나 쓰레기통으로 버려요', 2.2); } }   // 고리가 빨간 칸 끝을 넘으면 터짐 (더는 안 구워짐)
   press.position.x += (tx - press.position.x) * k; press.position.y += (ty - press.position.y) * Math.min(1, k * 2); press.position.z += (tz - press.position.z) * k;
   for (const c of [...cakes]) {
     if (c !== pressOn && c.state === 'grilling') c.press = Math.max(0, c.press - dt * 2);   // 덜 누르고 떼면 다시 부푼다
     // 굽기: 철판에 닿은 면(c.side)만 익는다
-    const cooking = menu !== 'fish' && onGrill(c) && c.state !== 'burned' && c.state !== 'grilling';   // 붕어빵 화면에선 일시정지   // 누르개로 눌러 납작해진 뒤부터 익는다
+    const cooking = menu !== 'fish' && onGrill(c) && c.state !== 'burned' && c.state !== 'grilling' && c.state !== 'burst';   // 붕어빵 화면에선 일시정지   // 누르개로 눌러 납작해진 뒤부터 익는다
     if (cooking) {
       const was = c.d[c.side]; c.d[c.side] += dt / BAKE_T;
       if (was < 1 && c.d[c.side] >= 1) { sparkle(c); if (c.state === 'flipped') setCake(c, 'cooked'); }
       if (c.d[c.side] >= 1.6) { c.d = [1.7, 1.7]; c.burnT = 0; setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 숯덩이가 됐어요', 1.5); }
     }
-    if (menu !== 'fish' && onGrill(c) && c.state !== 'grilling') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
+    if (menu !== 'fish' && onGrill(c) && c.state !== 'grilling' && c.state !== 'burst') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
     if (c.state === 'burned' && menu !== 'fish' && (c.burnT = (c.burnT || 0) + dt) > 1.6) { removeCake(c); say('숯덩이 호떡은 버렸어요', 1.4); continue; }   // 실패한 호떡은 잠깐 보여준 뒤 자동으로 버림
     setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
@@ -1041,7 +1047,7 @@ function updateCakes(dt, k) {
     const pressing = menu !== 'fish' && c.state === 'grilling' && c.press > 0;   // 누르는 동안엔 고리가 누름 정도를 보여 줌 (노란 칸 = 다 눌림)
     c.ring.visible = cooking || pressing;   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
     if (c.ring.visible) {
-      const v = pressing ? Math.min(1, c.press) * 1.1 : c.d[c.side];
+      const v = pressing ? c.press * 1.1 : c.d[c.side];   // 누름: 노란 칸 = 알맞음, 빨간 칸 끝 = 터짐
       c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75)); turn.worldToLocal(camera.getWorldPosition(_gv)); c.ring.rotation.y = Math.atan2(_gv.x - c.ring.position.x, _gv.z - c.ring.position.z);   // 시작(12시)이 늘 화면 위쪽
       c.ring.userData.mk.rotation.y = -Math.min(1, v / HOT_MAX) * Math.PI * 2;
     }
@@ -1816,7 +1822,7 @@ addEventListener('mousemove', e => {
       if (!down.hot && down.slot && down.slot.state === 'cooking') { down.kind = 'fish'; carrySlot = down.slot; carrySlot.carry = true; }
       else down.kind = 'spin';   // 빈 곳을 끌면 불판이 돌아간다
     }
-    if (down.hot && down.kind === 'cake' && down.moved && down.slot.state === 'dough_closed' && !dragCake) dragCake = down.slot;   // 닫힌 반죽만 철판으로 끌 수 있다
+    if (down.hot && down.kind === 'cake' && down.moved && (down.slot.state === 'dough_closed' || down.slot.state === 'burst') && !dragCake) { dragCake = down.slot; dragCake.home = dragCake.g.position.clone(); }   // 닫힌 반죽은 철판으로, 터진 호떡은 쓰레기통으로   // 닫힌 반죽만 철판으로 끌 수 있다
     if (down.kind === 'spin') turn.rotation.y += e.movementX * 0.01;
   }
   if (mode === 'third' && dragging) { yaw -= e.movementX * 0.005; pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.004, 0.15, 1.2); }
@@ -2143,6 +2149,7 @@ function updateFirstPerson(dt) {
   if (carrySlot && carrySlot.group) { const p = cursorOnPlane(0.3); if (p) { turn.worldToLocal(tmpV.copy(p)); carrySlot.group.position.x = tmpV.x; carrySlot.group.position.z = tmpV.z; } }
 }
 function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어빵을 팔던 흐름 그대로)
+  if (c?.state === 'burst') { removeCake(c); sfx.burnt(); say('터진 호떡은 버렸어요', 1.4); return; }
   if (!c || (c.state !== 'cooked' && c.state !== 'burned')) return;
   const q = c.state === 'burned' ? 0 : (quality(c.d[0]) + quality(c.d[1])) / 2 * (c.pressOk ? 1 : 0.85), f = 'hotteok';
   if (q <= 0.25) { removeCake(c); sfx.burnt(); say('실패한 호떡은 버렸어요', 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
