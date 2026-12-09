@@ -2109,7 +2109,6 @@ function tick() {
     if (baking && s.d[s.side || 0] > 0.15) emitSmoke(s, dt);
     if (mode === 'first' && menu === 'fish' && s.kind !== 'hotteok' && !s.carry && (s.state === 'ready' || s.state === 'cooking') && s.d[0] >= FISH_DONE && s.d[0] <= BAR_MAX * BAR_Z[1]) { const w = Math.sin(Math.PI * (s.d[0] - FISH_DONE) / (BAR_MAX * BAR_Z[1] - FISH_DONE)); if ((s.spT = (s.spT || 0) + dt) > 0.3 + (1 - w) * 0.6) { s.spT = 0; sparkle(s, 1, 0.25 + 0.75 * w); } }   // 노란 칸(황금 시간) 동안 반짝: 들어설 때 서서히 커지고, 가운데서 가장 밝고, 끝으로 갈수록 서서히 줄어듦
     if (s.bar) { const on = mode === 'first' && s.kind !== 'hotteok' && !s.carry && (s.state === 'ready' || s.state === 'cooking') && s.d[0] > 0; s.bar.visible = on; if (on) { s.bar.parent.getWorldQuaternion(_bq); s.bar.quaternion.copy(_bq.invert()).multiply(camera.quaternion); s.bar.userData.mk.position.x = BAR_W * (BAR_X[0] - 0.5 + (BAR_X[1] - BAR_X[0]) * barT(s.d[0])); } }
-    if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
   sfx.sizzle(mode === 'first' && (menu === 'fish' ? anyBake : cakes.some(c => onGrill(c) && c.state !== 'burned')) ? 1 : 0);
   if (mode === 'first') { ray.setFromCamera(mouse, camera); hoverTool = !down && ray.intersectObjects(menu === 'fish' ? [pitcherHit, trayHit, ...SAUCE_HITS, ...lids] : [pressHit, doughHit, sugarHit], false).length > 0; }
