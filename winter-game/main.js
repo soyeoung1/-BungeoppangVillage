@@ -206,6 +206,28 @@ int pVar(float k) { float h = pHash(k); return h < 0.4 ? 0 : h < 0.8 ? 1 : 2; }
   };
   m.customProgramCacheKey = () => 'pathSnow'; return m;
 }
+// 광장 바닥: 같은 시트를 가로·세로 모두 거울 반복. 칸 가장자리 눈 띠가 줄무늬로 반복되지 않게 각 칸의 가운데(가로 72%)만 쓰고, 칸마다 다른 칸을 골라 경계에서 섞음
+function plazaSnowMat(size, cell = 3.0) {
+  const m = new THREE.MeshToonMaterial({ map: pathSheet, color: 0xfaf4f2, gradientMap: toonGrad, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uS = { value: size / cell };
+    sh.fragmentShader = `uniform float uS;
+float pHash(float k) { return fract(sin(k * 91.7 + 13.1) * 43758.5453); }
+int pVar(float k) { float h = pHash(k); return h < 0.4 ? 0 : h < 0.8 ? 1 : 2; }
+float pId(vec2 k) { return k.x * 7.31 + k.y * 3.17; }
+vec2 pUv(int v, vec2 fm) { return vec2((38.0 + float(v) * 505.5 + (0.14 + fm.x * 0.72) * 450.0) / 1536.0, 1.0 - (30.0 + fm.y * 465.0) / 1024.0); }
+`
+      + sh.fragmentShader.replace('#include <map_fragment>', `{
+        vec2 q = vMapUv * uS, k = floor(q), f = fract(q), fm = vec2(mod(k.x, 2.0) < 1.0 ? f.x : 1.0 - f.x, mod(k.y, 2.0) < 1.0 ? f.y : 1.0 - f.y);
+        vec2 gc = q * vec2(324.0 / 1536.0, 465.0 / 1024.0), gx = dFdx(gc), gy = dFdy(gc);
+        vec2 nx = vec2(f.x > 0.5 ? 1.0 : -1.0, 0.0), ny = vec2(0.0, f.y > 0.5 ? 1.0 : -1.0);
+        vec4 c0 = textureGrad(map, pUv(pVar(pId(k)), fm), gx, gy), cx = textureGrad(map, pUv(pVar(pId(k + nx)), fm), gx, gy), cy = textureGrad(map, pUv(pVar(pId(k + ny)), fm), gx, gy);
+        float wx = 0.5 * smoothstep(0.7, 1.0, abs(f.x - 0.5) * 2.0), wy = 0.5 * smoothstep(0.7, 1.0, abs(f.y - 0.5) * 2.0);
+        diffuseColor *= mix(mix(c0, cx, wx), cy, wy);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'plazaSnow'; return m;
+}
 // 눈 덮인 땅 (아주 넓게 → 안개와 섞여 원거리 숲 아랫단으로 이어짐)
 const ground = new THREE.Mesh(new THREE.CircleGeometry(130, 48), mat(0xfff4e4, { map: snowBase.share(260 / SNOW_TILE, 260 / SNOW_TILE) }));
 ground.userData.noOutline = true;
@@ -227,7 +249,7 @@ const PLAZA_VR = PLAZA_R * 1.2;                       // 눈으로 번지는 구
     img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.round(a * 255); img.data[k + 3] = 255;
   }
   x.putImageData(img, 0, 0);
-  const fade = new THREE.CanvasTexture(c), pm = cobbleMat(PLAZA_VR * 2, PLAZA_VR * 2);
+  const fade = new THREE.CanvasTexture(c), pm = plazaSnowMat(PLAZA_VR * 2);   // 광장도 길과 같은 눈 돌길
   pm.alphaMap = fade; pm.transparent = true; pm.depthWrite = false;
   flat(new THREE.CircleGeometry(PLAZA_VR, 64), pm, 0.045, PLAZA.x, PLAZA.z);
 }
@@ -664,7 +686,7 @@ for (const n of WPN) WPT[n] = await makeWinterProp(n);
 const wp = n => WPT[n].clone(true);
 // 길: 회보라 돌바닥 (입구 → 중앙 광장의 메인 길 + 광장 → 각 집 문 앞). 광장이 노점을 한 바퀴 도는 순환 동선
 const trail = pathRibbon;
-trail([[0, 33], [0, 25], [0, 17], [0, 9.5]], 3.0);                                             // 입구 → 광장 (곧은 직선: 양옆 울타리가 반듯하게 평행)
+trail([[0, 33], [0, 25], [0, 17], [0, 9.5]], 4.2);                                             // 입구 → 광장 (곧은 직선: 양옆 울타리가 반듯하게 평행)
 for (const h of [hA, hB, hC, hD, hE, hShop, hTea]) { const f = h.userData.front, dx = f[0] - PLAZA.x, dz = f[1] - PLAZA.z, l = Math.hypot(dx, dz); trail([[PLAZA.x + dx / l * 9.5, PLAZA.z + dz / l * 9.5], [PLAZA.x + dx * 0.72 + dz / l * 1.2, PLAZA.z + dz * 0.72 - dx / l * 1.2], f], 2.0); }
 
 const STREAMPTS = [];                                   // 개울(물 표현)은 쓰지 않음: 평지 중심
@@ -1489,7 +1511,7 @@ const player = CH.heroM();
 player.add(bagHand);   // 붕어빵을 담은 쇼핑백을 오른손에 든다
 player.position.set(0, 0, 24.2); player.rotation.y = Math.PI;   // 시작: 다리 위에서 북쪽(광장·민수 쪽)을 바라봄
 const customer = CH.npc('kid');   // 꼬마 민수: 처음엔 눈물, 퀘스트를 마치면 해맑게 웃음
-const CUST_POS = new THREE.Vector3(-0.3, 0, 19.6), CUST_ROT = 0;   // 튜토리얼 민수: 울타리 안쪽, 우체통 바로 오른쪽에 서서 다리 쪽(+z, 화면)을 바라봄 (걸어다니지 않음)
+const CUST_POS = new THREE.Vector3(-1.1, 0, 19.6), CUST_ROT = 0;   // 튜토리얼 민수: 울타리 안쪽, 우체통 바로 오른쪽에 서서 다리 쪽(+z, 화면)을 바라봄 (걸어다니지 않음)
 let kidGreeted = false;   // 민수가 이번에 다가왔을 때 이미 말을 걸었는지 (멀어지면 다시 false)
 customer.userData.id = 'kid'; customer.position.copy(CUST_POS); customer.rotation.y = CUST_ROT;
 
