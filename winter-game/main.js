@@ -1902,7 +1902,7 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k] = true;
   sfx.init();
   if (k === 'm') { say(sfx.toggleMute() ? '소리 끔 (M)' : '소리 켬 (M)', 1.2); return; }
-  if (ui) { if (ui === 'cine') return; if (k === 'escape') { if (ui === 'reset') closeReset(); else if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
+  if (ui) { if (ui === 'cine' || ui === 'title') return; if (k === 'escape') { if (ui === 'reset') closeReset(); else if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
   if (mode === 'third' && k === 'e') interact();
   if (mode === 'third' && k === 'escape') openReset();   // 기본 화면에서 Esc: 처음부터 다시 시작할지 묻기 (시연용 초기화)
   if (mode === 'first') {
@@ -2513,4 +2513,5 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
-say('E를 눌러 NPC에게 말을 걸어보자', 5);
+ui = 'title';   // 처음엔 타이틀 화면: '게임 시작'을 눌러야 움직이고 안내가 뜬다
+$('ti-start').onclick = () => { sfx.click(); $('title').hidden = true; ui = null; say('E를 눌러 NPC에게 말을 걸어보자', 5); };
