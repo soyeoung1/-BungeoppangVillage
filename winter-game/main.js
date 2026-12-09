@@ -876,11 +876,16 @@ trayHit.userData = { flavor: 'red', rest: restSpoon };
 let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 통 것인지 (맛·내려놓을 숟가락)
 // 레시피북을 사면 팥 통 옆에 그 맛의 소스통이 하나씩 놓인다 (팥 통처럼 숟가락을 끌어다 반죽 위에 올림)
 const SAUCE_COLOR = { red: 0x6b1f2a, pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 }, SAUCE_HITS = [];
+const SAUCE_GRAIN = {   // 소스 재질: 팥소처럼 바탕색 + 알갱이 점 + 은은한 윤기
+  pizza: () => grainMat('#c8361f', ['#e0502c', '#9e2414', '#f2c64a', '#3f7a2e', '#fff0c0'], 700, 0.6),   // 토마토 소스 + 치즈·바질 조각
+  cream: () => grainMat('#f0cf78', ['#f8e2a0', '#e2b85c', '#fff4d0', '#5a3a22'], 600, 0.5),             // 커스터드 + 바닐라 씨
+  choco: () => grainMat('#4e2a1a', ['#6a3a22', '#38180e', '#7a4a2e', '#2a1008'], 800, 0.55),
+};
 let sauceN = 0;
 function addSauce(id) {
   const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, -1.3); g.scale.setScalar(0.8); fishKit.add(g);
   cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);                      // 팥 통과 같은 그릇
-  const m = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(SAUCE_COLOR[id]), 0, 0.14, 0, g); m.scale.y = 0.4;
+  const m = cartPart(fixNormals(lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4)), SAUCE_GRAIN[id]?.() || mat(SAUCE_COLOR[id]), 0, 0.14, 0, g); m.scale.y = 0.4;   // 팥 통처럼 울퉁불퉁 + 알갱이 재질
   const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); hit.userData = { flavor: id, rest: sp }; g.add(hit); SAUCE_HITS.push(hit);
 }
