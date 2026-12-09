@@ -37,18 +37,30 @@ function noiseBurst(dur, vol, hpf = 800) {
   s.connect(f); f.connect(g); g.connect(master); s.start();
 }
 
-// 잔잔한 오르골 배경음 (펜타토닉 랜덤)
+// 오르골 크리스마스 캐롤 배경음 (저작권 만료 곡: Jingle Bells, We Wish You a Merry Christmas)
+const NOTE = { G4: 392, A4: 440, B4: 494, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047 };
+const ROOT = { C: 131, D: 147, F: 175, G: 196 };
+const SONGS = [
+  { beat: 0.3, bpb: 4, pickup: 0, bass: 'C C C C F C D G C C C C F C G C',
+    mel: 'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 ' +
+         'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4' },
+  { beat: 0.36, bpb: 3, pickup: 1, bass: 'C F D G C F G C',
+    mel: 'G4:1 C5:1 C5:.5 D5:.5 C5:.5 B4:.5 A4:1 A4:1 A4:1 D5:1 D5:.5 E5:.5 D5:.5 C5:.5 B4:1 G4:1 G4:1 ' +
+         'E5:1 E5:.5 F5:.5 E5:.5 D5:.5 C5:1 A4:1 G4:.5 G4:.5 A4:1 D5:1 B4:1 C5:3' },
+];
 let musicOn = false;
 function startMusic() {
   if (musicOn) return; musicOn = true;
-  const scale = [523, 587, 659, 784, 880, 1047];
-  let step = 0;
-  setInterval(() => {
-    if (muted || !ctx) return;
-    step++;
-    if (step % 2 === 0 || Math.random() < 0.4) tone(scale[Math.floor(Math.random() * scale.length)], 1.6, 'sine', 0.05);
-    if (step % 8 === 0) tone([262, 220, 196, 233][Math.floor(step / 8) % 4], 3.2, 'triangle', 0.05);
-  }, 650);
+  let si = 0, next = ctx.currentTime + 0.5;
+  const play = () => {
+    const s = SONGS[si++ % SONGS.length], t0 = next;
+    let t = t0;
+    for (const n of s.mel.split(' ')) { const [k, b] = n.split(':'); if (!muted) tone(NOTE[k], Math.max(0.5, b * s.beat * 1.6), 'sine', 0.05, t - ctx.currentTime); t += b * s.beat; }
+    s.bass.split(' ').forEach((r, i) => { if (!muted) tone(ROOT[r] * 2, s.bpb * s.beat * 1.2, 'triangle', 0.045, t0 + (s.pickup + i * s.bpb) * s.beat - ctx.currentTime); });
+    next = t + s.beat * 4;
+    setTimeout(play, (next - ctx.currentTime - 1) * 1000);
+  };
+  play();
 }
 
 export const sfx = {
