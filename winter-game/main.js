@@ -1654,7 +1654,8 @@ addEventListener('mouseup', e => {
   } else if (d.kind === 'fish') {   // 다 구운 붕어빵을 선반 위에서 놓으면 선반으로 옮겨진다
     const s = carrySlot; carrySlot = null; s.carry = false;
     ray.setFromCamera(mouse, camera);
-    if (ray.intersectObject(shelfHit, false).length) takeOut(s); else if (s.group) s.group.position.set(s.x, s.group.position.y, s.z);
+    const fail = (quality(s.d[0]) + quality(s.d[1])) / 2 <= 0.25;   // 실패작은 클릭만 해도 버림
+    if ((!d.moved && fail) || ray.intersectObject(shelfHit, false).length) takeOut(s); else if (s.group) s.group.position.set(s.x, s.group.position.y, s.z);
   } else if (!d.moved) { if (d.slot) clickSlot(d.slot); }
 });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -2091,7 +2092,6 @@ function tick() {
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.95) emitSmoke(s, dt);
-    if (baking && s.d[s.side || 0] >= 1.6 && (s.burnT = (s.burnT || 0) + dt) > 1.6) { s.burnT = 0; setSlotState(s, 'empty'); sfx.burnt(); say('숯덩이가 돼서 버렸어요', 1.4); continue; }   // 실패한 건 까매진 뒤 자동으로 버림
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
   sfx.sizzle(mode === 'first' && (menu === 'fish' ? anyBake : cakes.some(c => onGrill(c) && c.state !== 'burned')) ? 1 : 0);
