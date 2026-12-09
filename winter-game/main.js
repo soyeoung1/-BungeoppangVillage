@@ -725,13 +725,36 @@ for(let i=0;i<20;i++){const t=i/20*4,k=Math.floor(t),f=t-k,hx=0.71*RX,hz=0.71*RZ
 // 비닐 바람막이 (좌·우·뒤): 위아래 빨간 띠 + 반투명 빨간 비닐 + 빛 반사 줄
 const vinylM=new THREE.MeshStandardMaterial({color:0xff7a62,transparent:true,opacity:0.3,roughness:0.15,metalness:0,depthWrite:false,side:THREE.DoubleSide});
 const shineM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.14,depthWrite:false,side:THREE.DoubleSide});
-for(const [len,y0,x,z,ry] of [[3.42,1.02,-2.45,CZ,Math.PI/2],[3.42,1.02,2.45,CZ,Math.PI/2],[4.84,0.02,0,-2.33,0]]){
+for(const [len,y0,x,z,ry] of [[5.34,0.02,0,-2.33,0]]){   // 뒤쪽 비닐 (좌우는 아래 세로형 바람막이)
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;cart.add(g);
   const h=EAVE-y0;
   const v=cartPart(new THREE.BoxGeometry(len,h-0.3,0.015),vinylM,0,y0+0.12+(h-0.3)/2,0,g);v.castShadow=false;v.renderOrder=2;
   cartPart(new THREE.BoxGeometry(len+0.04,0.2,0.04),redM,0,EAVE-0.1,0,g);
   cartPart(new THREE.BoxGeometry(len+0.04,0.2,0.04),redM,0,y0+0.1,0,g);
   for(let i=0;i<Math.round(len/0.9);i++){const s=cartPart(new THREE.PlaneGeometry(0.05,h-0.6),shineM,-len/2+0.45+i*0.9+0.2*Math.sin(i*3),y0+h/2,0.012,g);s.castShadow=s.receiveShadow=false;}
+}
+// 좌·우 세로형 비닐 바람막이: 천막 옆 처마 안쪽에서 조리대 아래까지 늘어지고, 아래로 갈수록 바깥으로 살짝 벌어짐 + 세로 주름.
+// 두께 있는 박스 메시를 휘어서 만듦 → 옆에서 보면 두께·굴곡이 보임. 맨 아래는 두꺼운 빨간 천 마감.
+{
+  const sideVinylM=new THREE.MeshStandardMaterial({color:0xffa898,emissive:0x5a1a0c,emissiveIntensity:0.22,transparent:true,opacity:0.32,roughness:0.12,metalness:0,depthWrite:false,side:THREE.DoubleSide});
+  const VX=RX-0.05, VTOP=EAVE-0.02, VBOT=0.42, SKB=0.06, Z0=-2.38, Z1=1.2, VL=Z1-Z0;
+  const fold=(lx,amp)=>amp*Math.sin(lx*2*Math.PI/0.5+1.3*Math.sin(lx*2.1));   // 세로 주름 (간격 일정치 않게)
+  const prof=(lx,y)=>{const v=Math.min(1,Math.max(0,(VTOP-y)/(VTOP-VBOT))),u=lx/VL+0.5;
+    return 0.03+0.17*v**1.6*(0.45+0.55*Math.sin(Math.PI*u))+fold(lx,0.008+0.03*v);};   // 위는 처마에 붙고, 아래로 갈수록 바깥으로 불룩
+  const sheet=(y1,y2,depth,sx,sy,off,m,g)=>{const geo=new THREE.BoxGeometry(VL,y2-y1,depth,sx,sy,1);geo.translate(0,(y1+y2)/2,0);
+    const p=geo.attributes.position;for(let i=0;i<p.count;i++) p.setZ(i,p.getZ(i)+off(p.getX(i),p.getY(i)));
+    geo.computeVertexNormals();return cartPart(geo,m,0,0,0,g);};
+  for(const s of [-1,1]){
+    const g=new THREE.Group();g.position.set(s*VX,0,(Z0+Z1)/2);g.rotation.y=s*Math.PI/2;cart.add(g);   // 로컬 +z = 바깥쪽
+    const v=sheet(VBOT,VTOP,0.018,56,18,prof,sideVinylM,g);v.castShadow=false;v.renderOrder=2;
+    sheet(SKB,VBOT+0.06,0.05,56,3,(lx)=>prof(lx,VBOT)+fold(lx,0.025),redM,g);   // 빨간 천 마감 (비닐 밑단을 살짝 덮음)
+    sheet(VTOP-0.1,VTOP+0.02,0.04,56,1,(lx)=>prof(lx,VTOP),redM,g);              // 위 처마에 물리는 빨간 띠
+    // 기둥과 연결: 앞·뒤 기둥에서 비닐까지 짧은 쇠 걸이 (위·가운데·아래)
+    for(const pz of [-2.30,1.12]) for(const y of [1.2,2.1,3.0]){
+      const lx=-s*(pz-(Z0+Z1)/2), out=VX+prof(lx,y)-2.42;   // 그룹 로컬 x로 환산한 비닐 위치까지 길이
+      const r=cartPart(new THREE.CylinderGeometry(0.018,0.018,out,6),poleM,s*(2.42+out/2),y,pz);r.rotation.z=Math.PI/2;
+    }
+  }
 }
 // 천막 아래 전구줄 (앞 처마)
 for(let k=0;k<4;k++){
