@@ -992,9 +992,10 @@ function updateCakes(dt, k) {
     if (cooking) {
       const was = c.d[c.side]; c.d[c.side] += dt / BAKE_T;
       if (was < 1 && c.d[c.side] >= 1) { sparkle(c); if (c.state === 'flipped') setCake(c, 'cooked'); }
-      if (c.d[c.side] >= 1.6) { setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 탔어요', 1.5); }
+      if (c.d[c.side] >= 1.6) { c.d = [1.7, 1.7]; c.burnT = 0; setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 숯덩이가 됐어요', 1.5); }
     }
     if (menu !== 'fish' && onGrill(c) && c.state !== 'grilling') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
+    if (c.state === 'burned' && menu !== 'fish' && (c.burnT = (c.burnT || 0) + dt) > 1.6) { removeCake(c); say('숯덩이 호떡은 버렸어요', 1.4); continue; }   // 실패한 호떡은 잠깐 보여준 뒤 자동으로 버림
     setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
@@ -1207,7 +1208,7 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       col = mix(col, vec3(0.45, 0.24, 0.08), 0.9 * smoothstep(0.5, 0.85, n) * smoothstep(0.6, 1.0, b));   // 진한 반점 (크고 또렷하게)
       col = mix(col, vec3(0.58, 0.32, 0.1), 0.55 * smoothstep(0.8, 1.05, uBake) * smoothstep(0.1, 0.35, c) * (1.0 - smoothstep(0.5, 0.8, c)));   // 가장자리 안쪽 진하게 눌은 테
       float burn = clamp((uBake - 1.1) / 0.5, 0.0, 1.0);
-      col = mix(col, vec3(0.08, 0.05, 0.04), burn * (0.45 + 0.55 * c));
+      col = mix(col, vec3(0.07, 0.05, 0.04), burn * (0.8 + 0.2 * c));   // 숯덩이: 가장자리까지 까맣게
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, 0.42, 0.7 * c * smoothstep(0.5, 1.0, uBake));   // 구워지면 기름 윤기`);
   };
@@ -1992,6 +1993,7 @@ function updateFirstPerson(dt) {
 function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어빵을 팔던 흐름 그대로)
   if (!c || (c.state !== 'cooked' && c.state !== 'burned')) return;
   const q = c.state === 'burned' ? 0 : (quality(c.d[0]) + quality(c.d[1])) / 2 * (c.pressOk ? 1 : 0.85), f = 'hotteok';
+  if (q <= 0.25) { removeCake(c); sfx.burnt(); say('실패한 호떡은 버렸어요', 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
   tray.push(q); trayF.push(f);
   removeCake(c);
   if (q > 0.25) sfx.take(); else sfx.burnt();
@@ -2004,6 +2006,7 @@ function takeOut(s) {
   if (s.state !== 'cooking') return;
   const q = (quality(s.d[0]) + quality(s.d[1])) / 2;
   const f = s.kind === 'hotteok' ? 'hotteok' : s.flavor || 'red';
+  if (q <= 0.25) { setSlotState(s, 'empty'); sfx.burnt(); say(`실패한 ${snackName(f)}은 버렸어요`, 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
   tray.push(q); trayF.push(f);
   setSlotState(s, 'empty');
   if (q > 0.25) sfx.take(); else sfx.burnt();
@@ -2088,6 +2091,7 @@ function tick() {
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.95) emitSmoke(s, dt);
+    if (baking && s.d[s.side || 0] >= 1.6 && (s.burnT = (s.burnT || 0) + dt) > 1.6) { s.burnT = 0; setSlotState(s, 'empty'); sfx.burnt(); say('숯덩이가 돼서 버렸어요', 1.4); continue; }   // 실패한 건 까매진 뒤 자동으로 버림
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
   sfx.sizzle(mode === 'first' && (menu === 'fish' ? anyBake : cakes.some(c => onGrill(c) && c.state !== 'burned')) ? 1 : 0);
