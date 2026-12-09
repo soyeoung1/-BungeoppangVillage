@@ -1019,7 +1019,7 @@ function hotMouseDown(e) {   // 호떡 모드 클릭: 호떡 · 누르개 · 반
   hoverSlot = pointedSlot();
   if (e.button === 2) { if (hoverSlot) takeOutCake(hoverSlot); return true; }
   ray.setFromCamera(mouse, camera);
-  if (bagOn && ray.intersectObjects(shelfBreads.children, true).length) return false;   // 쇼핑백 담기는 원래 처리로
+  if (ray.intersectObjects(shelfBreads.children, true).length) return false;   // 진열대 빵은 원래 처리로 (담기·옮기기·버리기)
   const t = ray.intersectObjects([pressHit, doughHit, sugarHit], false)[0];
   down = { hot: true, kind: hoverSlot ? 'cake' : t ? (t.object === pressHit ? 'press' : t.object === doughHit ? 'dough' : 'sugar') : 'plate', x: e.clientX, y: e.clientY, moved: false, slot: hoverSlot };
   if (down.kind === 'press') pressDrag = true;
@@ -1033,6 +1033,13 @@ panel(1.05, 0.065, 0.65, steel, 1.66, 1.16, -0.64);
 for (let i = 0; i < 7; i++) panel(0.035, 0.04, 0.60, iron, 1.23 + i * 0.14, 1.22, -0.64);
 const shelfHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.5, 0.75), hitMat); shelfHit.position.set(1.66, 1.4, -0.64); cart.add(shelfHit);
 const shelfBreads = new THREE.Group(); cart.add(shelfBreads);
+// 진열대 아래 쓰레기통: 진열된 빵을 끌어다 놓으면 버린다
+const binM = ironStd(0x5d6b62), bin = new THREE.Group(); bin.position.set(1.66, 0, -1.28); cart.add(bin);
+cartPart(new THREE.CylinderGeometry(0.19, 0.16, 0.6, 24, 1, true), binM, 0, 0.3, 0, bin);
+cartPart(new THREE.CircleGeometry(0.16, 24), mat(0x1c1a1f), 0, 0.02, 0, bin).rotation.x = -Math.PI / 2;
+cartPart(new THREE.TorusGeometry(0.19, 0.018, 8, 28), ironStd(0x48544c), 0, 0.6, 0, bin).rotation.x = Math.PI / 2;
+const binHit = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.75, 12), hitMat); binHit.position.y = 0.35; bin.add(binHit);
+function trashTray(i) { const f = trayF[i]; if (f == null) return; tray.splice(i, 1); trayF.splice(i, 1); sfx.burnt(); say(`${snackName(f)}을 버렸어요`, 1.4); updateHUD(); }
 function renderShelf() {
   while (shelfBreads.children.length) shelfBreads.remove(shelfBreads.children[0]);
   tray.slice(0, 6).forEach((q, i) => {
@@ -1631,6 +1638,7 @@ let kettleDrag = false, spoonDrag = false, carrySlot = null, lookX = 0, lookY = 
 const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 1, 8), new THREE.MeshBasicMaterial({ color: 0xf6e7a6 })), tipW = new THREE.Vector3();
 stream.visible = false; stream.userData.noOutline = true; scene.add(stream);
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitPt = new THREE.Vector3(), tmpV = new THREE.Vector3();
+const shelfPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function cursorOnPlane(h) { ray.setFromCamera(mouse, camera); dragPlane.constant = -(mold.position.y + h); return ray.ray.intersectPlane(dragPlane, hitPt); }
 renderer.domElement.addEventListener('mousedown', e => {
   sfx.init();
@@ -1641,7 +1649,7 @@ renderer.domElement.addEventListener('mousedown', e => {
   hoverSlot = pointedSlot();
   if (e.button === 2) { if (hoverSlot) takeOut(hoverSlot); return; }
   ray.setFromCamera(mouse, camera);
-  if (bagOn) { const bh = ray.intersectObjects(shelfBreads.children, true)[0]; if (bh) { let o = bh.object; while (o.parent !== shelfBreads) o = o.parent; putInBag(shelfBreads.children.indexOf(o)); return; } }
+  { const bh = ray.intersectObjects(shelfBreads.children, true)[0]; if (bh) { let o = bh.object; while (o.parent !== shelfBreads) o = o.parent; o.getWorldPosition(tmpV); shelfPlane.constant = -tmpV.y; down = { kind: 'shelf', i: shelfBreads.children.indexOf(o), o, x: e.clientX, y: e.clientY, moved: false }; return; } }   // 진열대 빵: 클릭은 쇼핑백 담기, 끌어서 쓰레기통·쇼핑백에 놓기
   const lh = ray.intersectObjects(lids, false)[0];
   if (lh) { down = { kind: 'lid', x: e.clientX, y: e.clientY, moved: false, slot: lh.object.userData.slot }; return; }
   const t = ray.intersectObjects([pitcherHit, trayHit, ...SAUCE_HITS], false)[0];
@@ -1669,6 +1677,12 @@ addEventListener('mouseup', e => {
     ray.setFromCamera(mouse, camera);
     const fail = slotQ(s) <= 0.25;   // 실패작은 클릭만 해도 버림
     if ((!d.moved && fail) || ray.intersectObject(shelfHit, false).length) takeOut(s); else if (s.group) s.group.position.set(s.x, s.group.position.y, s.z);
+  } else if (d.kind === 'shelf') {
+    ray.setFromCamera(mouse, camera);
+    if (!d.moved) { if (bagOn) putInBag(d.i); }
+    else if (ray.intersectObject(binHit, false).length) trashTray(d.i);
+    else if (bagOn && bagStall.visible && ray.intersectObject(bagStall, true).length) putInBag(d.i);
+    renderShelf();
   } else if (!d.moved) { if (d.slot) clickSlot(d.slot); }
 });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -1683,6 +1697,7 @@ addEventListener('mousemove', e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   if (down) {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) down.moved = true;
+    if (down.kind === 'shelf' && down.moved) { ray.setFromCamera(mouse, camera); if (ray.ray.intersectPlane(shelfPlane, tmpV)) down.o.position.copy(cart.worldToLocal(tmpV)); }   // 진열대 빵을 끄는 동안 마우스를 따라온다
     if (down.kind === 'plate' && down.moved) {
       if (!down.hot && down.slot && down.slot.state === 'cooking') { down.kind = 'fish'; carrySlot = down.slot; carrySlot.carry = true; }
       else down.kind = 'spin';   // 빈 곳을 끌면 불판이 돌아간다
