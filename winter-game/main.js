@@ -878,7 +878,7 @@ let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 
 const SAUCE_COLOR = { red: 0x6b1f2a, pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 }, SAUCE_HITS = [];
 const SAUCE_GRAIN = {   // 소스 재질: 팥소처럼 바탕색 + 알갱이 점 + 은은한 윤기
   pizza: () => grainMat('#c8361f', ['#e0502c', '#9e2414', '#f2c64a', '#3f7a2e', '#fff0c0'], 700, 0.6),   // 토마토 소스 + 치즈·바질 조각
-  cream: () => grainMat('#f0cf78', ['#f8e2a0', '#e2b85c', '#fff4d0', '#5a3a22'], 600, 0.5),             // 커스터드 + 바닐라 씨
+  cream: () => grainMat('#f0cf78', ['#f8e2a0', '#e8c466', '#fff4d0', '#f4d888'], 600, 0.5),             // 커스터드: 노란색 결만 (갈색 점 없음)
   choco: () => grainMat('#4e2a1a', ['#6a3a22', '#38180e', '#7a4a2e', '#2a1008'], 800, 0.55),
 };
 let sauceN = 0;
