@@ -774,15 +774,17 @@ const slots=[],hitMat=new THREE.MeshBasicMaterial({visible:false});
 // 붕어빵 굽기 바: 꼬리 위에 꼬리 폭만큼. 표시가 왼→오로 움직이고 초록 칸에서 꺼내면 맛있고, 빨간 칸으로 넘어가면 탄다
 // 붕어빵 굽기 바(assets/ui/bake_bar.webp + bake_needle.png): 꼬리 위에서 늘 화면을 향하고, 초침이 왼→오로 움직인다
 // 노란 칸(맛있음)에서 꺼내면 좋고, 붉은 칸으로 넘어가면 탄다. 그림의 칸 위치에 맞춰 익힘 정도를 구간별로 옮김
-const BAR_W=0.5,BAR_H=BAR_W*318/1883,BAR_X=[0.047,0.955],BAR_K=[[0,0],[0.8,0.436],[1.25,0.658],[1.6,1]];
+const BAR_W=0.4,BAR_H=BAR_W*318/1883,BAR_X=[0.047,0.955],BAR_K=[[0,0],[0.8,0.436],[1.25,0.658],[1.6,1]];
 const barT=d=>{d=Math.max(0,Math.min(1.6,d));for(let i=1;i<BAR_K.length;i++){const[a,u]=BAR_K[i-1],[b,v]=BAR_K[i];if(d<=b)return u+(v-u)*(d-a)/(b-a);}return 1;};
 const uiTex=(f,x0,y0,x1,y1,W,H)=>{const t=new THREE.TextureLoader().load('assets/ui/'+f);t.colorSpace=THREE.SRGBColorSpace;t.repeat.set((x1-x0)/W,(y1-y0)/H);t.offset.set(x0/W,(H-y1)/H);return t;};
 const barTex=uiTex('bake_bar.webp',56,203,1939,521,2000,688),needleTop=uiTex('bake_needle.png',17,19,181,185,205,440),needleBot=uiTex('bake_needle.png',17,285,181,421,205,440);   // 초침 가운데 막대 100px를 잘라 짧게
 function makeBakeBar(){
  const g=new THREE.Group();g.position.set(0.27,0.32,0);g.visible=false;
  const quad=(tex,w,h,ro)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=ro;m.userData.noOutline=true;g.add(m);return m;};
- quad(barTex,BAR_W,BAR_H,20);
- const px=BAR_H*1.3/402,mk=new THREE.Group(),y0=-BAR_H*0.17;g.add(mk);g.userData.mk=mk;   // 초침: 끝이 바 안쪽 칸을 가리킴
+ const UP=0.016;quad(barTex,BAR_W,BAR_H,20).position.y=UP;   // 꼬리보다 살짝 위
+ const gx=t=>BAR_W*(BAR_X[0]-0.5+(BAR_X[1]-BAR_X[0])*t),gold=quad(null,gx(BAR_K[2][1])-gx(BAR_K[1][1]),BAR_H*0.5,20.5);   // 잘 구워지는 노란 칸을 진한 황금색으로 덧칠
+ gold.material.color.set(0xffa800);gold.material.opacity=0.6;gold.position.set((gx(BAR_K[1][1])+gx(BAR_K[2][1]))/2,UP+BAR_H*0.03,0);
+ const px=BAR_H*1.3/402,mk=new THREE.Group(),y0=UP-BAR_H*0.17;g.add(mk);g.userData.mk=mk;   // 초침: 끝이 바 안쪽 칸을 가리킴
  const top=quad(needleTop,164*px,166*px,21),bot=quad(needleBot,164*px,136*px,21);mk.add(top,bot);bot.position.y=y0+68*px;top.position.y=y0+136*px+83*px;
  return g;
 }
