@@ -1153,9 +1153,27 @@ function buildFishHalf() {
   return geo;
 }
 // 반죽 재질: uBake(0 반죽 → 1 완성 → 1.1~1.6 타버림)에 따라 크림 → 밝은 황금 → 윤기 있는 황금빛 오렌지 → 진갈색 + 불규칙한 탄 자국
+// 레퍼런스 그림(assets/fish/front_*.png) 4장을 2x2로 모은 표면 그림: 몸통 영역을 붕어빵 UV(위에서 본 실루엣 범위)에 맞춰 늘리고, 바깥은 번지게 채움
+const fishSkin = (() => {
+  const CW = 512, CH = 330, cv = document.createElement('canvas'); cv.width = CW * 2; cv.height = CH * 2;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  ['front_01_raw', 'front_02_light_golden', 'front_03_perfect_golden', 'front_04_burnt'].forEach((f, k) => {
+    const im = new Image(); im.onload = () => {
+      const tc = document.createElement('canvas'); tc.width = im.width; tc.height = im.height; const tx = tc.getContext('2d'); tx.drawImage(im, 0, 0);
+      const d = tx.getImageData(0, 0, im.width, im.height).data; let x0 = im.width, y0 = im.height, x1 = 0, y1 = 0, r = 0, g = 0, b = 0, n = 0;
+      for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) { const i = (y * im.width + x) * 4; if (d[i + 3] > 200) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } }
+      const x = cv.getContext('2d'), ox = (k % 2) * CW, oy = (k >> 1) * CH, w = x1 - x0, h = y1 - y0;
+      x.save(); x.beginPath(); x.rect(ox, oy, CW, CH); x.clip();
+      x.fillStyle = `rgb(${r / n | 0},${g / n | 0},${b / n | 0})`; x.fillRect(ox, oy, CW, CH);
+      x.filter = 'blur(14px)'; x.drawImage(im, x0, y0, w, h, ox - CW * 0.08, oy - CH * 0.08, CW * 1.16, CH * 1.16);
+      x.filter = 'none'; x.drawImage(im, x0, y0, w, h, ox, oy, CW, CH); x.restore(); t.needsUpdate = true;
+    }; im.src = `assets/fish/${f}.png`;
+  });
+  return t;
+})(), FISH_SKIN_MIX = 0.6;   // 그림을 입히는 정도 (0: 모델 색만, 1: 그림만)
 function fishMat(geo) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.85, sheenColor: new THREE.Color(0xffe2b0), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
-  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char } };
+  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char }, uSkin: { value: fishSkin }, uSkinMix: { value: FISH_SKIN_MIX } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -1163,6 +1181,8 @@ function fishMat(geo) {
     sh.fragmentShader = `varying float vCrust;
 uniform float uBake;
 uniform vec3 cBat, cGold, cCar, cEdge, cBurn, cLight, cChar;
+uniform sampler2D uSkin;
+uniform float uSkinMix;
 float gGold, gPatch;
 float fhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fhash(i), fhash(i + vec2(1, 0)), f.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), f.x), f.y); }
@@ -1178,13 +1198,18 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       vec2 q = vAlphaMapUv * vec2(6.0, 4.0);
       float n = 0.55 * fnoise(q) + 0.3 * fnoise(q * 2.3 + 7.1) + 0.15 * fnoise(q * 5.1 - 3.7);
       gPatch = smoothstep(0.66 - 0.4 * burn, 0.8 - 0.4 * burn, n + 0.2 * c) * smoothstep(0.0, 0.2, burn);   // 탄 자국: 양각·가장자리부터 얼룩지게 번진다
+      vec2 su = clamp(vAlphaMapUv, 0.004, 0.996) * 0.5;   // 굽기 단계별 그림 (크림 → 밝은 황금 → 황금빛 오렌지 → 탐)
+      vec3 sk = mix(texture2D(uSkin, su + vec2(0.0, 0.5)).rgb, texture2D(uSkin, su + vec2(0.5, 0.5)).rgb, smoothstep(0.15, 0.55, uBake));
+      sk = mix(sk, texture2D(uSkin, su).rgb, smoothstep(0.55, 0.95, uBake));
+      sk = mix(sk, texture2D(uSkin, su + vec2(0.5, 0.0)).rgb, smoothstep(1.1, 1.5, uBake));
+      col = mix(col, sk, uSkinMix);
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, 0.4, gGold) + 0.2 * gPatch;   // 잘 구우면 윤기, 탄 곳은 푸석`).replace('#include <opaque_fragment>', `outgoingLight = clamp(outgoingLight * 1.2, diffuseColor.rgb * vec3(0.42, 0.27, 0.16), diffuseColor.rgb * 1.45);   // 그늘은 검정 대신 붕어빵보다 진한 갈색, 강한 조명은 은은하게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust4';
+  m.customProgramCacheKey = () => 'fishCrust5';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
