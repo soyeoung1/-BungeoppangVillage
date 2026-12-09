@@ -1200,11 +1200,12 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float c = smoothstep(0.25, 0.95, vHP.y / 0.19);                 // 0 가장자리 → 1 철판에 닿는 가운데
-      float n = vn(vHP.xz * 38.0) * 0.6 + vn(vHP.xz * 95.0) * 0.4;
+      float n = vn(vHP.xz * 22.0) * 0.6 + vn(vHP.xz * 60.0) * 0.4;
       float b = uBake * (0.72 + 0.5 * c) + (n - 0.5) * 0.45 * c;
       vec3 col = mix(vec3(0.96, 0.88, 0.66), vec3(0.97, 0.72, 0.3), smoothstep(0.12, 0.6, b));
       col = mix(col, vec3(0.84, 0.52, 0.15), smoothstep(0.6, 1.05, b));   // 누렇고 노릇하게
-      col = mix(col, vec3(0.52, 0.3, 0.12), 0.65 * smoothstep(0.62, 0.95, n) * smoothstep(0.75, 1.1, b));   // 진한 반점
+      col = mix(col, vec3(0.45, 0.24, 0.08), 0.9 * smoothstep(0.5, 0.85, n) * smoothstep(0.6, 1.0, b));   // 진한 반점 (크고 또렷하게)
+      col = mix(col, vec3(0.58, 0.32, 0.1), 0.55 * smoothstep(0.8, 1.05, uBake) * smoothstep(0.1, 0.35, c) * (1.0 - smoothstep(0.5, 0.8, c)));   // 가장자리 안쪽 진하게 눌은 테
       float burn = clamp((uBake - 1.1) / 0.5, 0.0, 1.0);
       col = mix(col, vec3(0.08, 0.05, 0.04), burn * (0.45 + 0.55 * c));
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
