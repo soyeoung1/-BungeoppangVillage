@@ -1987,15 +1987,15 @@ const starTex = (() => { const c = document.createElement('canvas'); c.width = c
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 const SPARKS = [];
 for (let i = 0; i < 16; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); sp.visible = false; sp.userData = { life: 0, max: 1 }; scene.add(sp); SPARKS.push(sp); }
-function sparkle(s) {
-  for (let k = 0; k < 3; k++) { const p = SPARKS.find(q => !q.visible); if (!p) return;   // 작게 3개만
+function sparkle(s, n = 3, k = 1) {
+  for (let i = 0; i < n; i++) { const p = SPARKS.find(q => !q.visible); if (!p) return;   // 작게 3개만
     s.hit.getWorldPosition(p.position); p.position.x += (Math.random() - 0.5) * 0.3; p.position.z += (Math.random() - 0.5) * 0.2; p.position.y += 0.15 + Math.random() * 0.1;
-    p.userData.life = -k * 0.08; p.userData.max = 0.7; p.material.rotation = Math.random() * 3; p.visible = true; }
+    p.userData.life = -i * 0.08; p.userData.max = 0.7; p.userData.k = k; p.material.rotation = Math.random() * 3; p.visible = true; }
 }
 function updateBakeSmoke(dt) {
   for (const p of SPARKS) if (p.visible) {
     const u = p.userData; u.life += dt; if (u.life >= u.max) { p.visible = false; continue; } const t = Math.max(0, u.life) / u.max;
-    p.material.opacity = Math.sin(t * Math.PI); p.scale.setScalar(0.04 + 0.07 * Math.sin(t * Math.PI)); p.material.rotation += dt * 2; p.position.y += dt * 0.15;
+    const k = u.k ?? 1; p.material.opacity = k * Math.sin(t * Math.PI); p.scale.setScalar(k * (0.04 + 0.07 * Math.sin(t * Math.PI))); p.material.rotation += dt * 2; p.position.y += dt * 0.15;
   }
   for (const p of SMOKE) if (p.visible) {
     const u = p.userData; u.life += dt; const t = u.life / u.max; if (t >= 1) { p.visible = false; continue; }
@@ -2136,13 +2136,14 @@ function tick() {
   let anyBake = false;
   for (const s of slots) {
     const baking = menu === 'fish' && !s.open && (s.state === 'ready' || s.state === 'cooking');
-    if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; const done = s.kind === 'hotteok' ? 1 : FISH_DONE; if (was < done && s.d[k] >= done) sparkle(s); }   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
+    if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (s.kind === 'hotteok' && was < 1 && s.d[k] >= 1) sparkle(s); }   // 붕어빵은 아래 황금 시간 반짝임으로 대신   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
     if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(cookColor(s.d[0]));
     if (s.state === 'cooking') {
       const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0;
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.15) emitSmoke(s, dt);
+    if (mode === 'first' && menu === 'fish' && s.kind !== 'hotteok' && !s.carry && (s.state === 'ready' || s.state === 'cooking') && s.d[0] >= FISH_DONE && s.d[0] <= BAR_MAX * BAR_Z[1]) { const w = Math.sin(Math.PI * (s.d[0] - FISH_DONE) / (BAR_MAX * BAR_Z[1] - FISH_DONE)); if ((s.spT = (s.spT || 0) + dt) > 0.3 + (1 - w) * 0.6) { s.spT = 0; sparkle(s, 1, 0.25 + 0.75 * w); } }   // 노란 칸(황금 시간) 동안 반짝: 들어설 때 서서히 커지고, 가운데서 가장 밝고, 끝으로 갈수록 서서히 줄어듦
     if (s.bar) { const on = mode === 'first' && s.kind !== 'hotteok' && !s.carry && (s.state === 'ready' || s.state === 'cooking') && s.d[0] > 0; s.bar.visible = on; if (on) { s.bar.parent.getWorldQuaternion(_bq); s.bar.quaternion.copy(_bq.invert()).multiply(camera.quaternion); s.bar.userData.mk.position.x = BAR_W * (BAR_X[0] - 0.5 + (BAR_X[1] - BAR_X[0]) * barT(s.d[0])); } }
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
