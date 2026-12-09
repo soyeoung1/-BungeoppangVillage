@@ -134,7 +134,6 @@ export async function buildVillage(ctx) {
   const TERR = [];                                                          // 눈 단(지형 턱) 자리: 나무가 파묻히지 않게 피함
   const onTerr = (x, z, m = 1.2) => TERR.some(t => Math.hypot(x - t.x, z - t.z) < t.r + m);
   const free = (x, z, pathD = 3.4, houseD = 6.5) => dPath(x, z) > pathD && dStream(x, z) > 3.2 && !nearHouse(x, z, houseD) && !inKeep(x, z) && !onTerr(x, z);
-  const xfs = (x, y, z, sx, sy, sz, rot = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(sx, sy, sz));
 
   // ───────── ① 눈 단: Platformer block-snow(흰 눈 윗면 + 갈색 흙 옆면)로 마을 둘레를 낮은 턱으로 감싼다 (걷는 곳은 평지 그대로) ─────────
   {

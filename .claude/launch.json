@@ -4,7 +4,7 @@
     {
       "name": "winter-game",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8080", "--directory", "winter-game"],
+      "runtimeArgs": ["winter-game/serve.py", "8080"],
       "port": 8080
     }
   ]

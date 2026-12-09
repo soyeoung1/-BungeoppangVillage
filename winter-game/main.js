@@ -550,44 +550,6 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   return g;
 }
 // 마을배치도 기준 건물 6채: 집A(-16,4) 집B(-12,-14) 집C(12,-14) 집D(16,2) 상점(14,-6) 찻집(-14,-6)
-// 눈 덮인 통나무 오두막: Holiday Kit cabin-* 모듈(1칸 = 1단위)을 2×2칸으로 조립해 크게(×S) 키움. 일반 집(코드로 만든 하프팀버)과 섞어 마을이 단조롭지 않게
-const CABIN_PARTS = ['cabin-wall', 'cabin-doorway', 'cabin-door-rotate', 'cabin-window-a', 'cabin-window-large', 'cabin-corner-logs', 'cabin-roof-snow', 'cabin-roof-snow-chimney', 'cabin-wall-roof', 'cabin-wall-wreath'];
-const CAB = {};
-{
-  const ld = new GLTFLoader(); let cabMat = null;
-  await Promise.all(CABIN_PARTS.map(async n => {
-    try {
-      const root = (await ld.loadAsync(`assets/holiday/${n}.glb`)).scene;
-      root.traverse(o => { if (!o.isMesh) return; const map = o.material.map;
-        if (map) { map.magFilter = map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; }
-        o.material = cabMat ||= new THREE.MeshToonMaterial({ map, gradientMap: toonGrad, color: 0xfff0e4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 });   // 조각 전부 재질 1개 공유
-        o.castShadow = o.receiveShadow = true; o.userData.noOutline = true; });
-      CAB[n] = root;
-    } catch (e) { console.warn('[cabin] 로드 실패', n); }
-  }));
-}
-function cabinHouse(x, z, o = {}) {
-  if (CABIN_PARTS.some(n => !CAB[n])) return house(x, z, 0xdcb878, undefined, o);   // 모델이 없으면 일반 집으로 대체
-  const S = o.S ?? 2.7, g = new THREE.Group(); g.position.set(x, 0, z);
-  const phi = Math.atan2(PLAZA.x - x, PLAZA.z - z); g.rotation.y = phi; scene.add(g);
-  const c = new THREE.Group(); c.scale.setScalar(S); g.add(c);
-  const put = (n, px, py, pz, rot, mirror = false) => { const m = CAB[n].clone(true); m.position.set(px, py, pz); m.rotation.y = rot; if (mirror) m.scale.x = -1; c.add(m); return m; };
-  const F = 0, Rt = Math.PI / 2, B = Math.PI, L = -Math.PI / 2;   // 앞(+z, 광장 쪽) / 오른쪽 / 뒤 / 왼쪽
-  put('cabin-window-large', -0.5, 0, 0.5, F); put('cabin-doorway', 0.5, 0, 0.5, F); put('cabin-door-rotate', 0.5, 0, 0.5, F);   // 앞: 큰 창 + 문
-  put('cabin-wall', -0.5, 0, -0.5, B); put('cabin-window-a', 0.5, 0, -0.5, B);                                                   // 뒤
-  put('cabin-window-a', -0.5, 0, 0.5, L); put('cabin-wall', -0.5, 0, -0.5, L);                                                   // 왼쪽
-  put(o.wreath ? 'cabin-wall-wreath' : 'cabin-window-a', 0.5, 0, 0.5, Rt); put('cabin-wall', 0.5, 0, -0.5, Rt);                 // 오른쪽
-  put('cabin-corner-logs', -0.5, 0, 0.5, F); put('cabin-corner-logs', 0.5, 0, 0.5, Rt); put('cabin-corner-logs', 0.5, 0, -0.5, B); put('cabin-corner-logs', -0.5, 0, -0.5, L);
-  for (const j of [0.5, -0.5]) { put('cabin-roof-snow', -0.5, 1, j, B); put(j < 0 ? 'cabin-roof-snow-chimney' : 'cabin-roof-snow', 0.5, 1, j, 0); }   // 눈 지붕 (용마루는 가운데)
-  put('cabin-wall-roof', 0.5, 1, 0.5, F); put('cabin-wall-roof', -0.5, 1, 0.5, F, true);                                          // 박공 (앞)
-  put('cabin-wall-roof', -0.5, 1, -0.5, B); put('cabin-wall-roof', 0.5, 1, -0.5, B, true);                                        // 박공 (뒤)
-  // 창·문의 따뜻한 불빛 (조명 대신 글로우)
-  for (const [gx, gy, gz, sz] of [[-0.5, 0.5, 0.9, 2.6], [0.5, 0.45, 0.85, 2.2], [-0.95, 0.5, 0, 1.8], [0.95, 0.5, 0, 1.8]]) glow(g, gx * S, gy * S, gz * S, sz, 0.6);
-  const w = 2 * S, d = 2 * S;
-  HOUSES.push({ x, z, phi, w, d, base: 0, h: S }); COLLIDERS.push({ x, z, r: w * 0.62 });
-  const dist = d / 2 + 2.1; g.userData.front = [x + Math.sin(phi) * dist, z + Math.cos(phi) * dist];
-  return g;
-}
 // 집은 광장(0,1)을 중심으로 반지름 17 원 위에 약 36° 간격으로 고르게 (입구(남)·언덕(북)은 비움), 모두 광장을 바라봄
 const ringPos = deg => [Math.cos(deg * Math.PI / 180) * 17, PLAZA.z + Math.sin(deg * Math.PI / 180) * 17];
 const hE = house(...ringPos(128), 0xead2b8, undefined, { w: 5.4, d: 4.8, roofH: 3.4, shutter: 0x3f6b4a, porch: true, chim: -1, rng: mulberry32(128) });   // 하프팀버 집 (뾰족 지붕 + 현관): 입구 왼쪽
@@ -688,7 +650,6 @@ const STREAMPTS = [];                                   // 개울(물 표현)은
 {
   const g = new THREE.PlaneGeometry(110, 110, 80, 80); g.rotateX(-Math.PI / 2);
   const P = g.attributes.position, sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const dmin = (x, z, pts) => { let d = 1e9; for (const p of pts) { const e = Math.hypot(x - p[0], z - p[1]); if (e < d) d = e; } return d; };
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z);
     let amp = 0.6 * sm(15, 26, Math.hypot(x - PLAZA.x, z - PLAZA.z)) * (1 - sm(42, 54, r));   // 높이 차이 최소화
@@ -821,15 +782,13 @@ cartPart(new THREE.CylinderGeometry(1.06,1.03,0.12,64),cavity,0,0.06,0,mold);
 const topPlate=new THREE.ExtrudeGeometry(plate,{depth:0.05,bevelEnabled:false,curveSegments:32});topPlate.rotateX(-Math.PI/2);
 cartPart(topPlate,iron,0,0.121,0,fishTurn);
 const rim=cartPart(new THREE.TorusGeometry(1.04,0.04,8,80),ironStd(0x3c3943),0,0.17,0,mold);rim.rotation.x=Math.PI/2;
-const lidGeo=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.035,bevelEnabled:false});lidGeo.rotateX(-Math.PI/2);lidGeo.scale(1.12,1,1.12);const lidGeoR=lidGeo.clone();lidGeo.translate(0.39,0,0);lidGeoR.translate(-0.39,0,0);   // 바깥쪽 가장자리를 경첩으로: 왼쪽 틀은 왼쪽, 오른쪽 틀은 오른쪽으로 열린다
-const lidGeoC=lidGeo.clone().translate(-0.39,0,0),lidMat=mat(0x2a292e),lids=[],castIron=ironStd(0x46434e),floorIron=ironStd(0x55515d),engrave=mat(0x08080b),pitRim=mat(0x6a6774);
+const lidMat=mat(0x2a292e),lids=[],castIron=ironStd(0x46434e),floorIron=ironStd(0x55515d);
 const fp16=outline.map(p=>new THREE.Vector2(p.x,p.y));
 const frameShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.18,p.y*1.18)));frameShape.holes.push(new THREE.Path(fp16));
 const lidRingShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.12,p.y*1.12)));lidRingShape.holes.push(new THREE.Path(fp16.map(p=>new THREE.Vector2(p.x*0.98,p.y*0.98))));
 const lidRing=new THREE.ExtrudeGeometry(lidRingShape,{depth:0.018,bevelEnabled:true,bevelThickness:0.008,bevelSize:0.008,bevelSegments:4,curveSegments:24});lidRing.translate(0,0,0.008);lidRing.rotateX(-Math.PI/2);   // 뚜껑 테두리 (가운데는 볼록한 붕어빵 껍데기)
 const frameGeo=new THREE.ExtrudeGeometry(frameShape,{depth:0.02,bevelEnabled:false,curveSegments:16});frameGeo.rotateX(-Math.PI/2);   // 검은 주철 테두리
 const floorGeo=new THREE.ShapeGeometry(new THREE.Shape(fp16));floorGeo.rotateX(-Math.PI/2);                                           // 틀 바닥
-const scaleArc=new THREE.TorusGeometry(0.034,0.0055,4,8,Math.PI);scaleArc.rotateX(-Math.PI/2);
 centers.forEach(([cx,rz],k)=>{
  const unit=new THREE.Group();unit.position.set(cx,0,rz);unit.rotation.y=slotRot[k];fishTurn.add(unit);   // 이 틀의 모든 부품(테두리·음각·경첩·뚜껑·클릭판)이 한 몸으로 움직인다
  cartPart(frameGeo,castIron,0,0.171,0,unit);
@@ -1296,7 +1255,6 @@ const CUST_POS = new THREE.Vector3(-0.3, 0, 19.6), CUST_ROT = 0;   // 튜토리�
 let kidGreeted = false;   // 민수가 이번에 다가왔을 때 이미 말을 걸었는지 (멀어지면 다시 false)
 customer.userData.id = 'kid'; customer.position.copy(CUST_POS); customer.rotation.y = CUST_ROT;
 
-window.__dbg = window.__dbg || {}; window.__dbg.THREE = THREE; window.__dbg.player = player;
 // 마을 주민 5명 (손님 자리의 꼬마 포함 총 6명 + 플레이어): 집 앞/광장에 배치, 각자 다른 대기 모션
 const NPC_LIST = [customer];
 // 주민 6명: kid=모모(양, 위 customer) · postman=루루(흰 유령) · grandma=북극곰 · cafe=토끼 · prankster=다람쥐 · popo=눈사람
@@ -1379,8 +1337,6 @@ function updateWalkers(dt) {
   }
 }
 const walking = o => WALKERS.find(w => w.o === o)?.moving || false;
-window.__dbg.npcs = NPC_LIST;   // 개발용
-window.__dbg.bake = () => ({ slots, setSlotState, cakes });   // 개발용
 
 addOutlines(scene);
 
@@ -1476,7 +1432,6 @@ function pickFlavor() {   // 레시피북을 살 돈이 모이면 아직 없는 
 }
 const keys = {};
 let yaw = 0, pitch = 0.45, camDist = 13, camDistTarget = 13;   // 휠로 camDistTarget을 바꾸면 camDist가 부드럽게 따라감 (6.5~29, 3인칭 시야각 35° 기준)
-window.__dbg = Object.assign(window.__dbg || {}, { tp: (x, z, y = yaw, d = camDist, p = pitch) => { player.position.set(x, 0, z); yaw = y; camDist = camDistTarget = d; pitch = p; } });  // 개발용: 위치/시점 이동
 let dragging = false;
 let hoverSlot = null;
 const mouse = new THREE.Vector2();
@@ -1932,7 +1887,6 @@ function buyRecipe(id) {
   money -= r.price; sfx.buy(); ownedRecipes.add(id); addSauce(id);
   updateHUD(); updateShop(); say(`${r.name}을 샀어요!`, 2);
 }
-window.__dbg.money = n => { money = n; updateHUD(); };   // 개발용: 돈 설정
 function persist() {
   if (!saveReady) return;
   const qf = {}; for (const id of quests) if (NPC_QUESTS[id].flavor !== undefined) qf[id] = NPC_QUESTS[id].flavor;

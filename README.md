@@ -17,10 +17,10 @@ npm install
 | 방법 | 명령 (`winter-game` 폴더에서) |
 |---|---|
 | 게임 앱으로 실행 | `npm start` (처음 한 번은 Electron을 내려받느라 조금 걸림) |
-| 브라우저로 실행 | `python -m http.server 8080` → http://localhost:8080 |
+| 브라우저로 실행 | `python serve.py` → http://localhost:8080 |
 | exe 만들기 | `npm run dist` → `winter-game/dist/WinterSnackShop.exe` (약 120MB, 몇 분 걸림) |
 
-- 브라우저로 볼 때 수정한 내용이 안 보이면 **Ctrl+F5** (예전 파일이 캐시에 남아 있음)
+- `serve.py`는 캐시를 끄기 때문에 `git pull`로 받은 최신 코드가 새로고침만 해도 바로 적용됨
 - 주소 뒤에 `?nobloom`을 붙이면 빛 번짐 효과를 꺼서 가벼워짐
 
 ## 폴더 구성
