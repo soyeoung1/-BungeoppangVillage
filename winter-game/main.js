@@ -1479,7 +1479,7 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
 }
 // 발밑 둥근 그림자: 가운데가 진하고 가장자리로 흐려지는 원 (캐릭터를 따라 움직임)
-const REAL_SHADOW = new Set([player]);   // 달빛 실시간 그림자를 쓰는 캐릭터 (지금은 주인공만. NPC도 쓰려면 여기에 추가)
+const REAL_SHADOW = new Set([player, ...NPC_LIST]);   // 달빛 실시간 그림자를 쓰는 캐릭터 (주인공 + 모든 NPC)
 {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#d8d8d8'); gr.addColorStop(0.7, '#404040'); gr.addColorStop(1, '#000000');   // 주민: 발밑에 작고 진한 접지 그림자

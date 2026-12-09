@@ -31,8 +31,8 @@ export async function loadChars({ THREE, toonGrad }) {
   // ---------- 점토 장난감 질감 (주인공 + 다리 구간 소품): 무광 Standard + 카메라 기준 주광 + 가로등 빛·반사광 + 눈 되비침 + 바닥 같은 푸른 보랏빛 그늘 + AO
   const CLAY = { key: 0.42, lamp: 0.4, lampR: 5.5, rim: 0.5, bounce: 0.18, shade: 0.55, ao: 0.55, low: 0.7, hero: 0.85, props: 0.85, edge: 0.65, edgeT: 0.026,
     cEdge: 0.18, cEdgeT: 0.012, cAo: 0.78, cLow: 0.56, cRim: 0.55, cRimP: 5.0 };   // 캐릭터 전용: 아주 옅은 외곽선 · 진한 AO · 아래쪽 더 어둡게 · 가로등 쪽 얇은 림   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 아래쪽 밝기(대비) · 주인공/소품 밝기 · 외곽선 진하기
-  // 부드러운 무광 재질 (공통 설정): 지금은 주인공만. NPC에도 쓰려면 SOFT.npc = true
-  const SOFT = { npc: false, wrap: 0.55, ao: 0.62, furFuzz: 0.16, furWarm: 0.08, sheen: 0.14, skinWarm: 0.06 };   // 감싸는 빛 정도 · AO 세기 · 털 가장자리 솜털 빛 · 털 속 따뜻한 빛 · 옷 천 광택 · 피부 따뜻함
+  // 부드러운 무광 재질 (공통 설정): 주인공 + NPC (SOFT.npc)
+  const SOFT = { npc: true, wrap: 0.55, ao: 0.62, furFuzz: 0.16, furWarm: 0.08, sheen: 0.14, skinWarm: 0.06 };   // 감싸는 빛 정도 · AO 세기 · 털 가장자리 솜털 빛 · 털 속 따뜻한 빛 · 옷 천 광택 · 피부 따뜻함
   const PART = { fur: 'fur', sweater: 'fabric', Scarf: 'fabric', base_body: 'skin', ears: 'skin' };   // 메시 이름 → 재질 종류
   const CU = { uLamps: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, uLampN: { value: 0 } };
   const f3 = v => v.toFixed(3);
