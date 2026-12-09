@@ -2193,24 +2193,22 @@ function finishTutorial() {   // 튜토리얼 끝: 민수가 첫 붕어빵을 �
   say(`민수가 답례로 ${won(STORY.kid.reward)}을 줬어요. ${NPC_QUESTS[MAIN_ORDER[0]].name} 머리 위에 !가 떴어요`, 4);
   kidGo([KID_PATH[1], KID_PATH[0], CUST_POS], () => { customer.rotation.y = CUST_ROT; });   // 우체통 앞 원래 자리로
 }
-const CINE = { R: 16, y: 7.4, lookY: 1.6, rMin: 7, N: 72, IN: 1.6, HOLD0: 3.0, ROT: 20, HOLD1: 2.6 };   // 엔딩 카메라: 궤도 반지름·높이, 정면 1.6초 다가가 잠깐 멈춤 → 20초 한 바퀴 → 2.6초 정지
+const CINE = { R: 16, y: 7.4, lookY: 1.6, N: 72, IN: 1.6, HOLD0: 3.0, ROT: 20, HOLD1: 2.6 };   // 엔딩 카메라: 궤도 반지름·높이, 정면 1.6초 다가가 잠깐 멈춤 → 20초 한 바퀴 → 2.6초 정지
 function startEnding() {   // 엔딩: 다시 불이 켜진 포차와 마을을 천천히 둘러본 뒤 완료
   if (phase !== 'ENDING' || cine) return;
   for (const k in keys) keys[k] = false;
-  // 궤도 반지름 표: 각도마다 포차 쪽에서 카메라 자리로 광선을 쏴 나무·건물·캐릭터에 막히면 그 앞까지 당김 → 이웃과 부드럽게 이어 관통·튐 방지
-  const tgt = new THREE.Vector3(STALL.x, CINE.lookY, STALL.z), occ = [], rc = new THREE.Raycaster(), rad = [];
-  scene.traverse(o => { if (o.isMesh && o.visible && !o.userData.isOutline && !o.userData.contact) occ.push(o); });
+  // 궤도 반지름은 한 바퀴 내내 일정(확대·축소 없음). 궤도 바로 옆에 걸리는 물체(집 모서리 등)는 카메라가 지나갈 때만 잠깐 숨겨 관통이 보이지 않게 함
+  const tgt = new THREE.Vector3(STALL.x, CINE.lookY, STALL.z), occ = [], rc = new THREE.Raycaster(), near = new Map(), R = CINE.R, k = (CINE.y - CINE.lookY) / R, full = R * Math.hypot(1, k);
+  scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible && !o.userData.isOutline && !o.userData.contact) occ.push(o); });
   for (let i = 0; i < CINE.N; i++) {
-    const a = i / CINE.N * Math.PI * 2, dir = new THREE.Vector3(Math.sin(a) * CINE.R, CINE.y - CINE.lookY, Math.cos(a) * CINE.R), full = dir.length();
-    rc.set(tgt, dir.normalize()); rc.near = 5; rc.far = full + 1; const h = rc.intersectObjects(occ, false)[0];   // 포차 자체(반경 5m 안)는 가림으로 치지 않음
-    rad.push(h ? Math.max(CINE.rMin, CINE.R * (h.distance - 1.2) / full) : CINE.R);
+    const a = i / CINE.N * Math.PI * 2; rc.set(tgt, new THREE.Vector3(Math.sin(a), k, Math.cos(a)).normalize()); rc.near = full - 4; rc.far = full + 0.8;   // 카메라 앞 4m·뒤 0.8m
+    for (const h of rc.intersectObjects(occ, false)) if (!near.has(h.object)) near.set(h.object, h.point.clone());
   }
-  for (let pass = 0; pass < 2; pass++) { const m = rad.map((_, i) => Math.min(rad[(i + CINE.N - 1) % CINE.N], rad[i], rad[(i + 1) % CINE.N])); rad.splice(0, CINE.N, ...m); }
-  for (let pass = 0; pass < 3; pass++) { const m = rad.map((_, i) => Math.min(rad[i], (rad[(i + CINE.N - 1) % CINE.N] + rad[i] * 2 + rad[(i + 1) % CINE.N]) / 4)); rad.splice(0, CINE.N, ...m); }
-  cine = { t: 0, rad, tgt, p0: camera.position.clone(), l0: camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10).add(camera.position) }; ui = 'cine'; sfx.done();
+  cine = { t: 0, R, y: CINE.y, near, tgt, p0: camera.position.clone(), l0: camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10).add(camera.position) }; ui = 'cine'; sfx.done();
   say('붕어빵 포차에 다시 불이 켜졌어요. 마을이 다시 따뜻해졌어요!', 7);
 }
 function endCine() {
+  for (const o of cine.near.keys()) o.visible = true;
   cine = null; ui = null; phase = 'COMPLETED'; updateHUD();
   say('모든 이야기를 마쳤어요! 이제 마을 사람들과 즐겁게 지내요', 5);
 }
@@ -2499,10 +2497,11 @@ function tick() {
   else if (cine) {   // 엔딩: 포차를 중심으로 마을을 천천히 한 바퀴
     cine.t += dt; const { IN, HOLD0, ROT, HOLD1 } = CINE, t = cine.t;
     const u = Math.min(1, Math.max(0, (t - HOLD0) / ROT)), e = 0.5 - 0.5 * Math.cos(Math.PI * u);   // Ease In/Out (사인)
-    const a = -e * Math.PI * 2, f = ((a / (Math.PI * 2)) % 1 + 1) % 1 * CINE.N, i0 = Math.floor(f) % CINE.N, r = THREE.MathUtils.lerp(cine.rad[i0], cine.rad[(i0 + 1) % CINE.N], f - Math.floor(f));   // 위에서 볼 때 시계 방향
-    const pos = new THREE.Vector3(STALL.x + Math.sin(a) * r, CINE.y, STALL.z + Math.cos(a) * r), look = cine.tgt.clone();
+    const a = -e * Math.PI * 2;   // 위에서 볼 때 시계 방향
+    const pos = new THREE.Vector3(STALL.x + Math.sin(a) * cine.R, cine.y, STALL.z + Math.cos(a) * cine.R), look = cine.tgt.clone(); ui = 'cine';   // 연출 내내 입력 잠금
     if (t < IN) { const b = THREE.MathUtils.smootherstep(t / IN, 0, 1); pos.lerpVectors(cine.p0, pos, b); look.lerpVectors(cine.l0, look, b); }   // 지금 카메라에서 포차 정면 구도로 부드럽게
     camera.position.copy(pos); camera.lookAt(look);
+    for (const [o, pt] of cine.near) o.visible = pos.distanceTo(pt) > 4.5;
     if (t > HOLD0 + ROT + HOLD1) endCine();
   }
   else if (mode === 'third') {
