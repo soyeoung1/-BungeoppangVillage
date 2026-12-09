@@ -1711,8 +1711,8 @@ addEventListener('mousemove', e => {
   if (mode === 'third' && dragging) { yaw -= e.movementX * 0.005; pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.004, 0.15, 1.2); }
 });
 
-const stallEntrance = stallPoint(0, 0, 1.7);
-function nearStall() { return player.position.distanceTo(stallEntrance) < 2.4; }
+const stallEntrance = stallPoint(0, 0, 1.7), stallBack = stallPoint(0, 0, -3.3);   // 앞쪽 입구 + 노점 뒤쪽
+function nearStall() { return player.position.distanceTo(stallEntrance) < 2.4 || player.position.distanceTo(stallBack) < 2.4; }
 function nearNpc() { let best = null, bd = 2.4; for (const n of NPC_LIST) { const d = player.position.distanceTo(n.position); if (d < bd) { bd = d; best = n; } } return best; }
 function pointedSlot() {   // 마우스 아래 틀 (호떡 모드에선 호떡)
   ray.setFromCamera(mouse,camera);
