@@ -913,11 +913,6 @@ const pressHit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), hitMat); p
 const sugarM = grainMat('#8f5e33', ['#b07a42', '#6a3f1f', '#c9965c', '#5a3318', '#a8703a'], 2200, 0.95); sugarM.map.repeat.set(3, 3);   // 흑설탕 + 시나몬: 작은 황갈색 입자, 무광
 const planarUV = (g, r) => { const P = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, 0.5 + P.getX(i) / (2 * r), 0.5 - P.getZ(i) / (2 * r)); return g; };   // 위에서 찍는 UV: 구 꼭대기로 결이 모여 소용돌이처럼 보이지 않게
 const doughM = new THREE.MeshStandardMaterial({ color: 0xd69c7c, roughness: 0.95, metalness: 0 }); doughM.userData.keep = true;   // 따뜻한 크림 베이지 무광 밀가루 반죽
-doughM.onBeforeCompile = sh => {   // 빛을 가운데 위에서 쏜 것처럼: 볼록한 가운데는 밝고 가장자리로 갈수록 어둡게 (아래쪽 그늘 없음)
-  sh.vertexShader = 'varying vec3 vDP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDP = position;');
-  sh.fragmentShader = 'varying vec3 vDP;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * mix(1.08, 0.84, smoothstep(0.15, 1.0, length(vDP.xz) / 0.27));\n#include <opaque_fragment>');
-};
-doughM.customProgramCacheKey = () => 'doughDome2';
 function makeBowl(x, m, spoon, z = -1.3) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(0.8); hotKit.add(g);   // 소스통 크기 80%
   if (spoon) buildBowl(g); else cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);   // 설탕 통은 팥 통과 같은 갈색 원목 그릇
@@ -1354,6 +1349,7 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   m.customProgramCacheKey = () => 'hotCrust4';
   return m;
 }
+doughHit.parent.children[1].material = hotMat();   // 반죽 통 반죽도 작업판 반죽과 같은 재질·조명 (볼록하게 솟은 반죽)
 function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (호떡마다 다르게)
   const g = new THREE.Group(), m = hotMat;
   const geo = hotGeo.clone(), p = geo.attributes.position, A = [0.03, 0.012, 0.012, 0.006].map(v => v * (0.6 + Math.random() * 0.8));
