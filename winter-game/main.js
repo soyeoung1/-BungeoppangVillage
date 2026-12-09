@@ -908,7 +908,7 @@ cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.
 // ---------- 호떡 만들기: 상태는 데이터(c.state)로 두고, 메시는 상태에 맞춰 모양·색만 바꾼다 ----------
 // dough_raw(끌고 가는 덩어리) → dough_flat(작업판에서 퍼짐) → dough_filled(설탕) → dough_closed(오므림)
 // → grilling(철판) → pressed(누르개) → flipped(뒤집음) → cooked(완성) / burned(탐·터짐)
-const HOT_SHAPE = { dough_raw: [0.8, 3.4], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.45, 1], flipped: [1.45, 1], cooked: [1.45, 1], burned: [1.45, 1] };   // [가로, 세로] 배율
+const HOT_SHAPE = { dough_raw: [0.8, 3.4], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.3, 1.15], flipped: [1.3, 1.15], cooked: [1.3, 1.15], burned: [1.3, 1.15] };   // [가로, 세로] 배율
 const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned'], onGrill = c => GRILL.includes(c.state);
 const GREEN = { bake: [0.8, 1.25], press: [0.55, 0.85] }, RING_C = [new THREE.Color(0xfff1c0), new THREE.Color(0x4fd65a), new THREE.Color(0xe8503a)];   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
@@ -998,7 +998,7 @@ function updateCakes(dt, k) {
     setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
-    if (c.state === 'grilling' && c.press > 0) { const t = Math.min(1, c.press); sx += (1.45 - sx) * t; sy += (1 - sy) * t; }
+    if (c.state === 'grilling' && c.press > 0) { const t = Math.min(1, c.press); sx += (1.3 - sx) * t; sy += (1.15 - sy) * t; }   // 납작해지는 한계: 가로 1.3배, 두께 1.15까지만
     c.sx += (sx - c.sx) * k; c.sy += (sy - c.sy) * k; c.pop = Math.max(0, c.pop - dt * 3);
     const w = Math.sin(c.pop * Math.PI * 2) * c.pop * 0.18; c.g.scale.set(c.sx * (1 + w), c.sy * (1 - w), c.sx * (1 + w));
     c.flipT = Math.min(1, c.flipT + dt * 3); c.g.rotation.x = c.side ? Math.PI * c.flipT : 0;
