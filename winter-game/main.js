@@ -894,15 +894,15 @@ cartPart(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 14), woodM, 0, 0.38, 0, pre
 const pressHit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), hitMat); pressHit.position.set(0, 0.25, 0); press.add(pressHit);
 // 반죽 통(가운데) · 설탕 통(왼쪽) · 작업판(오른쪽): 반죽 통을 끌면 반죽 덩어리가 따라온다
 const sugarM = grainMat('#a8672c', ['#d89a52', '#7a4116', '#f2d3a0', '#c07b38', '#5e300e'], 1400, 0.55);   // 흑설탕 알갱이
-function makeBowl(x, m, spoon) {
-  const g = new THREE.Group(); g.position.set(x, 0, -1.3); g.scale.setScalar(0.8); hotKit.add(g);   // 소스통 크기 80%
+function makeBowl(x, m, spoon, z = -1.3) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(0.8); hotKit.add(g);   // 소스통 크기 80%
   cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);
   cartPart(spoon ? lumpy(new THREE.SphereGeometry(0.29, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0.05, 6) : new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0.14, 0, g).scale.y = 0.4;
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); g.add(hit);
   if (spoon) { const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp); hit.userData = { rest: sp }; }   // 설탕 숟가락 (팥 숟가락처럼 끌어서 넣음)
   return hit;
 }
-const doughHit = makeBowl(0, mat(0xf1dca0)), sugarHit = makeBowl(0.72, sugarM, true);
+const doughHit = makeBowl(0, mat(0xf1dca0)), sugarHit = makeBowl(-1.4, sugarM, true, -0.72);   // 설탕 통: 누르개와 작업판 사이 빈자리
 const BOARD = new THREE.Vector3(-0.8, 0.045, -1.3);   // 작업판 윗면
 cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.z, hotKit);
 // ---------- 호떡 만들기: 상태는 데이터(c.state)로 두고, 메시는 상태에 맞춰 모양·색만 바꾼다 ----------
