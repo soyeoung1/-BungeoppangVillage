@@ -2193,9 +2193,21 @@ function finishTutorial() {   // 튜토리얼 끝: 민수가 첫 붕어빵을 �
   say(`민수가 답례로 ${won(STORY.kid.reward)}을 줬어요. ${NPC_QUESTS[MAIN_ORDER[0]].name} 머리 위에 !가 떴어요`, 4);
   kidGo([KID_PATH[1], KID_PATH[0], CUST_POS], () => { customer.rotation.y = CUST_ROT; });   // 우체통 앞 원래 자리로
 }
+const CINE = { R: 16, y: 7.4, lookY: 1.6, rMin: 7, N: 72, IN: 1.6, HOLD0: 3.0, ROT: 20, HOLD1: 2.6 };   // 엔딩 카메라: 궤도 반지름·높이, 정면 1.6초 다가가 잠깐 멈춤 → 20초 한 바퀴 → 2.6초 정지
 function startEnding() {   // 엔딩: 다시 불이 켜진 포차와 마을을 천천히 둘러본 뒤 완료
   if (phase !== 'ENDING' || cine) return;
-  cine = { t: 0, a0: yaw }; ui = 'cine'; sfx.done();
+  for (const k in keys) keys[k] = false;
+  // 궤도 반지름 표: 각도마다 포차 쪽에서 카메라 자리로 광선을 쏴 나무·건물·캐릭터에 막히면 그 앞까지 당김 → 이웃과 부드럽게 이어 관통·튐 방지
+  const tgt = new THREE.Vector3(STALL.x, CINE.lookY, STALL.z), occ = [], rc = new THREE.Raycaster(), rad = [];
+  scene.traverse(o => { if (o.isMesh && o.visible && !o.userData.isOutline && !o.userData.contact) occ.push(o); });
+  for (let i = 0; i < CINE.N; i++) {
+    const a = i / CINE.N * Math.PI * 2, dir = new THREE.Vector3(Math.sin(a) * CINE.R, CINE.y - CINE.lookY, Math.cos(a) * CINE.R), full = dir.length();
+    rc.set(tgt, dir.normalize()); rc.near = 5; rc.far = full + 1; const h = rc.intersectObjects(occ, false)[0];   // 포차 자체(반경 5m 안)는 가림으로 치지 않음
+    rad.push(h ? Math.max(CINE.rMin, CINE.R * (h.distance - 1.2) / full) : CINE.R);
+  }
+  for (let pass = 0; pass < 2; pass++) { const m = rad.map((_, i) => Math.min(rad[(i + CINE.N - 1) % CINE.N], rad[i], rad[(i + 1) % CINE.N])); rad.splice(0, CINE.N, ...m); }
+  for (let pass = 0; pass < 3; pass++) { const m = rad.map((_, i) => Math.min(rad[i], (rad[(i + CINE.N - 1) % CINE.N] + rad[i] * 2 + rad[(i + 1) % CINE.N]) / 4)); rad.splice(0, CINE.N, ...m); }
+  cine = { t: 0, rad, tgt, p0: camera.position.clone(), l0: camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10).add(camera.position) }; ui = 'cine'; sfx.done();
   say('붕어빵 포차에 다시 불이 켜졌어요. 마을이 다시 따뜻해졌어요!', 7);
 }
 function endCine() {
@@ -2485,9 +2497,13 @@ function tick() {
 
   if (talk) { camera.position.copy(talk.pos); camera.lookAt(talk.look); }
   else if (cine) {   // 엔딩: 포차를 중심으로 마을을 천천히 한 바퀴
-    cine.t += dt; const a = cine.a0 + cine.t * 0.3;
-    camera.position.set(STALL.x + Math.sin(a) * 17, 7.5, STALL.z + Math.cos(a) * 17); camera.lookAt(STALL.x, 1.4, STALL.z);
-    if (cine.t > 9) endCine();
+    cine.t += dt; const { IN, HOLD0, ROT, HOLD1 } = CINE, t = cine.t;
+    const u = Math.min(1, Math.max(0, (t - HOLD0) / ROT)), e = 0.5 - 0.5 * Math.cos(Math.PI * u);   // Ease In/Out (사인)
+    const a = -e * Math.PI * 2, f = ((a / (Math.PI * 2)) % 1 + 1) % 1 * CINE.N, i0 = Math.floor(f) % CINE.N, r = THREE.MathUtils.lerp(cine.rad[i0], cine.rad[(i0 + 1) % CINE.N], f - Math.floor(f));   // 위에서 볼 때 시계 방향
+    const pos = new THREE.Vector3(STALL.x + Math.sin(a) * r, CINE.y, STALL.z + Math.cos(a) * r), look = cine.tgt.clone();
+    if (t < IN) { const b = THREE.MathUtils.smootherstep(t / IN, 0, 1); pos.lerpVectors(cine.p0, pos, b); look.lerpVectors(cine.l0, look, b); }   // 지금 카메라에서 포차 정면 구도로 부드럽게
+    camera.position.copy(pos); camera.lookAt(look);
+    if (t > HOLD0 + ROT + HOLD1) endCine();
   }
   else if (mode === 'third') {
     let mx = 0, mz = 0;
