@@ -910,27 +910,29 @@ const press = new THREE.Group(); press.position.copy(KETTLE_HOME); hotKit.add(pr
   cartPart(new THREE.SphereGeometry(0.055, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), pWood, 0, 0.37, 0, press); }   // 둥근 손잡이 끝
 const pressHit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), hitMat); pressHit.position.set(0, 0.25, 0); press.add(pressHit);
 // 반죽 통(가운데) · 설탕 통(왼쪽) · 작업판(오른쪽): 반죽 통을 끌면 반죽 덩어리가 따라온다
-const sugarM = grainMat('#a8672c', ['#d89a52', '#7a4116', '#f2d3a0', '#c07b38', '#5e300e'], 1400, 0.55);   // 흑설탕 알갱이
+const sugarM = grainMat('#8f5e33', ['#b07a42', '#6a3f1f', '#c9965c', '#5a3318', '#a8703a'], 2200, 0.95); sugarM.map.repeat.set(3, 3);   // 흑설탕 + 시나몬: 작은 황갈색 입자, 무광
+const planarUV = (g, r) => { const P = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, 0.5 + P.getX(i) / (2 * r), 0.5 - P.getZ(i) / (2 * r)); return g; };   // 위에서 찍는 UV: 구 꼭대기로 결이 모여 소용돌이처럼 보이지 않게
+const doughM = new THREE.MeshStandardMaterial({ color: 0xefd9b8, roughness: 0.95, metalness: 0 }); doughM.userData.keep = true;   // 따뜻한 크림 베이지 무광 밀가루 반죽
 function makeBowl(x, m, spoon, z = -1.3) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(0.8); hotKit.add(g);   // 소스통 크기 80%
   cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);
-  cartPart(spoon ? lumpy(new THREE.SphereGeometry(0.29, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0.05, 6) : new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0.14, 0, g).scale.y = 0.4;
+  cartPart(spoon ? planarUV(lumpy(new THREE.SphereGeometry(0.29, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0.012, 6), 0.29) : new THREE.SphereGeometry(0.27, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0.14, 0, g).scale.y = spoon ? 0.4 : 0.55;   // 설탕은 고운 더미, 반죽은 살짝 납작한 둥근 덩어리
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); g.add(hit);
   if (spoon) { const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp); hit.userData = { rest: sp }; }   // 설탕 숟가락 (팥 숟가락처럼 끌어서 넣음)
   return hit;
 }
-const doughHit = makeBowl(0, mat(0xf1dca0)), sugarHit = makeBowl(-1.4, sugarM, true, -0.72);   // 설탕 통: 누르개와 작업판 사이 빈자리
+const doughHit = makeBowl(0, doughM), sugarHit = makeBowl(-1.4, sugarM, true, -0.72);   // 설탕 통: 누르개와 작업판 사이 빈자리
 const BOARD = new THREE.Vector3(-0.8, 0.045, -1.3);   // 작업판 윗면
 cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.z, hotKit);
 // ---------- 호떡 만들기: 상태는 데이터(c.state)로 두고, 메시는 상태에 맞춰 모양·색만 바꾼다 ----------
 // dough_raw(끌고 가는 덩어리) → dough_flat(작업판에서 퍼짐) → dough_filled(설탕) → dough_closed(오므림)
 // → grilling(철판) → pressed(누르개) → flipped(뒤집음) → cooked(완성) / burned(탐·터짐)
-const HOT_SHAPE = { dough_raw: [0.8, 3.4], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.2, 1.15], flipped: [1.2, 1.15], cooked: [1.2, 1.15], burned: [1.2, 1.15] };   // 철판에 6개가 들어가는 크기   // [가로, 세로] 배율
+const HOT_SHAPE = { dough_raw: [0.85, 2.8], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.2, 1.15], flipped: [1.2, 1.15], cooked: [1.2, 1.15], burned: [1.2, 1.15] };   // 철판에 6개가 들어가는 크기   // [가로, 세로] 배율
 const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned'], onGrill = c => GRILL.includes(c.state);
 const GREEN = { bake: [0.8, 1.25], press: [0.73, 1] };   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
 const cakes = []; let dragCake = null, pressOn = null, pressDrag = false;
-const sugarPile = fixNormals(lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18));   // 반죽 위 소복한 설탕 더미 / 
+const sugarPile = planarUV(fixNormals(lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.05, 18)), 0.08);   // 반죽 위 소복한 설탕 더미 / 
 const HOT_MAX = 1.6, gaugeGeo = new THREE.PlaneGeometry(0.72, 0.72); gaugeGeo.rotateX(-Math.PI / 2);
 const GPX = 0.00036, gaugeNeedle = [[needleTop, 166, 0.305 + (136 + 83) * GPX], [needleBot, 136, 0.305 + 68 * GPX]].map(([t, h, u]) => { const g = new THREE.PlaneGeometry(164 * GPX, h * GPX); g.rotateX(-Math.PI / 2); g.translate(0, 0.006, -u); return [g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })]; }), _gv = new THREE.Vector3();   // 붕어빵 바와 같은 초침: 끝이 고리 칸을 가리키게 눕혀 둔다
 const gaugeTex = (() => {   // 호떡 굽기 고리: 붕어빵 바처럼 칸이 미리 그려져 있고 표시가 위에서 시계 방향으로 돈다 (연한 칸 → 노란 칸(맛있음) → 붉은 칸(탐))
@@ -1332,11 +1334,12 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       vec3 sk = mix(hotTile(0.0, q), hotTile(1.0, q), smoothstep(0.1, 0.55, uBake));
       sk = mix(sk, hotTile(2.0, q), smoothstep(0.55, 1.0, uBake));
       sk = mix(sk, hotTile(3.0, q), smoothstep(1.1, 1.45, uBake));
+      sk = mix(sk, vec3(0.863, 0.693, 0.479), 0.65 * (1.0 - smoothstep(0.1, 0.5, uBake)));   // 굽기 전 반죽은 따뜻한 크림 베이지
       col = mix(col, sk, 0.85 * (1.0 - smoothstep(1.4, 1.6, uBake)));
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor, 0.42, 0.7 * c * smoothstep(0.5, 1.0, uBake));   // 구워지면 기름 윤기`);
+      roughnessFactor = mix(0.95, 0.42, 0.7 * c * smoothstep(0.5, 1.0, uBake));   // 반죽은 무광, 구워지면 기름 윤기   // 구워지면 기름 윤기`);
   };
-  m.customProgramCacheKey = () => 'hotCrust2';
+  m.customProgramCacheKey = () => 'hotCrust3';
   return m;
 }
 function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (호떡마다 다르게)
