@@ -685,9 +685,9 @@ function panel(w,h,d,m,x,y,z) { return cartPart(new THREE.BoxGeometry(w,h,d),m,x
 const redM=mat(0xc8443a), woodM2=mat(0x8a5a35), creamTop=mat(0xf6efe2), snowM=mat(0xf7f8ff), poleM=mat(0x9a948c), hubM=mat(0xe8cf9e);
 // 본체: 빨간 몸통 + 원목 테두리 + 크림색 작업대
 panel(4.95,0.66,1.72,redM,0,0.69,0);
-panel(5.05,0.08,1.8,woodM2,0,0.36,0);
-panel(5.05,0.08,1.8,woodM2,0,1.0,0);
-panel(5.12,0.09,2.36,creamTop,0,1.035,0);
+panel(4.9,0.08,1.8,woodM2,0,0.36,0);
+panel(4.9,0.08,1.8,woodM2,0,1.0,0);
+panel(4.84,0.09,2.36,creamTop,0,1.035,0);   // 작업대: 옆 비닐막(x ±2.45) 안쪽으로
 for(const x of [-2.42,2.42]) panel(0.05,0.66,3.3,redM,x,0.69,-0.61);
 // 바퀴 2개 (앞면)
 for(const x of [-1.75,1.75]){
