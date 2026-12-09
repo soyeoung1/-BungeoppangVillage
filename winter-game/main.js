@@ -1728,10 +1728,11 @@ function updateHUD() {
   persist();
 }
 let msgT = 0;
+const guideBar = new Image(); guideBar.src = 'assets/ui/guide_bar.png';
 const KEY_IMG = { W: 'w', A: 'a', S: 's', D: 'd', E: 'e', X: 'x', Esc: 'esc' };   // 안내창 글자 속 키 → 키캡 그림
 function say(t, sec = 2) {
   const m = $('msg');
-  if (!m.firstChild) m.innerHTML = '<i class="g-bump"></i><img class="g-fish" src="assets/ui/bungeoppang.png" alt=""><img class="g-snow l" src="assets/ui/snow_l.png" alt=""><img class="g-snow r" src="assets/ui/snow_r.png" alt=""><span class="g-txt"></span>';
+  if (!m.firstChild) m.innerHTML = '<img class="g-snow l" src="assets/ui/snow_l.png" alt=""><img class="g-snow r" src="assets/ui/snow_r.png" alt=""><span class="g-txt"></span>';
   const box = m.lastChild; box.replaceChildren();
   let line = document.createElement('span'); box.append(line);
   for (const part of t.split(/(WASD|Esc|(?<![A-Za-z])[WASDEX](?![A-Za-z]))/)) {
@@ -1742,6 +1743,7 @@ function say(t, sec = 2) {
     line = document.createElement('span'); box.append(line);
   }
   m.style.display = 'block'; msgT = sec;
+  if (!guideBar.complete) { m.style.visibility = 'hidden'; guideBar.decode().catch(() => {}).finally(() => m.style.visibility = ''); }   // 판 그림이 오기 전엔 글자만 뜨지 않게
 }
 function setHelp() {}   // 하단 조작 안내 바는 제거함
 
@@ -1875,7 +1877,7 @@ function pointedSlot() {   // 마우스 아래 틀 (호떡 모드에선 호떡)
 let ui = null, talk = null, detailId = null;   // ui: null | 'detail' | 'talk' (열려 있으면 이동·다른 조작 잠금)
 const PORTRAIT = { kid: 'minsu', grandma: 'boksun', postman: 'postman', cafe: 'eunha', prankster: 'darami', popo: 'popo' };
 const portrait = id => `assets/npc/${PORTRAIT[id]}.png`;   // NPC 초상화 (대화창·상세 팝업)
-const UI_PRELOAD = [...Object.keys(PORTRAIT).map(portrait), ...['dialogue_panel_v2.webp', 'name_tag.png', 'button_cream.png', 'button_green.png', 'button_red.png', 'guide_bar.png', 'guide_bump.png', 'snow_l.png', 'snow_r.png', ...Object.values(KEY_IMG).map(k => `key_${k}.png`)].map(f => 'assets/ui/' + f)]
+const UI_PRELOAD = [...Object.keys(PORTRAIT).map(portrait), ...['dialogue_panel_v2.webp', 'name_tag.png', 'button_cream.png', 'button_green.png', 'button_red.png', 'guide_bar.png', 'snow_l.png', 'snow_r.png', ...Object.values(KEY_IMG).map(k => `key_${k}.png`)].map(f => 'assets/ui/' + f)]
   .map(src => { const im = new Image(); im.src = src; im.decode?.().catch(() => {}); return im; });   // 대화창 이미지를 미리 받아 두어 처음 열 때 깨지거나 늦게 뜨지 않게
 $('d-fish').src = 'assets/ui/bungeoppang.png';
 const veil = $('veil'), detailEl = $('detail'), confirmEl = $('confirm'), talkEl = $('talk');
