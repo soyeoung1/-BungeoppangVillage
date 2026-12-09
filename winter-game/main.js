@@ -789,6 +789,7 @@ const lidRingShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.12,p.y*1.
 const lidRing=new THREE.ExtrudeGeometry(lidRingShape,{depth:0.018,bevelEnabled:true,bevelThickness:0.008,bevelSize:0.008,bevelSegments:4,curveSegments:24});lidRing.translate(0,0,0.008);lidRing.rotateX(-Math.PI/2);   // 뚜껑 테두리 (가운데는 볼록한 붕어빵 껍데기)
 const frameGeo=new THREE.ExtrudeGeometry(frameShape,{depth:0.02,bevelEnabled:false,curveSegments:16});frameGeo.rotateX(-Math.PI/2);   // 검은 주철 테두리
 const floorGeo=new THREE.ShapeGeometry(new THREE.Shape(fp16));floorGeo.rotateX(-Math.PI/2);                                           // 틀 바닥
+const LID_OPEN=1.62;   // 열린 뚜껑은 거의 똑바로 세워서 옆 틀·불판 밖으로 눕지 않게
 centers.forEach(([cx,rz],k)=>{
  const unit=new THREE.Group();unit.position.set(cx,0,rz);unit.rotation.y=slotRot[k];fishTurn.add(unit);   // 이 틀의 모든 부품(테두리·음각·경첩·뚜껑·클릭판)이 한 몸으로 움직인다
  cartPart(frameGeo,castIron,0,0.171,0,unit);
@@ -804,7 +805,7 @@ centers.forEach(([cx,rz],k)=>{
  const lm=new THREE.Mesh(lg,lidMat);lm.userData.slot=slot;lm.castShadow=true;lid.add(lm);lids.push(lm);
  const pin=cartPart(new THREE.CylinderGeometry(0.024,0.024,0.5,10),mat(0x16151a),hx*(ext+0.01),0.2,hz*(ext+0.01),unit);if(sideHinge)pin.rotation.z=Math.PI/2;else pin.rotation.x=Math.PI/2;   // 경첩 이음새
  for(const b of [-0.17,0.17])cartPart(new THREE.BoxGeometry(sideHinge?0.1:0.07,0.06,sideHinge?0.07:0.1),castIron,hx*(ext+0.01)+(sideHinge?b:0),0.185,hz*(ext+0.01)+(sideHinge?0:b),unit);
- slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=2.0;
+ slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=LID_OPEN;
 });
 const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.012,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.03,bevelOffset:-0.03,bevelSegments:6,curveSegments:24});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
 const batterStd=()=>{const m=new THREE.MeshStandardMaterial({color:0x7a5a2e,emissive:0xd4972f,roughness:0.55,metalness:0});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
@@ -2021,7 +2022,7 @@ function updateFirstPerson(dt) {
   } else stream.visible = false;
   const tilt = pouring ? -0.85 : kettleDrag ? -0.2 : 0;
   pitcher.rotation.z += (tilt - pitcher.rotation.z) * k;
-  for (const s of slots) { s.ang += ((s.open ? 2.0 : 0) - s.ang) * k; s.lid.quaternion.setFromAxisAngle(s.hAxis, s.ang); }   // 뚜껑 여닫기
+  for (const s of slots) { s.ang += ((s.open ? LID_OPEN : 0) - s.ang) * k; s.lid.quaternion.setFromAxisAngle(s.hAxis, s.ang); }   // 뚜껑 여닫기
   // 숟가락
   updateCakes(dt, k);
   if (spoonDrag) { const p = cursorOnPlane(0.3); if (p) { mold.worldToLocal(tmpV.copy(p)); activeSpoon.position.set(tmpV.x, tmpV.y + 0.12, tmpV.z); } }
