@@ -153,18 +153,20 @@ export async function loadChars({ THREE, toonGrad }) {
     opts.after?.(wrap, root); charOutline(wrap, opts.clay);
     const mixer = new THREE.AnimationMixer(root); mixer.clipAction(opts.clip).play();
     // 걷기: 다리(허벅지) 앞뒤 25°, 팔은 반대쪽 다리와 같은 방향 35°. 축은 캐릭터 좌우축(월드) → 뼈의 부모 공간으로 바꿔 회전
-    const LEG = 25 * Math.PI / 180, ARM = 35 * Math.PI / 180, AX = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
+    const LEG = 30 * Math.PI / 180, ARM = 35 * Math.PI / 180, AX = new THREE.Vector3(1, 0, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
     const tracked = n => opts.clip.tracks.some(tr => tr.name === n + '.quaternion');
     const swing = [['thigh_stretchl', LEG, 1], ['thigh_stretchr', LEG, -1], ['arm_stretchl', ARM, -1], ['arm_stretchr', ARM, 1]]
       .map(([n, a, sg]) => { const b = boneOf(root, n); return b && { b, a, sg, rest: b.quaternion.clone(), track: tracked(n) }; }).filter(Boolean);
-    const FOOT_LIFT = 0.06;   // 돌바닥(y 0.03~0.045) 위로 발이 보이게 살짝 띄움
+    const FOOT_LIFT = 0.1;   // 돌바닥(0.03~0.045)·가로등 빛 웅덩이(0.07) 위로 발이 다 보이게 띄움
+    const STEP = 2 * Math.PI / (0.6 * height), wp = new THREE.Vector3(), lastP = new THREE.Vector3(); let hasLast = false;   // 걸음 박자를 실제 이동 거리에 맞춤 (한 주기 = 두 걸음 ≈ 키의 0.6배) → 미끄러지는 느낌 줄임
     let ph = 0, ip = Math.random() * 6, mv = 0;   // mv: 걷기 정도 0~1
     wrap.userData.update = (dt, t, moving) => {
       mixer.update(dt); for (const [b, k] of boneMul) b.scale.multiplyScalar(k);   // 클립이 매 프레임 scale을 덮어쓰므로 곱해도 누적되지 않음
       mv += ((moving ? 1 : 0) - mv) * Math.min(1, dt * 20);                      // 약 0.15초 만에 걷기/서기 전환
-      ph += dt * 7; ip += dt * 2.2;                                              // 걸음 박자 7: 플레이어도 주민처럼 느긋하게
-      pivot.position.y = -box.min.y * s + FOOT_LIFT + mv * 0.03 * Math.cos(ph) ** 2 + (1 - mv) * Math.sin(ip) * 0.012;   // 다리가 모일 때 가장 높고 발 디딜 때 낮음
-      pivot.rotation.z = 0;
+      wrap.getWorldPosition(wp); const dist = hasLast ? Math.hypot(wp.x - lastP.x, wp.z - lastP.z) : 0; lastP.copy(wp); hasLast = true;
+      ph += moving ? Math.min(dist < 1e-4 ? dt * 7 : dist * STEP, 0.5) : dt * 7 * mv; ip += dt * 2.2;   // 제자리 걸음이면 기본 박자
+      pivot.position.y = -box.min.y * s + FOOT_LIFT + mv * 0.045 * Math.cos(ph) ** 2 + (1 - mv) * Math.sin(ip) * 0.012;   // 다리가 모일 때 가장 높고 발 디딜 때 낮음 (통통 튀는 걸음)
+      pivot.rotation.z = mv * 0.06 * Math.sin(ph);                               // 디딘 발 쪽으로 몸이 살짝 기우뚱
       if (!swing.length) return;
       ax.copy(AX).applyQuaternion(wrap.getWorldQuaternion(q2));
       for (const w of swing) {                                                   // mixer가 덮어쓴 뒤에 적용 (트랙 없는 뼈는 기본 자세에서 다시 시작 → 누적 없음)
