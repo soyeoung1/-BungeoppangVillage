@@ -1195,7 +1195,7 @@ function renderBag() {   // 붕어빵을 머리부터 세워 넣어서 담긴 �
 function putInBag(i) {   // 진열대 붕어빵을 쇼핑백에 담기 (받은 주문에 필요한 맛·개수만큼)
   const f = trayF[i]; if (f == null) return;
   if (!quests.length) { say('먼저 주민에게 주문을 받아 주세요', 2); return; }
-  const want = quests.reduce((a, id) => a + (fl(NPC_QUESTS[id]) === f ? NPC_QUESTS[id].n : 0) + (f === 'hotteok' ? NPC_QUESTS[id].hot || 0 : 0), 0), need = want - bagF.filter(x => x === f).length;
+  const want = quests.reduce((a, id) => a + (fl(NPC_QUESTS[id]) === f ? mainN(NPC_QUESTS[id]) : 0) + (f === 'red' ? NPC_QUESTS[id].red || 0 : 0) + (f === 'hotteok' ? NPC_QUESTS[id].hot || 0 : 0), 0), need = want - bagF.filter(x => x === f).length;
   if (!want) { say(`${snackName(f)}은 받은 주문에 없어요`, 2); return; }
   if (need <= 0) { say(`${snackName(f)}은 주문만큼 다 담았어요`, 2); return; }
   bagQ.push(tray.splice(i, 1)[0]); bagF.push(trayF.splice(i, 1)[0]); trayB.splice(i, 1); updateHUD();
@@ -1630,7 +1630,7 @@ let menu = 'fish';            // 노점에서 새로 구울 메뉴 ('fish' | 'ho
 const hotteokIcon = 'assets/ui/hotteok.webp';
 const MENU = { fish: { name: '붕어빵', icon: 'assets/ui/bungeoppang.png' }, hotteok: { name: '호떡', icon: hotteokIcon } };
 const FLAVOR_NAME = { red: '팥', pizza: '피자맛', cream: '슈크림맛', choco: '초코맛', hotteok: '호떡' };
-const fl = q => q.flavor || 'red', haveOf = f => (bagOn ? bagF : trayF).filter(x => x === f).length, have = q => haveOf(fl(q));
+const fl = q => q.flavor || 'red', haveOf = f => bagF.concat(trayF).filter(x => x === f).length, have = q => haveOf(fl(q));
 const mainN = q => q.n - (q.red || 0);   // 섞은 주문(q.red = 그중 팥붕어빵 개수)이면 새 맛은 나머지 개수만
 const snackName = f => f === 'hotteok' ? '호떡' : (f && f !== 'red' ? FLAVOR_NAME[f] + ' ' : '') + '붕어빵';
 const fishName = q => q.flavor === 'hotteok' ? '호떡' : (q.flavor && q.flavor !== 'red' ? FLAVOR_NAME[q.flavor] + ' ' : '팥') + '붕어빵';
@@ -1786,7 +1786,7 @@ const FISH_LV = s => ({ batter: 1, bean: 2, ready: s.open ? 3 : 4, cooking: s.op
 const CAKE_LV = c => ({ dough_flat: 1, dough_filled: 2, dough_closed: 3, grilling: 4, pressed: 5, flipped: 6, cooked: 6 })[c.state] || 0;
 for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, hot: STORY[id].hot || 0, reward: STORY[id].reward, line: `“${STORY[id].wait}”` });
 // 붕어빵 + 호떡 함께 주문 (q.hot = 함께 필요한 호떡 개수)
-const hotHave = () => (bagOn ? bagF : trayF).filter(f => f === 'hotteok').length;
+const hotHave = () => haveOf('hotteok');   // 쇼핑백 + 진열대 모두 셈
 const ready = q => have(q) >= mainN(q) && haveOf('red') >= (q.red || 0) && hotHave() >= (q.hot || 0) && (!q.bag || bagOn);   // 쇼핑백 주문은 쇼핑백을 산 뒤(=쇼핑백에 담은 것)만
 const needText = q => { const a = [...(q.red ? [`팥붕어빵 ${q.red}개`] : []), `${fishName(q)} ${mainN(q)}개`, ...(q.hot ? [`호떡 ${q.hot}개`] : [])]; return a.length > 1 ? a.slice(0, -1).join(', ') + '와 ' + a.at(-1) : a[0]; };   // 팥붕어빵 1개, 피자맛 붕어빵 2개와 호떡 1개
 const progText = q => `${q.red ? `팥붕어빵 ${Math.min(haveOf('red'), q.red)}/${q.red}개, ` : ''}${fishName(q).replace('맛 ', ' ')} ${Math.min(have(q), mainN(q))}/${mainN(q)}개${q.hot ? `, 호떡 ${Math.min(hotHave(), q.hot)}/${q.hot}개` : ''}${q.bag ? `, 쇼핑백 ${bagOn ? 1 : 0}/1개` : ''}`;   // 퀘스트 창: 슈크림 붕어빵 0/2개, 호떡 0/1개
@@ -2036,9 +2036,8 @@ function deliver(id) {
   const q = NPC_QUESTS[id], i = quests.indexOf(id);
   if (i < 0 || qState[id] !== 'IN_PROGRESS' || !ready(q)) return false;   // 중복 보상 방지
   const used = [], name = (q.red ? '팥붕어빵과 ' : '') + fishName(q) + (q.hot ? '과 호떡' : '');   // 주문한 맛만 골라서 건넨다
-  const [SQ, SF] = bagOn ? [bagQ, bagF] : [tray, trayF];
-  for (const [f, cnt] of [[fl(q), mainN(q)], ['red', q.red || 0]]) for (let k = SQ.length - 1, c = 0; k >= 0 && c < cnt; k--) if (SF[k] === f) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); c++; }   // 새 맛 + 섞은 팥붕어빵
-  for (let k = SQ.length - 1, h = 0; k >= 0 && h < (q.hot || 0); k--) if (SF[k] === 'hotteok') { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); h++; }   // 함께 주문한 호떡
+  for (const [f, cnt] of [[fl(q), mainN(q)], ['red', q.red || 0], ['hotteok', q.hot || 0]]) { let c = 0;   // 새 맛 + 섞은 팥붕어빵 + 호떡 (쇼핑백 먼저, 모자라면 진열대)
+    for (const [SQ, SF] of [[bagQ, bagF], [tray, trayF]]) for (let k = SQ.length - 1; k >= 0 && c < cnt; k--) if (SF[k] === f) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); c++; } }
   delete q.flavor; delete q.bag; delete q.red;
   const avg = used.reduce((a, b) => a + b, 0) / used.length, pay = Math.round(q.reward * (0.4 + 0.8 * avg) / 10) * 10;   // 품질에 따라 답례 40%~120%
   money += pay; doneCount++; sfx.coin(); sfx.done();
