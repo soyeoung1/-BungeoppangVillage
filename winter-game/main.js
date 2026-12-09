@@ -2155,7 +2155,7 @@ $('c-yes').onclick = giveUp; $('c-no').onclick = () => { confirmEl.hidden = true
 const resetEl = $('reset');
 function openReset() { if (ui) return; ui = 'reset'; veil.hidden = false; detailEl.hidden = confirmEl.hidden = true; resetEl.hidden = false; for (const k in keys) keys[k] = false; }
 function closeReset() { resetEl.hidden = veil.hidden = true; ui = null; }
-$('r-yes').onclick = () => { saveReady = false; resetSave(); location.reload(); };
+$('r-yes').onclick = () => { saveReady = false; resetSave(); try { sessionStorage.removeItem('started'); } catch (e) { } location.reload(); };
 $('r-no').onclick = closeReset;
 veil.addEventListener('mousedown', e => { if (e.target === veil && confirmEl.hidden) closeDetail(); });
 
@@ -2513,4 +2513,6 @@ function tick() {
 }
 tick();
 ui = 'title';   // 처음엔 타이틀 화면: '게임 시작'을 눌러야 움직이고 안내가 뜬다
-$('ti-start').onclick = () => { sfx.click(); $('title').hidden = true; ui = null; if (phase !== 'COOKING_TUTORIAL') say('E를 눌러 NPC에게 말을 걸어보자', 5); };   // 튜토리얼 중엔 위 민수 안내창만
+const startGame = () => { $('title').hidden = true; ui = null; try { sessionStorage.setItem('started', '1'); } catch (e) { } if (phase !== 'COOKING_TUTORIAL') say('E를 눌러 NPC에게 말을 걸어보자', 5); };   // 튜토리얼 중엔 위 민수 안내창만
+$('ti-start').onclick = () => { sfx.click(); startGame(); };
+try { if (sessionStorage.getItem('started')) startGame(); } catch (e) { }   // 한 번 시작한 뒤 새로고침하면 타이틀 건너뜀 (Esc 초기화하면 다시 나옴)
