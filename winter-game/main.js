@@ -2349,7 +2349,7 @@ function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어�
   if (q <= 0.25) { removeCake(c); sfx.burnt(); say('실패한 호떡은 버렸어요', 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
   tray.push(q); trayF.push(f); trayB.push([c.d[0], c.d[1]]); tutOut.hot++;
   removeCake(c);
-  const raw = s.kind === 'hotteok' ? (s.d[0] + s.d[1]) / 2 < 1.0 : s.d[0] < FISH_PEAK;   // 덜 익은 쪽인지 탄 쪽인지
+  const raw = (c.d[0] + c.d[1]) / 2 < 1.0;   // 덜 익은 쪽인지 탄 쪽인지
   if (q > 0.25 || raw) sfx.take(); else sfx.burnt();
   const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : raw ? (q > 0.25 ? '조금 덜 익었어요' : '설익었어요…') : (q > 0.25 ? '조금 탔어요' : '숯덩이…');
   say(`${snackName(f)} 꺼냄 — ${word}`, 1.5); updateHUD();
