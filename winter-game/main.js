@@ -1211,7 +1211,7 @@ const fishTop = (() => {   // 위에서 본 잘 구운 붕어빵 사진(꼬리 �
     const d = tx.getImageData(0, 0, im.width, im.height).data; let x0 = im.width, y0 = im.height, x1 = 0, y1 = 0;
     for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) { const i = (y * im.width + x) * 4; if (d[i] - d[i + 2] > 80) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
     const c = cv.getContext('2d'); c.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, 512, 512);
-    const px = c.getImageData(0, 0, 512, 512), a = px.data, B = 0xf0, G = 0x9a, Rr = 0x3e;   // 밝은 황금 주황
+    const px = c.getImageData(0, 0, 512, 512), a = px.data, B = 0xf3, G = 0xb4, Rr = 0x62;   // 부드러운 황금빛 살구색
     for (let i = 0; i < a.length; i += 4) if (a[i] - a[i + 2] < 80) { a[i] = B; a[i + 1] = G; a[i + 2] = Rr; }   // 사진 배경(흰색)은 주황으로 채워 가장자리 깨짐 방지
     c.putImageData(px, 0, 0);
     const bl = document.createElement('canvas'); bl.width = bl.height = 512; const bx = bl.getContext('2d'); bx.filter = 'blur(48px)'; bx.drawImage(cv, 0, 0);
@@ -1256,15 +1256,15 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix * (1.0 - smoothstep(0.3, 0.9, uBake) * (1.0 - burn)));   // 덜 익었을 땐 단계별 그림 오버레이
       vec3 top = texture2D(uTop, vec2(1.0 - vAlphaMapUv.y, vAlphaMapUv.x)).rgb;   // 위에서 본 사진 (꼬리=위, 등지느러미=왼쪽)
       col = mix(col, mix(top, cBurn, burn * 0.7), smoothstep(0.3, 0.9, uBake));   // 익을수록 사진 색으로
-      col *= 1.0 + 0.18 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
-      col *= 1.0 - 0.22 * smoothstep(0.35, 0.75, vCrust);   // 그늘은 바깥 가장자리에만
+      col *= 1.0 + 0.1 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
+      col = mix(col, vec3(0.644, 0.262, 0.065), 0.45 * smoothstep(0.35, 0.75, vCrust) * smoothstep(0.3, 0.9, uBake) * (1.0 - burn));   // 그늘은 바깥 가장자리에만, 어둡지 않은 따뜻한 황갈색
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.1, diffuseColor.rgb * 1.05, 0.7), diffuseColor.rgb * 0.8);   // 조명 그늘은 약하게: 머리·입까지 밝게   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust11';
+  m.customProgramCacheKey = () => 'fishCrust12';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
