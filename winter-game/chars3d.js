@@ -158,7 +158,7 @@ export async function loadChars({ THREE, toonGrad }) {
     const swing = [['thigh_stretchl', LEG, 1], ['thigh_stretchr', LEG, -1], ['arm_stretchl', ARM, -1], ['arm_stretchr', ARM, 1]]
       .map(([n, a, sg]) => { const b = boneOf(root, n); return b && { b, a, sg, rest: b.quaternion.clone(), track: tracked(n) }; }).filter(Boolean);
     const FOOT_LIFT = 0.1;   // 돌바닥(0.03~0.045)·가로등 빛 웅덩이(0.07) 위로 발이 다 보이게 띄움
-    const STEP = 2 * Math.PI / (0.6 * height), wp = new THREE.Vector3(), lastP = new THREE.Vector3(); let hasLast = false;   // 걸음 박자를 실제 이동 거리에 맞춤 (한 주기 = 두 걸음 ≈ 키의 0.6배) → 미끄러지는 느낌 줄임
+    const STEP = 2 * Math.PI / (2 * height), wp = new THREE.Vector3(), lastP = new THREE.Vector3(); let hasLast = false;   // 걸음 박자를 실제 이동 거리에 맞춤 (한 주기 = 두 걸음 ≈ 키의 2배, 주인공 약 1.8주기/초) → 미끄러지는 느낌 줄임
     let ph = 0, ip = Math.random() * 6, mv = 0;   // mv: 걷기 정도 0~1
     wrap.userData.update = (dt, t, moving) => {
       mixer.update(dt); for (const [b, k] of boneMul) b.scale.multiplyScalar(k);   // 클립이 매 프레임 scale을 덮어쓰므로 곱해도 누적되지 않음
