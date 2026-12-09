@@ -1299,7 +1299,7 @@ function setSlotState(s, st) {
     }
     g.position.set(s.x, st === 'ready' ? 0.165 : 0.155, s.z); g.rotation.y = s.rot; fishTurn.add(g); s.group = g;
   } else if (st === 'cooking') {
-    const f = s.kind === 'hotteok' ? makeHotteok() : makeFish(); f.position.set(s.x, s.kind === 'hotteok' ? 0.2 : 0.17, s.z); f.rotation.y = s.rot; fishTurn.add(f);   // 붕어빵은 틀에 붙도록 낮게
+    const f = s.kind === 'hotteok' ? makeHotteok() : makeFish(); f.position.set(s.x, 0.2, s.z); f.rotation.y = s.rot; fishTurn.add(f);
     s.group = f;   // 뚜껑을 열어 드러난 붕어빵 (익은 정도 s.d는 유지)
   }
 }
@@ -2171,7 +2171,7 @@ function tick() {
     if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (s.kind === 'hotteok' && was < 1 && s.d[k] >= 1) sparkle(s); }   // 붕어빵은 아래 황금 시간 반짝임으로 대신   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
     if (s.state === 'ready' && s.group) { const c0 = cookColor(0), c = cookColor(s.d[0]); const m = s.group.children[0].material; c.set(c.r / c0.r, c.g / c0.g, c.b / c0.b); m.color.copy(batterMaterial.color).multiply(c); m.emissive.copy(batterMaterial.emissive).multiply(c); }   // 반죽 색에서 시작해 같은 비율로 구운 색으로
     if (s.state === 'cooking') {
-      const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
+      const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : 0.2;   // 붕어빵 아랫면은 틀 홈에 들어가 붙어 보이게 f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.15) emitSmoke(s, dt);
