@@ -952,7 +952,7 @@ function pasteMat(id) {   // 팥은 사진 그대로, 다른 맛은 같은 결�
   m.userData.keep = true; return m;
 }
 const moundGeo = lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4);
-{ const P = moundGeo.attributes.position, uv = moundGeo.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, 0.5 + P.getX(i) / 0.62, 0.5 - P.getZ(i) / 0.62); }   // 위에서 내려 찍는 평면 UV
+{ const P = moundGeo.attributes.position, uv = moundGeo.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, 0.5 + P.getX(i) / 0.83, 0.5 - P.getZ(i) / 0.83); }   // 위에서 내려 찍는 평면 UV (사진 가장자리의 어두운 띠가 소스 테두리에 검게 찍혀 깨져 보이지 않게 안쪽만 씀)
 const mound = cartPart(moundGeo, pasteMat('red'), 0, 0.14, 0, beanBowl); mound.scale.set(1.08, 0.4, 1.08);   // 테두리까지 빈틈없이 채움
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
 const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; mold.add(activeSpoon);   // 붕어빵·호떡 모드에서 함께 쓰는 끄는 숟가락
