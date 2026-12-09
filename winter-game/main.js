@@ -1567,7 +1567,7 @@ const npcTop = n => n.userData.top ??= (n.getWorldPosition(_bp), _nb.setFromObje
 function updateBubble() {
   for (const n of NPC_LIST) {
     const id = n.userData.id, el = markers[id];
-    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n) + 0.2, el, 'block'); el.style.filter = quests.includes(id) ? 'grayscale(1) brightness(.85)' : ''; } else el.style.display = 'none';   // 받은 주문은 회색 느낌표
+    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n) + 0.5, el, 'block'); el.style.filter = quests.includes(id) ? 'grayscale(1) brightness(.85)' : ''; } else el.style.display = 'none';   // 받은 주문은 회색 느낌표
   }
 }
 const questBox = $('quest-list');
