@@ -1969,7 +1969,7 @@ addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 // 1인칭 마우스: 주전자 클릭=반죽 붓기 / 팥 그릇 드래그→반죽 위에 놓기 / 불판 드래그=돌리기 / 불판 클릭=굽기·뒤집기 / 우클릭=꺼내기
 let down = null, hoverTool = false, curKind = '';
 const cur = (n, x, y, fb) => `image-set(url(assets/ui/${n}_2x.png) 1.54x) ${x} ${y}, ${fb}`;   // 64px 이미지를 1.54배율로 → 약 1.3배 크기
-const CURSORS = { arrow: cur('pointer_a', 4, 2, 'auto') }; CURSORS.point = CURSORS.closed = CURSORS.arrow;   // 클릭·드래그할 때도 같은 화살표
+const CURSORS = { arrow: cur('pointer_a', 4, 2, 'auto'), closed: cur('hand_closed', 21, 21, 'grabbing') }; CURSORS.point = CURSORS.arrow;   // 올릴 때는 화살표 그대로, 쥘(드래그) 때만 주먹
 function setCursor(k) { if (k !== curKind) { curKind = k; renderer.domElement.style.cursor = CURSORS[k]; } }
 let kettleDrag = false, spoonDrag = false, carrySlot = null, lookX = 0, lookY = 0;
 const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 1, 8), new THREE.MeshBasicMaterial({ color: 0xf6e7a6 })), tipW = new THREE.Vector3();
