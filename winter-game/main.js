@@ -1217,7 +1217,8 @@ function makeFish() {
   for (let k = 0; k < I.length; k += 3) if (P.getY(I[k]) > 0 && P.getY(I[k + 1]) > 0 && P.getY(I[k + 2]) > 0) keep.push(I[k], I[k + 1], I[k + 2]);
   dg.setIndex(keep);
   const shell = new THREE.MeshStandardMaterial({ color: 0x5c5866, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }); shell.userData.keep = true;   // 테두리와 같은 재질, 윤기로 볼록한 양감이 보이게   // 양면: 위는 봉긋, 뚜껑을 열면 안쪽이 붕어빵 모양으로 파여 보임
-  for (const lm of [...lids]) { lm.material = shell; const d = new THREE.Mesh(dg, shell); d.scale.set(1.02, 1.5, 1.02); d.position.set(0, 0.0, 0.235); d.castShadow = true; d.userData.slot = lm.userData.slot; lm.add(d); lids.push(d); } }
+  for (const lm of [...lids]) { lm.material = shell; const d = new THREE.Mesh(dg, shell); d.scale.set(1.02, 1.5, 1.02); d.position.set(0, 0.0, 0.235); d.castShadow = true; d.userData.slot = lm.userData.slot; lm.add(d); lids.push(d); }
+  for (const sl of slots) { const pit = new THREE.Mesh(dg, floorIron); pit.scale.set(1.0, -0.45, 1.0); pit.position.y = 0.171; sl.lid.parent.add(pit); } }   // 틀 바닥도 뚜껑 안쪽처럼 붕어빵 모양으로 오목하게 파임
 
 // 호떡: 위/아래 반쪽을 따로 익힌다 (top=처음 불판에 닿는 면, d[0] / bot=뒤집은 뒤 닿는 면, d[1])
 const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
