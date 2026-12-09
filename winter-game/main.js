@@ -1787,7 +1787,7 @@ for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, ho
 // 붕어빵 + 호떡 함께 주문 (q.hot = 함께 필요한 호떡 개수)
 const hotHave = () => (bagOn ? bagF : trayF).filter(f => f === 'hotteok').length;
 const ready = q => have(q) >= q.n && hotHave() >= (q.hot || 0);
-const needText = q => `${fishName(q)} ${q.n}개${q.hot ? ` + 호떡 ${q.hot}개` : ''}`;
+const needText = q => `${fishName(q)} ${q.n}개${q.hot ? `와 호떡 ${q.hot}개` : ''}`;   // 슈크림맛 붕어빵 2개와 호떡 1개
 const progText = q => `${fishName(q).replace('맛 ', ' ')} ${Math.min(have(q), q.n)}/${q.n}개${q.hot ? `, 호떡 ${Math.min(hotHave(), q.hot)}/${q.hot}개` : ''}`;   // 퀘스트 창: 슈크림 붕어빵 0/2개, 호떡 0/1개
 const fishIcon = 'assets/ui/bungeoppang.png';   // 붕어빵 아이콘 (UI 에셋)
 // 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
@@ -2012,7 +2012,7 @@ function openDetail(id) {
   if (ui) return;
   const q = NPC_QUESTS[id], ok = ready(q); ui = 'detail'; detailId = id;
   $('d-img').src = portrait(id); $('d-name').textContent = q.dName || q.name; $('d-line').textContent = q.dLine || q.line;
-  $('d-req').textContent = `${needText(q)}를 만들어 전달해 주세요 (잘 구울수록 답례가 늘어요)`; $('d-n').textContent = q.hot ? `${q.n}개 + 호떡 ${q.hot}개` : `${q.n}개`; $('d-fish').src = snackIcon(q);
+  $('d-req').textContent = `${needText(q)}를 만들어 전달해 주세요 (잘 구울수록 답례가 늘어요)`; $('d-n').textContent = q.hot ? `${q.n}개와 호떡 ${q.hot}개` : `${q.n}개`; $('d-fish').src = snackIcon(q);
   $('d-have').textContent = progText(q); $('d-state').textContent = ok ? '전달 가능' : '제작 중';
   $('d-title').textContent = q.name.split(' ').pop() + '의 부탁'; $('d-pay').textContent = q.reward.toLocaleString('ko-KR') + '원';
   veil.hidden = detailEl.hidden = false; confirmEl.hidden = true;
@@ -2033,7 +2033,7 @@ function acceptQuest(id) {
 function deliver(id) {
   const q = NPC_QUESTS[id], i = quests.indexOf(id);
   if (i < 0 || qState[id] !== 'IN_PROGRESS' || !ready(q)) return false;   // 중복 보상 방지
-  const used = [], name = needText(q).replace(/ \d+개/g, '');   // 주문한 맛만 골라서 건넨다
+  const used = [], name = fishName(q) + (q.hot ? '과 호떡' : '');   // 주문한 맛만 골라서 건넨다
   const [SQ, SF] = bagOn ? [bagQ, bagF] : [tray, trayF];
   for (let k = SQ.length - 1; k >= 0 && used.length < q.n; k--) if (SF[k] === fl(q)) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); }
   for (let k = SQ.length - 1, h = 0; k >= 0 && h < (q.hot || 0); k--) if (SF[k] === 'hotteok') { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); h++; }   // 함께 주문한 호떡
