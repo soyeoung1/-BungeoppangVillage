@@ -1166,8 +1166,10 @@ function buildFishHalf(plain) {   // plain: 비늘·눈 같은 양각 없이 매
   }
   if (plain) for (let it = 0; it < 4; it++) {   // 반죽: 높이를 살짝 흐려 표면을 매끈하게
     const hs = pos.filter((_, k) => k % 3 === 1);
-    for (let j = 1; j < NY; j++) for (let i = 1; i < NX; i++) { const k = j * (NX + 1) + i; if (!hs[k]) continue; let s = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) s += hs[k + dj * (NX + 1) + di]; pos[k * 3 + 1] = s / 9; }
+    for (let j = 1; j < NY; j++) for (let i = 1; i < NX; i++) { const k = j * (NX + 1) + i; if (!hs[k]) continue; let s = 0, n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const v = hs[k + dj * (NX + 1) + di]; if (v) { s += v; n++; } } pos[k * 3 + 1] = s / n; }   // 윤곽 밖(0)은 빼고 평균: 가장자리가 꺼지지 않게
   }
+  if (plain) { const hs = pos.filter((_, k) => k % 3 === 1);   // 윤곽 바로 밖 한 줄도 가장자리 높이로: 마스크가 매끈한 면을 잘라 톱니 모양이 안 생김
+    for (let j = 1; j < NY; j++) for (let i = 1; i < NX; i++) { const k = j * (NX + 1) + i; if (hs[k]) continue; let s = 0, n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const v = hs[k + dj * (NX + 1) + di]; if (v) { s += v; n++; } } if (n) pos[k * 3 + 1] = s / n; } }
   const idx = [];
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
@@ -1273,7 +1275,7 @@ function makeFish() {
     h.customDepthMaterial = fishGeo.userData.depth; h.customDistanceMaterial = fishGeo.userData.dist; h.userData.noOutline = true; return h; };
   const top = mk(), bot = mk();
   bot.scale.y = -1;   // 위아래 거울상 (등지느러미 방향이 위/아래 쪽에서 같도록 회전 대신 뒤집기)
-  top.position.y = -0.012; bot.position.y = 0.012;   // 두 쪽을 살짝 겹쳐 가장자리 틈이 안 보이게 (한 덩어리처럼)
+  top.position.y = -0.002; bot.position.y = 0.002;   // 두 쪽 가장자리가 딱 맞닿게 (많이 겹치면 아래쪽이 위로 비쳐 깨져 보임)
   g.add(top, bot);
   g.userData = { top, bot, tail: bot, tail2: top };
   return g;
