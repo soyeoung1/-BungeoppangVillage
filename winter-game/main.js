@@ -1209,6 +1209,8 @@ function makeFish() {
   g.userData = { top, bot, tail: bot, tail2: top };
   return g;
 }
+// 붕어빵 틀 뚜껑 윗면: 진짜 기구처럼 붕어빵 모양으로 볼록 (눈·비늘이 주철에 도드라짐)
+{ const dg = buildFishHalf(); for (const lm of lids) { const d = new THREE.Mesh(dg, lidMat); d.scale.set(1.04, 0.9, 1.04); d.position.set(0, 0.03, 0.235); d.castShadow = true; lm.add(d); } }
 
 // 호떡: 위/아래 반쪽을 따로 익힌다 (top=처음 불판에 닿는 면, d[0] / bot=뒤집은 뒤 닿는 면, d[1])
 const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
