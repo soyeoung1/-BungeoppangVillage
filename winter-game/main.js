@@ -1786,9 +1786,9 @@ const CAKE_LV = c => ({ dough_flat: 1, dough_filled: 2, dough_closed: 3, grillin
 for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, hot: STORY[id].hot || 0, reward: STORY[id].reward, line: `“${STORY[id].wait}”` });
 // 붕어빵 + 호떡 함께 주문 (q.hot = 함께 필요한 호떡 개수)
 const hotHave = () => (bagOn ? bagF : trayF).filter(f => f === 'hotteok').length;
-const ready = q => have(q) >= q.n && hotHave() >= (q.hot || 0);
+const ready = q => have(q) >= q.n && hotHave() >= (q.hot || 0) && (!q.bag || bagOn);   // 쇼핑백 주문은 쇼핑백을 산 뒤(=쇼핑백에 담은 것)만
 const needText = q => `${fishName(q)} ${q.n}개${q.hot ? `와 호떡 ${q.hot}개` : ''}`;   // 슈크림맛 붕어빵 2개와 호떡 1개
-const progText = q => `${fishName(q).replace('맛 ', ' ')} ${Math.min(have(q), q.n)}/${q.n}개${q.hot ? `, 호떡 ${Math.min(hotHave(), q.hot)}/${q.hot}개` : ''}`;   // 퀘스트 창: 슈크림 붕어빵 0/2개, 호떡 0/1개
+const progText = q => `${fishName(q).replace('맛 ', ' ')} ${Math.min(have(q), q.n)}/${q.n}개${q.hot ? `, 호떡 ${Math.min(hotHave(), q.hot)}/${q.hot}개` : ''}${q.bag ? `, 쇼핑백 ${bagOn ? 1 : 0}/1개` : ''}`;   // 퀘스트 창: 슈크림 붕어빵 0/2개, 호떡 0/1개
 const fishIcon = 'assets/ui/bungeoppang.png';   // 붕어빵 아이콘 (UI 에셋)
 // 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
 const bubble = document.createElement('div');
@@ -2012,7 +2012,7 @@ function openDetail(id) {
   if (ui) return;
   const q = NPC_QUESTS[id], ok = ready(q); ui = 'detail'; detailId = id;
   $('d-img').src = portrait(id); $('d-name').textContent = q.dName || q.name; $('d-line').textContent = q.dLine || q.line;
-  $('d-req').textContent = `${needText(q)}를 만들어 전달해 주세요 (잘 구울수록 답례가 늘어요)`; $('d-n').textContent = q.hot ? `${q.n}개와 호떡 ${q.hot}개` : `${q.n}개`; $('d-fish').src = snackIcon(q);
+  $('d-req').textContent = `${needText(q)}를 만들어 ${q.bag ? '쇼핑백에 담아 ' : ''}전달해 주세요 (잘 구울수록 답례가 늘어요)`; $('d-n').textContent = q.hot ? `${q.n}개와 호떡 ${q.hot}개` : `${q.n}개`; $('d-fish').src = snackIcon(q);
   $('d-have').textContent = progText(q); $('d-state').textContent = ok ? '전달 가능' : '제작 중';
   $('d-title').textContent = q.name.split(' ').pop() + '의 부탁'; $('d-pay').textContent = q.reward.toLocaleString('ko-KR') + '원';
   veil.hidden = detailEl.hidden = false; confirmEl.hidden = true;
@@ -2021,14 +2021,15 @@ function openDetail(id) {
 function closeDetail() { veil.hidden = true; detailEl.hidden = confirmEl.hidden = resetEl.hidden = true; ui = null; detailId = null; }   // 바깥 클릭으로 초기화 창을 닫을 때도
 function giveUp() {   // 포기: 목록에서 제거 → NPC 머리 위 !가 바로 다시 뜸. 만든 붕어빵·돈은 그대로, 보상 없음
   const i = quests.indexOf(detailId); if (i < 0) return;
-  quests.splice(i, 1); delete questCool[detailId]; delete NPC_QUESTS[detailId].flavor; if (qState[detailId] === 'IN_PROGRESS') qState[detailId] = 'AVAILABLE'; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
+  quests.splice(i, 1); delete questCool[detailId]; delete NPC_QUESTS[detailId].flavor; delete NPC_QUESTS[detailId].bag; if (qState[detailId] === 'IN_PROGRESS') qState[detailId] = 'AVAILABLE'; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
 }
 function acceptQuest(id) {
   if (quests.length || !['AVAILABLE', 'DIALOGUE'].includes(qState[id])) return;   // 한 번에 한 명만, 같은 부탁을 두 번 받지 않게
   qState[id] = 'IN_PROGRESS'; quests.push(id);
   const f = NPC_QUESTS[id].flavor, r = SHOP_RECIPES.find(r => r.id === f);
   sfx.quest();
-  say(r && !ownedRecipes.has(f) ? `양마을 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : f === 'hotteok' ? '노점에서 Tab(또는 아래 버튼)으로 호떡 굽기로 바꿀 수 있어요' : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) || f === 'hotteok' ? 4 : 2.5); updateHUD();
+  if (NPC_QUESTS[id].bag && !bagOn) { say('양마을 상점에서 쇼핑백을 사서 진열대 붕어빵을 담아 주세요!', 4); updateHUD(); return; }
+  say(r && !ownedRecipes.has(f) ?`양마을 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : f === 'hotteok' ? '노점에서 Tab(또는 아래 버튼)으로 호떡 굽기로 바꿀 수 있어요' : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) || f === 'hotteok' ? 4 : 2.5); updateHUD();
 }
 function deliver(id) {
   const q = NPC_QUESTS[id], i = quests.indexOf(id);
@@ -2037,7 +2038,7 @@ function deliver(id) {
   const [SQ, SF] = bagOn ? [bagQ, bagF] : [tray, trayF];
   for (let k = SQ.length - 1; k >= 0 && used.length < q.n; k--) if (SF[k] === fl(q)) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); }
   for (let k = SQ.length - 1, h = 0; k >= 0 && h < (q.hot || 0); k--) if (SF[k] === 'hotteok') { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); h++; }   // 함께 주문한 호떡
-  delete q.flavor;
+  delete q.flavor; delete q.bag;
   const avg = used.reduce((a, b) => a + b, 0) / used.length, pay = Math.round(q.reward * (0.4 + 0.8 * avg) / 10) * 10;   // 품질에 따라 답례 40%~120%
   money += pay; doneCount++; sfx.coin(); sfx.done();
   const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 좀 실패작 같아요… 😢';
@@ -2092,9 +2093,11 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
   }
   if (s === 'AVAILABLE' && !acc) {   // 이야기 → 부탁(음식·개수) → 수락
     qState[id] = 'DIALOGUE';
-    if (!('flavor' in q)) { q.flavor = pickFlavor(); if (q.hot && q.flavor === 'hotteok') q.flavor = null; }   // 이번 주문의 맛 (호떡을 따로 시키는 주문이면 붕어빵 쪽은 붕어빵으로)
+    if (!('flavor' in q)) { q.flavor = pickFlavor(); if (q.hot && q.flavor === 'hotteok') q.flavor = null;   // 이번 주문의 맛 (호떡을 따로 시키는 주문이면 붕어빵 쪽은 붕어빵으로)
+      q.bag = !ownedItems.has('bag') && money >= 500 && (!q.flavor || q.flavor === 'hotteok' || ownedRecipes.has(q.flavor)); }   // 쇼핑백을 살 돈이 있으면 쇼핑백에 담아 달라는 주문 (레시피도 사야 하는 주문과는 겹치지 않게)
     const fLine = q.flavor ? `그런데… 이번엔 ${fishName(q)}이 먹고 싶어요!${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 양마을 상점에서 레시피북을 판다던데요?'}` : null;
-    talkPages(fLine ? [...st.intro, fLine] : st.intro, (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; });
+    const bLine = q.bag ? '아, 이번엔 선물할 거라 쇼핑백에 예쁘게 담아 줄 수 있어요? 양마을 상점에서 쇼핑백을 판대요!' : null;
+    talkPages([...st.intro, fLine, bLine].filter(Boolean), (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; });
   } else if (s === 'IN_PROGRESS' && acc) {   // 전달 → 완료 대사 + 답례 → 다음 사람 '!'
     A.textContent = ok ? '건네주기' : `건네주기 (${progText(q)})`; B.textContent = '닫기'; A.disabled = !ok;
     A.onclick = () => { if (!deliver(id)) return endTalk(); talkPages(st.thanks, last('고마워요', announceNext)); };
@@ -2248,7 +2251,8 @@ function buyRecipe(id) {
 function persist() {
   if (!saveReady) return;
   const qf = {}; for (const id of quests) if (NPC_QUESTS[id].flavor !== undefined) qf[id] = NPC_QUESTS[id].flavor;
-  writeSave({ ...saved, money, tray, trayF, trayB, bagQ, bagF, quests, qf, story: storyStep, prog: phase, qs: Object.fromEntries(MAIN_ORDER.map(id => [id, qState[id] === 'DIALOGUE' ? 'AVAILABLE' : qState[id]])), done: doneCount, recipesOwned: [...ownedRecipes], items: [...ownedItems] });
+  const qb = quests.filter(id => NPC_QUESTS[id].bag);   // 쇼핑백에 담아 달라는 주문
+  writeSave({ ...saved, money, tray, trayF, trayB, bagQ, bagF, quests, qf, qb, story: storyStep, prog: phase, qs: Object.fromEntries(MAIN_ORDER.map(id => [id, qState[id] === 'DIALOGUE' ? 'AVAILABLE' : qState[id]])), done: doneCount, recipesOwned: [...ownedRecipes], items: [...ownedItems] });
 }
 (function restoreSave() {
   for (const id of saved.recipesOwned || []) if (SHOP_RECIPES.some(r => r.id === id) && !ownedRecipes.has(id)) { ownedRecipes.add(id); addSauce(id); }
@@ -2258,7 +2262,7 @@ function persist() {
     if (id === 'bag') { bagOn = true; for (const o of village.stallFront || []) if (o) o.visible = false; bagStall.visible = true; }
   }
   if (bagOn && Array.isArray(saved.bagQ) && saved.bagF?.length === saved.bagQ.length) { bagQ.push(...saved.bagQ); bagF.push(...saved.bagF); }
-  for (const id of saved.quests || []) if (!quests.length && (qState[id] === 'IN_PROGRESS' || (!saved.qs && qState[id] === 'AVAILABLE'))) { quests.push(id); qState[id] = 'IN_PROGRESS'; if (saved.qf && id in saved.qf) NPC_QUESTS[id].flavor = saved.qf[id]; }   // 받은 부탁은 진행 중인 한 명만
+  for (const id of saved.quests || []) if (!quests.length && (qState[id] === 'IN_PROGRESS' || (!saved.qs && qState[id] === 'AVAILABLE'))) { quests.push(id); qState[id] = 'IN_PROGRESS'; if (saved.qf && id in saved.qf) NPC_QUESTS[id].flavor = saved.qf[id]; NPC_QUESTS[id].bag = !!saved.qb?.includes(id); }   // 받은 부탁은 진행 중인 한 명만
   for (const id of MAIN_ORDER) if (qState[id] === 'IN_PROGRESS' && !quests.includes(id)) qState[id] = 'AVAILABLE';
   if (phase === 'FOLLOW_MINSU') kidGo(KID_PATH, () => { kidArrived = true; });   // 따라가던 중이면 처음 자리에서 다시 안내
   if (phase === 'COOKING_TUTORIAL') customer.position.copy(KID_STALL);   // 튜토리얼은 포차 앞에서 처음 단계부터
@@ -2272,6 +2276,13 @@ function closeShop() { shopEl.hidden = true; ui = null; }
 $('sh-close').onclick = closeShop;
 const shopFront = () => new THREE.Vector3(hC.userData.front[0], 0, hC.userData.front[1]);
 function nearShop() { return player.position.distanceTo(shopFront()) < 2.4; }
+let shopHint = false;   // 상점 앞에 서 있는 동안 'E를 눌러 상점에 들어가요' 안내를 띄움
+function updateShopHint() {
+  const on = mode === 'third' && !ui && nearShop();
+  if (on && !shopHint) say('E를 눌러 양마을 상점에 들어가요', 9999);
+  else if (!on && shopHint && msgT > 0 && $('msg').textContent.includes('상점에 들어가요')) { msgT = 0; $('msg').style.display = 'none'; }
+  shopHint = on;
+}
 
 function interact() {
   if (ui) return;
@@ -2481,6 +2492,7 @@ function tick() {
   setCursor(down || dragging ? 'closed' : (mode === 'first' && (hoverSlot || hoverTool)) ? 'point' : 'arrow');
 
   // 텍스트/주문
+  updateShopHint();
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { msgT = 0; $('msg').style.display = 'none'; } }
   for (const k in questCool) if (questCool[k] > 0) questCool[k] -= dt;
   if (mode === 'third') warm.intensity = 14;
