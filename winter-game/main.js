@@ -869,7 +869,7 @@ const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); beanBowl.
 cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, beanBowl);
 const mound = cartPart(lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
-const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; fishKit.add(activeSpoon);
+const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; mold.add(activeSpoon);   // 붕어빵·호떡 모드에서 함께 쓰는 끄는 숟가락
 const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
 trayHit.userData = { flavor: 'red', rest: restSpoon };
 let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 통 것인지 (맛·내려놓을 숟가락)
