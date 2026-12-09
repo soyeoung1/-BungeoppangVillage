@@ -966,7 +966,7 @@ function clickCake(c) {
   else if (st === 'dough_closed') say('닫힌 반죽을 철판으로 끌어 올려요', 1.4);
   else if (st === 'grilling') say('누르개로 먼저 꾹 눌러요', 1.4);
   else if (st === 'pressed') { c.side = 1; c.flipT = 0; setCake(c, 'flipped'); sfx.flip(); say(c.d[0] >= GREEN.bake[0] ? '톡! 잘 뒤집었어요' : '아직 덜 익었는데 뒤집었어요', 1.4); }   // 6) 뒤집기
-  else if (st === 'flipped') say('반대쪽이 익어 고리가 초록이 될 때까지 기다려요', 1.5);
+  else if (st === 'flipped') { if (c.d[1] >= GREEN.bake[0]) { setCake(c, 'cooked'); takeOutCake(c); } else say('반대쪽이 익어 고리가 초록이 될 때까지 기다려요', 1.5); }   // 고리가 초록이면 바로 꺼냄
   else takeOutCake(c);   // 완성(또는 탄) 호떡은 클릭하면 진열대로
 }
 function updateCakes(dt, k) {
