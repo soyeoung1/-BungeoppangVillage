@@ -342,8 +342,9 @@ export async function buildDecor(v, ctx) {
     upd.push((dt) => { for (const q of sp) { q.t += dt; if (q.t > q.dur) { q.t = 0; q.dur = R(1.4, 3.2); q.place(); } const f = q.t / q.dur; q.s.material.opacity = Math.pow(Math.max(0, Math.sin(Math.PI * f)), 6) * 0.9; } });
 
     // 발자국: 길 위(광장/길)에서만 남고 14초에 걸쳐 서서히 사라진다
-    const N = 40, FP = [], fg = new THREE.PlaneGeometry(0.2, 0.34); fg.rotateX(-Math.PI / 2);
-    for (let i = 0; i < N; i++) { const m = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0x18203c, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); m.visible = false; m.userData.noOutline = true; scene.add(m); FP.push({ m, age: 99 }); }
+    const N = 40, FP = [], fg = new THREE.PlaneGeometry(0.3, 0.3); fg.rotateX(-Math.PI / 2);   // 동그란 발자국, 가장자리는 흐리게
+    const fa = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#ddd'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+    for (let i = 0; i < N; i++) { const m = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0x18203c, alphaMap: fa, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); m.visible = false; m.userData.noOutline = true; scene.add(m); FP.push({ m, age: 99 }); }
     let idx = 0, lx = 1e9, lz = 1e9, flip = 1;
     upd.push((dt, t, player, moving) => {
       for (const f of FP) { f.age += dt; if (f.age < 14) f.m.material.opacity = 0.36 * (1 - f.age / 14); else if (f.m.visible) f.m.visible = false; }
