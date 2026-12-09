@@ -35,9 +35,9 @@ composer.addPass(new RenderPass(scene, camera));
 // Cavitoon 방식의 툰 굴곡(cavity) 후처리를 three.js로 다시 구현: 깊이만 읽어서 튀어나온 모서리는 밝게, 움푹한 틈(돌바닥 틈·처마 밑)은 어둡게, 3단계로 끊어 툰 느낌
 for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
 const cavityPass = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, res: { value: new THREE.Vector2(innerWidth, innerHeight) }, near: { value: camera.near }, far: { value: camera.far }, proj: { value: 800 } },
+  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, res: { value: new THREE.Vector2(innerWidth, innerHeight) }, near: { value: camera.near }, far: { value: camera.far }, proj: { value: 800 }, fogC: { value: new THREE.Color(FOG_COLOR) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 res; uniform float near, far, proj; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 res; uniform float near, far, proj; uniform vec3 fogC; varying vec2 vUv;
     float lin(float d){ return near*far/(far-(far-near)*d); }
     void main(){
       vec4 base = texture2D(tDiffuse, vUv); float d0 = texture2D(tDepth, vUv).x;
@@ -50,11 +50,16 @@ const cavityPass = new ShaderPass({
         if (max(abs(z1-z0), abs(z2-z0)) < 0.6*Rw) { acc += (z1+z2-2.0*z0)/(2.0*Rw); cnt += 1.0; }
       }
       float cav = cnt > 0.0 ? acc/cnt : 0.0, q = clamp(cav*1.4, -1.0, 1.0), fade = 1.0 - smoothstep(18.0, 45.0, z0);
-      gl_FragColor = vec4(base.rgb*(1.0 + q*(q > 0.0 ? 0.12 : 0.3)*fade), base.a);
+      vec3 col = base.rgb*(1.0 + q*(q > 0.0 ? 0.12 : 0.3)*fade);
+      col = mix(col, fogC, smoothstep(22.0, 85.0, z0) * 0.32);                                   // 대기 안개: 먼 마을일수록 밤하늘 색으로 옅게 (원근감)
+      float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col *= mix(vec3(0.93, 0.97, 1.08), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.55, L));      // 색보정: 그늘·눈은 살짝 푸르게, 밝은 곳은 따뜻한 주황빛
+      col = mix(vec3(L), col, 0.93);                                                              // 채도를 조금 눌러 캐릭터·배경 색감을 한 톤으로
+      gl_FragColor = vec4(col, base.a);
     }`
 });
 composer.addPass(cavityPass);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 3, innerHeight / 3), 0.26, 0.4, 1.0);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 3, innerHeight / 3), 0.22, 0.4, 1.0);   // 문턱 1.0: 가로등·포차·창문처럼 아주 밝은 곳만 은은하게
 composer.addPass(bloom); bloom.setSize(innerWidth / 3, innerHeight / 3);   // 번짐은 낮은 해상도로 계산해 가볍게
 composer.addPass(new OutputPass());
 addEventListener('resize', () => {
