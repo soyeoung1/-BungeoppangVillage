@@ -1138,6 +1138,10 @@ function buildFishHalf(plain) {   // plain: 비늘·눈 같은 양각 없이 매
     pos.push(x, h, -y); uv.push((x - minX) / W, (y - minY) / H);
     crust.push(Math.min(1, Math.max(0, (1 - ss(0, 0.045, d)) * 0.7 + rel * 38 + tail * 0.2 + fin * 0.15 + n * 0.07)));
   }
+  if (plain) for (let it = 0; it < 4; it++) {   // 반죽: 높이를 살짝 흐려 표면을 매끈하게
+    const hs = pos.filter((_, k) => k % 3 === 1);
+    for (let j = 1; j < NY; j++) for (let i = 1; i < NX; i++) { const k = j * (NX + 1) + i; if (!hs[k]) continue; let s = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) s += hs[k + dj * (NX + 1) + di]; pos[k * 3 + 1] = s / 9; }
+  }
   const idx = [];
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
