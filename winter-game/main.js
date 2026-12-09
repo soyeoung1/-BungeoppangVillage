@@ -1040,12 +1040,12 @@ cartPart(new THREE.CylinderGeometry(0.19, 0.16, 0.6, 24, 1, true), binM, 0, 0.3,
 cartPart(new THREE.CircleGeometry(0.16, 24), mat(0x1c1a1f), 0, 0.02, 0, bin).rotation.x = -Math.PI / 2;
 cartPart(new THREE.TorusGeometry(0.19, 0.018, 8, 28), ironStd(0x48544c), 0, 0.6, 0, bin).rotation.x = Math.PI / 2;
 const binHit = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.75, 12), hitMat); binHit.position.y = 0.35; bin.add(binHit);
-function trashTray(i) { const f = trayF[i]; if (f == null) return; tray.splice(i, 1); trayF.splice(i, 1); sfx.burnt(); say(`${snackName(f)}을 버렸어요`, 1.4); updateHUD(); }
+function trashTray(i) { const f = trayF[i]; if (f == null) return; tray.splice(i, 1); trayF.splice(i, 1); trayB.splice(i, 1); sfx.burnt(); say(`${snackName(f)}을 버렸어요`, 1.4); updateHUD(); }
 function renderShelf() {
   while (shelfBreads.children.length) shelfBreads.remove(shelfBreads.children[0]);
   tray.slice(0, 6).forEach((q, i) => {
     const bread = trayF[i] === 'hotteok' ? makeHotteok() : makeFish(); bread.position.set(1.26 + i * 0.16, 1.4, -0.64); bread.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ'); bread.scale.setScalar(0.79);   // 배를 아래로 세워서 한 줄로 꽂아 둠
-    setBake(bread.userData.top, q > 0.5 ? 1.0 : 0.6); setBake(bread.userData.bot, q > 0.5 ? 1.05 : 0.65); shelfBreads.add(bread);
+    const [bt, bb] = trayB[i] || [1, 1.05]; setBake(bread.userData.top, bt); setBake(bread.userData.bot, bb); shelfBreads.add(bread);   // 철판에서 꺼낸 굽기 상태 그대로
   });
 }
 
@@ -1090,7 +1090,7 @@ function putInBag(i) {   // 진열대 붕어빵을 쇼핑백에 담기 (받은 �
   const want = quests.reduce((a, id) => a + (fl(NPC_QUESTS[id]) === f ? NPC_QUESTS[id].n : 0) + (f === 'hotteok' ? NPC_QUESTS[id].hot || 0 : 0), 0), need = want - bagF.filter(x => x === f).length;
   if (!want) { say(`${snackName(f)}은 받은 주문에 없어요`, 2); return; }
   if (need <= 0) { say(`${snackName(f)}은 주문만큼 다 담았어요`, 2); return; }
-  bagQ.push(tray.splice(i, 1)[0]); bagF.push(trayF.splice(i, 1)[0]); updateHUD();
+  bagQ.push(tray.splice(i, 1)[0]); bagF.push(trayF.splice(i, 1)[0]); trayB.splice(i, 1); updateHUD();
   say(`쇼핑백에 ${snackName(f)}을 담았어요 (${bagQ.length}개)`, 1.8);
 }
 
@@ -1106,7 +1106,7 @@ function cookColor(d) {
 
 // ---------- 붕어빵 3D: 통통하게 부푼 반쪽(높이맵 메시) 두 장을 위아래로 맞붙인다. 머리는 -x, 등은 +y(모양 좌표)
 // 높이 = 가장자리에서 둥글게 솟는 몸통 + 얕은 양각(눈·입술·아가미·비늘·지느러미 결). 'crust' 값(가장자리·양각일수록 큼)으로 구움색 그라데이션
-const FISH_COL = { batter: new THREE.Color(0xf4e3a1), gold: new THREE.Color(0xe9ad54), caramel: new THREE.Color(0xc58436), edge: new THREE.Color(0xa7662d), burnt: new THREE.Color(0x2a1a10) };
+const FISH_COL = { batter: new THREE.Color(0xf7e8c4), light: new THREE.Color(0xf6c76c), gold: new THREE.Color(0xf3a22f), caramel: new THREE.Color(0xe08726), edge: new THREE.Color(0xbc6420), burnt: new THREE.Color(0x7a3a1a), char: new THREE.Color(0x24150d) };   // 레퍼런스: 크림 → 밝은 황금 → 황금빛 오렌지 → 진갈색 + 탄 자국
 function buildFishHalf() {
   const out = fishSilhouette.getPoints(40), box = new THREE.Box2().setFromPoints(out), pad = 0.004;
   const minX = box.min.x - pad, minY = box.min.y - pad, W = box.max.x - box.min.x + pad * 2, H = box.max.y - box.min.y + pad * 2, NX = 128, NY = Math.round(NX * H / W);
@@ -1152,26 +1152,39 @@ function buildFishHalf() {
   geo.userData.dist = new THREE.MeshDistanceMaterial({ alphaMap: mask, alphaTest: 0.5 });
   return geo;
 }
-// 무광 반죽 재질: uBake(0 반죽 → 1 완성 → 1.1~1.6 타버림)에 따라 반죽색 → 황금·캐러멜·진갈색 그라데이션 → 검게
+// 반죽 재질: uBake(0 반죽 → 1 완성 → 1.1~1.6 타버림)에 따라 크림 → 밝은 황금 → 윤기 있는 황금빛 오렌지 → 진갈색 + 불규칙한 탄 자국
 function fishMat(geo) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.85, sheenColor: new THREE.Color(0xffe2b0), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
-  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt } };
+  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'attribute float crust;\nvarying float vCrust;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrust = crust;');
-    sh.fragmentShader = 'varying float vCrust;\nuniform float uBake;\nuniform vec3 cBat, cGold, cCar, cEdge, cBurn;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = `varying float vCrust;
+uniform float uBake;
+uniform vec3 cBat, cGold, cCar, cEdge, cBurn, cLight, cChar;
+float gGold, gPatch;
+float fhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fhash(i), fhash(i + vec2(1, 0)), f.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), f.x), f.y); }
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float c = vCrust;
       vec3 baked = mix(cGold, cCar, smoothstep(0.3, 0.62, c));
-      baked = mix(baked, cEdge, 0.75 * smoothstep(0.7, 1.0, c));
+      baked = mix(baked, cEdge, 0.7 * smoothstep(0.7, 1.0, c));
       float b = clamp(uBake * (0.8 + 0.45 * c), 0.0, 1.0);          // 가장자리·양각이 먼저 익는다
-      vec3 col = mix(cBat, baked, smoothstep(0.05, 1.0, b));
+      vec3 col = mix(cBat, cLight, smoothstep(0.05, 0.55, b));
+      col = mix(col, baked, smoothstep(0.45, 1.0, b));
       float burn = clamp((uBake - 1.1) / 0.5, 0.0, 1.0);
-      col = mix(col, cBurn, burn * (0.55 + 0.45 * c));
-      diffuseColor.rgb = col;`).replace('#include <opaque_fragment>', `outgoingLight = clamp(outgoingLight * 1.2, diffuseColor.rgb * vec3(0.42, 0.27, 0.16), diffuseColor.rgb * 1.32);   // 그늘은 검정 대신 붕어빵보다 진한 갈색, 강한 조명은 은은하게
+      col = mix(col, cBurn, burn * (0.6 + 0.4 * c));
+      vec2 q = vAlphaMapUv * vec2(6.0, 4.0);
+      float n = 0.55 * fnoise(q) + 0.3 * fnoise(q * 2.3 + 7.1) + 0.15 * fnoise(q * 5.1 - 3.7);
+      gPatch = smoothstep(0.66 - 0.4 * burn, 0.8 - 0.4 * burn, n + 0.2 * c) * smoothstep(0.0, 0.2, burn);   // 탄 자국: 양각·가장자리부터 얼룩지게 번진다
+      col = mix(col, cChar, gPatch * 0.85);
+      gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
+      diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, 0.4, gGold) + 0.2 * gPatch;   // 잘 구우면 윤기, 탄 곳은 푸석`).replace('#include <opaque_fragment>', `outgoingLight = clamp(outgoingLight * 1.2, diffuseColor.rgb * vec3(0.42, 0.27, 0.16), diffuseColor.rgb * 1.45);   // 그늘은 검정 대신 붕어빵보다 진한 갈색, 강한 조명은 은은하게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust3';
+  m.customProgramCacheKey = () => 'fishCrust4';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
@@ -1424,6 +1437,7 @@ let saveReady = false;        // 저장본을 다 되살린 뒤부터 저장 (�
 let money = saved.tray ? saved.money : 0;   // 시작 돈 (저장본이 없으면 0원)
 let tray = Array.isArray(saved.tray) ? saved.tray.filter(q => typeof q === 'number') : [];   // 구운 간식 품질(0~1) 목록
 const trayF = Array.isArray(saved.trayF) && saved.trayF.length === tray.length ? saved.trayF : tray.map(() => 'red');   // tray와 같은 순서의 맛 ('red' | 'pizza' | 'cream' | 'choco' | 'hotteok')
+const trayB = Array.isArray(saved.trayB) && saved.trayB.length === tray.length ? saved.trayB : tray.map(q => q > 0.5 ? [1.0, 1.05] : [0.6, 0.65]);   // 진열대 빵의 굽기 상태 [윗면, 아랫면] (꺼낼 때 그대로)
 let bagOn = false; const bagQ = [], bagF = [];   // 쇼핑백(상점 구매 후): 담은 붕어빵 품질·맛. 산 뒤에는 쇼핑백에 담은 것만 건넬 수 있다
 let doneCount = saved.done || 0;
 let menu = 'fish';            // 노점에서 새로 구울 메뉴 ('fish' | 'hotteok', 1인칭에서 Tab)
@@ -1751,8 +1765,8 @@ function deliver(id) {
   if (i < 0 || !ready(q)) return false;   // 중복 보상 방지
   const used = [], name = needText(q).replace(/ \d+개/g, '');   // 주문한 맛만 골라서 건넨다
   const [SQ, SF] = bagOn ? [bagQ, bagF] : [tray, trayF];
-  for (let k = SQ.length - 1; k >= 0 && used.length < q.n; k--) if (SF[k] === fl(q)) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); }
-  for (let k = SQ.length - 1, h = 0; k >= 0 && h < (q.hot || 0); k--) if (SF[k] === 'hotteok') { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); h++; }   // 함께 주문한 호떡
+  for (let k = SQ.length - 1; k >= 0 && used.length < q.n; k--) if (SF[k] === fl(q)) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); }
+  for (let k = SQ.length - 1, h = 0; k >= 0 && h < (q.hot || 0); k--) if (SF[k] === 'hotteok') { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); h++; }   // 함께 주문한 호떡
   delete q.flavor;
   const avg = used.reduce((a, b) => a + b, 0) / used.length, pay = Math.round(q.reward * (0.4 + 0.8 * avg) / 10) * 10;   // 품질에 따라 답례 40%~120%
   money += pay; doneCount++; sfx.coin(); sfx.done();
@@ -1914,7 +1928,7 @@ function buyRecipe(id) {
 function persist() {
   if (!saveReady) return;
   const qf = {}; for (const id of quests) if (NPC_QUESTS[id].flavor !== undefined) qf[id] = NPC_QUESTS[id].flavor;
-  writeSave({ ...saved, money, tray, trayF, bagQ, bagF, quests, qf, story: storyStep, done: doneCount, recipesOwned: [...ownedRecipes], items: [...ownedItems] });
+  writeSave({ ...saved, money, tray, trayF, trayB, bagQ, bagF, quests, qf, story: storyStep, done: doneCount, recipesOwned: [...ownedRecipes], items: [...ownedItems] });
 }
 (function restoreSave() {
   for (const id of saved.recipesOwned || []) if (SHOP_RECIPES.some(r => r.id === id) && !ownedRecipes.has(id)) { ownedRecipes.add(id); addSauce(id); }
@@ -2033,7 +2047,7 @@ function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어�
   if (!c || (c.state !== 'cooked' && c.state !== 'burned')) return;
   const q = c.state === 'burned' ? 0 : (quality(c.d[0]) + quality(c.d[1])) / 2 * (c.pressOk ? 1 : 0.85), f = 'hotteok';
   if (q <= 0.25) { removeCake(c); sfx.burnt(); say('실패한 호떡은 버렸어요', 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
-  tray.push(q); trayF.push(f);
+  tray.push(q); trayF.push(f); trayB.push([c.d[0], c.d[1]]);
   removeCake(c);
   if (q > 0.25) sfx.take(); else sfx.burnt();
   const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : q > 0.25 ? '설익었거나 탔어요' : '숯덩이…';
@@ -2047,7 +2061,7 @@ function takeOut(s) {
   const q = slotQ(s);
   const f = s.kind === 'hotteok' ? 'hotteok' : s.flavor || 'red';
   if (q <= 0.25) { setSlotState(s, 'empty'); sfx.burnt(); say(`실패한 ${snackName(f)}은 버렸어요`, 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
-  tray.push(q); trayF.push(f);
+  tray.push(q); trayF.push(f); trayB.push([s.d[0], s.d[1]]);
   setSlotState(s, 'empty');
   if (q > 0.25) sfx.take(); else sfx.burnt();
   const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : q > 0.25 ? '설익었거나 탔어요' : '숯덩이…';
