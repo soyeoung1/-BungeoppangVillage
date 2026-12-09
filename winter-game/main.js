@@ -808,7 +808,7 @@ centers.forEach(([cx,rz],k)=>{
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=LID_OPEN;
 });
 const batterShape=buildFishHalf(true);batterShape.scale(1,0.6,1);batterShape.translate(0,-0.004,0);   // 반죽: 붕어빵과 같은 윤곽에서 가장자리부터 둥글게 부푼 높이맵 (꼬리 끝도 얇게 자연스럽게)
-const batterStd=fish=>{const m=new THREE.MeshPhysicalMaterial({color:0xf2cf78,emissive:0x2a1a06,roughness:0.5,metalness:0,clearcoat:0.35,clearcoatRoughness:0.38,sheen:0.2,sheenColor:new THREE.Color(0xfff0c8)});if(fish){m.alphaMap=batterShape.userData.mask;m.alphaTest=0.5;}m.userData.keep=true;return m;},batterMaterial=batterStd(true),hotBatterMat=batterStd();
+const batterStd=fish=>{const m=new THREE.MeshPhysicalMaterial({color:0xf2cf78,emissive:0x2a1a06,roughness:0.5,metalness:0,clearcoat:0.35,clearcoatRoughness:0.38,sheen:0.2,sheenColor:new THREE.Color(0xfff0c8)});if(fish){m.alphaMap=batterShape.userData.mask;m.alphaTest=0.5;m.side=THREE.DoubleSide;}m.userData.keep=true;return m;},batterMaterial=batterStd(true),hotBatterMat=batterStd();
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
 function makePourMat(fish){
  const m=batterStd(fish),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
