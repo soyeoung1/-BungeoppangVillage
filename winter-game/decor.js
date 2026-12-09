@@ -150,15 +150,8 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 전망 언덕 노점 주변: 전구줄·양말·화환·장식을 달아 따뜻하게 ─────────
   {
-    const lt = ['lights-red', 'lights-green', 'lights-red', 'lights-red', 'lights-green', 'lights-red'];
-    lt.forEach((n, i) => prop(n, -2.6 + i * 1.04, (ctx.STALL.z + 1.36), { s: 1.05, y: 3.47, fixed: true, rot: 0, out: false }));
-    [[-1.9, 'sock-red-cane'], [-0.6, 'sock-green'], [0.7, 'sock-red'], [1.9, 'sock-green-cane']].forEach(([x, n]) => prop(n, x, (ctx.STALL.z + 1.4), { s: 1.15, y: 2.78, fixed: true, rot: 0 }));
-    for (const s of [-1, 1]) {
-      prop('wreath-decorated', s * 2.42, (ctx.STALL.z + 0.85), { s: 1.5, y: 2.1, fixed: true, rot: 0, out: false });
-      hang('lantern-hanging', s * 2.7, 3.78, (ctx.STALL.z + 1.2), 1.3, 0.05);
-      glow(scene, s * 2.7, 3.55, (ctx.STALL.z + 1.5), 1.5, 0.35);
-    }
-    ['snowflake-a', 'snowflake-b', 'snowflake-c', 'snowflake-b'].forEach((n, i) => hang(n, -2.1 + i * 1.4, 3.62, (ctx.STALL.z + 1.34), 1.6, 0.18, -0.35));
+    for (const s of [-1, 1]) { if (has('lantern-hanging')) R(0, 1); glow(scene, s * 2.58, 2.65, (ctx.STALL.z + 1.2), 1.5, 0.35); }   // 기둥 등불 빛 (예전 매단 등불이 쓰던 난수는 그대로 소비 → 다른 배치 유지)
+    for (const n of ['snowflake-a', 'snowflake-b', 'snowflake-c', 'snowflake-b']) if (has(n)) R(0, 1);
     // 카운터 위
     const cy = 1.08;
     prop('nutcracker', -2.2, (ctx.STALL.z - 0.3), { s: 0.85, y: cy, fixed: true, rot: 0.1 });
