@@ -62,8 +62,8 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); cavityPass.uniforms.res.value.set(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); bloom.setSize(innerWidth / 3, innerHeight / 3);
 });
 
-const hemi = new THREE.HemisphereLight(0xb9b4e0, 0xb08878, 0.85); scene.add(hemi);     // 푸른 밤하늘빛
-const sun = new THREE.DirectionalLight(0xd8d0f0, 0.65);              // 달빛
+const hemi = new THREE.HemisphereLight(0xb9b4e0, 0xb08878, 0.72); scene.add(hemi);     // 푸른 밤하늘빛 (달빛 비중을 높여 캐릭터 그림자가 보이게)
+const sun = new THREE.DirectionalLight(0xd8d0f0, 0.95);              // 달빛
 sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
 sun.position.set(-14, 24, 10); sun.castShadow = true;sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
 sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
@@ -1479,6 +1479,7 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   n.rotation.y = Math.atan2(PLAZA.x - x, PLAZA.z - z); n.userData.id = id; NPC_LIST.push(n);
 }
 // 발밑 둥근 그림자: 가운데가 진하고 가장자리로 흐려지는 원 (캐릭터를 따라 움직임)
+const REAL_SHADOW = new Set([player]);   // 달빛 실시간 그림자를 쓰는 캐릭터 (지금은 주인공만. NPC도 쓰려면 여기에 추가)
 {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
   const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#d8d8d8'); gr.addColorStop(0.7, '#404040'); gr.addColorStop(1, '#000000');   // 주민: 발밑에 작고 진한 접지 그림자
@@ -1489,12 +1490,13 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const x2 = c2.getContext('2d');
   const g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32); g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.4, '#f0f0f0'); g2.addColorStop(0.72, '#707070'); g2.addColorStop(1, '#000000');
   x2.fillStyle = g2; x2.fillRect(0, 0, 64, 64);
-  const pgeo = new THREE.CircleGeometry(0.75, 32); pgeo.rotateX(-Math.PI / 2);
-  const psm = sm.clone(); psm.alphaMap = new THREE.CanvasTexture(c2); psm.color.set(0x1e1630); psm.opacity = 0.8;
+  const pgeo = new THREE.CircleGeometry(0.34, 32); pgeo.rotateX(-Math.PI / 2);   // 실시간 그림자를 쓰는 캐릭터: 발 닿는 곳의 작은 접촉 그림자만
+  const psm = sm.clone(); psm.alphaMap = new THREE.CanvasTexture(c2); psm.color.set(0x1e1630); psm.opacity = 0.5;
   for (const ch of [player, ...NPC_LIST]) {
-    const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = false; }); noCast();   // 달빛 그림자 대신 원형 그림자만
+    const real = REAL_SHADOW.has(ch);   // 달빛 실시간 그림자 (머리·털·귀·팔다리 모양 그대로)
+    const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = real && !o.userData.isOutline && !o.userData.contact; }); noCast();
     const wear = ch.userData.wear; if (wear) ch.userData.wear = id => { wear(id); noCast(); };   // 옷을 입어도 다시 생기지 않게
-    const s = ch === player ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = ch === player ? 3 : 1; if (ch.userData.id === 'popo') s.scale.setScalar(1.3); ch.add(s); }   // 주인공 그림자는 빛 웅덩이(2) 위에
+    const s = real ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = s.userData.contact = true; s.castShadow = false; s.renderOrder = ch === player ? 3 : 1; if (ch.userData.id === 'popo') s.scale.setScalar(1.3); ch.add(s); }   // 주인공 그림자는 빛 웅덩이(2) 위에
 }
 scene.add(player, ...NPC_LIST);
 // 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤
