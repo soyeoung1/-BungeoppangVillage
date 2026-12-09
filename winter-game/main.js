@@ -1677,7 +1677,7 @@ document.body.append(bubble);
 const markers = {};
 for (const id in NPC_QUESTS) {
   const d = document.createElement('div');   // 머리 위 퀘스트 말풍선: '!' = 받을 수 있는 주문, '…' = 진행 중
-  d.innerHTML = '<img class="qmark" src="assets/ui/quest_open.png" width="48" height="52" draggable="false">';
+  d.innerHTML = '<img class="qmark" src="assets/ui/quest_open.png" width="58" height="63" draggable="false">';
   d.style.cssText = 'position:fixed;display:none;transform:translate(-50%,-100%);pointer-events:none;z-index:9';
   document.body.append(d); markers[id] = d;
 }
@@ -1692,7 +1692,7 @@ const npcTop = n => n.userData.top ??= (n.getWorldPosition(_bp), _nb.setFromObje
 function updateBubble() {
   for (const n of NPC_LIST) {
     const id = n.userData.id, el = markers[id];
-    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n), el, 'block', 15); const src = quests.includes(id) ? 'assets/ui/quest_active.png' : 'assets/ui/quest_open.png'; if (!el.firstChild.src.endsWith(src)) el.firstChild.src = src; } else el.style.display = 'none';   // 머리 꼭대기에서 화면으로 15px 위, 받은 주문은 '…' 말풍선
+    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n), el, 'block', 10); const src = quests.includes(id) ? 'assets/ui/quest_active.png' : 'assets/ui/quest_open.png'; if (!el.firstChild.src.endsWith(src)) el.firstChild.src = src; } else el.style.display = 'none';   // 머리 꼭대기에서 화면으로 10px 위, 받은 주문은 '…' 말풍선
   }
 }
 const questBox = $('quest-list');
