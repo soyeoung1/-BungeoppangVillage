@@ -1429,7 +1429,7 @@ const MENU = { fish: { name: '붕어빵', icon: 'assets/ui/bungeoppang.png' }, h
 const FLAVOR_NAME = { red: '팥', pizza: '피자맛', cream: '슈크림맛', choco: '초코맛', hotteok: '호떡' };
 const fl = q => q.flavor || 'red', have = q => (bagOn ? bagF : trayF).filter(f => f === fl(q)).length;
 const snackName = f => f === 'hotteok' ? '호떡' : (f && f !== 'red' ? FLAVOR_NAME[f] + ' ' : '') + '붕어빵';
-const fishName = q => q.flavor === 'hotteok' ? '호떡' : (q.flavor ? FLAVOR_NAME[q.flavor] + ' ' : '') + '붕어빵';
+const fishName = q => q.flavor === 'hotteok' ? '호떡' : (q.flavor && q.flavor !== 'red' ? FLAVOR_NAME[q.flavor] + ' ' : '팥') + '붕어빵';
 const snackIcon = q => q.flavor === 'hotteok' ? hotteokIcon : 'assets/ui/bungeoppang.png';
 function pickFlavor() {   // 레시피북을 살 돈이 모이면 아직 없는 맛을 주문해서 상점으로 유도, 산 맛·호떡도 가끔 주문
   const buy = SHOP_RECIPES.filter(r => !ownedRecipes.has(r.id) && money >= r.price).sort((a, b) => a.price - b.price)[0];
