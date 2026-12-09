@@ -9,7 +9,7 @@ import { buildVillage } from './village.js';
 import { buildDecor } from './decor.js';
 import { makeWinterProp } from './winter-art.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load as loadSave, save as writeSave, reset as resetSave } from './save.js';
 import { sfx } from './audio.js';
 
@@ -311,7 +311,7 @@ function pathRibbon(pts, wd = 1.8) {
 // 빛 번짐(글로우)
 const glowTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,214,120,1)'); g.addColorStop(0.35, 'rgba(255,190,90,0.45)'); g.addColorStop(1, 'rgba(255,170,70,0)');
+  const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,226,170,0.85)'); g.addColorStop(0.35, 'rgba(255,205,140,0.38)'); g.addColorStop(1, 'rgba(255,190,120,0)');   // 크림·은은한 골드빛
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 })();
 function glow(parent, x, y, z, size = 2.2, op = 0.85) {
@@ -379,14 +379,14 @@ function signTexture(text) {
 }
 const wt = (rgb, o) => mat(0xffffff, { map: woodTexture(rgb, o) });
 const MATS = {
-  timber: wt([74, 44, 24]), timberH: wt([74, 44, 24], { rot: true }),
-  timberLight: wt([128, 80, 40]), timberLightH: wt([128, 80, 40], { rot: true }),
-  roof: wt([92, 60, 42], { planks: 5 }), roofH: wt([92, 60, 42], { planks: 5, rot: true }),
+  timber: wt([92, 58, 34]), timberH: wt([92, 58, 34], { rot: true }),   // 따뜻한 브라운 목재
+  timberLight: wt([146, 96, 56]), timberLightH: wt([146, 96, 56], { rot: true }),
+  roof: wt([74, 52, 40], { planks: 5 }), roofH: wt([74, 52, 40], { planks: 5, rot: true }),   // 차분한 어두운 목재
   stone: stoneMat(4, 1), stoneStep: stoneMat(1.4, 1), stoneChim: stoneMat(1, 2.6),
   snow: mat(0xe6eeff), log: wt([140, 92, 50]), logEnd: mat(0xffffff, { map: ringTex }),
-  glass: new THREE.MeshBasicMaterial({ color: 0xffcf6a }), glassWarm: new THREE.MeshBasicMaterial({ color: 0xffb347 }),
+  glass: new THREE.MeshBasicMaterial({ color: 0xffdca0 }), glassWarm: new THREE.MeshBasicMaterial({ color: 0xffdca0 }),   // 모든 집 창문 같은 크림·골드빛
 };
-MATS.glass.color.multiplyScalar(2.0); MATS.glassWarm.color.multiplyScalar(2.2);   // 1보다 밝게 → 블룸으로 번짐
+MATS.glass.color.multiplyScalar(1.4); MATS.glassWarm.color.multiplyScalar(1.4);   // 1보다 살짝 밝게 → 블룸은 은은하게만
 const HOR = new Map([[MATS.timber, MATS.timberH], [MATS.timberLight, MATS.timberLightH], [MATS.roof, MATS.roofH]]);
 const smokeTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
@@ -402,6 +402,27 @@ function part(w, h, d, m, x, y, z, parent, o = {}) {
 function blob(parent, sx, sy, sz, x, y, z, m = MATS.snow) {      // 둥근 눈덩이
   const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 9), m); b.scale.set(sx, sy, sz); b.position.set(x, y, z);
   b.receiveShadow = true; b.userData.noOutline = true; parent.add(b); return b;
+}
+// 지붕 눈 (나무 위 눈처럼 둥글고 폭신하게). 마을 rng를 쓰지 않아 다른 배치는 그대로
+const hs = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+function snowSlab(L, T, D, eave, x, y, parent, seed = 0) {   // 경사면 눈: 가장자리로 갈수록 둥글게 얇아지는 방석 + 울퉁불퉁한 면 + 처마 쪽 물결 모양 끝
+  let g = new THREE.BoxGeometry(L, T, D, 28, 3, 20); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    let px = P.getX(i), py = P.getY(i), pz = P.getZ(i); const u = px / (L / 2), v = pz / (D / 2), t = (py + T / 2) / T;
+    const e = Math.max(0, 1 - u ** 4) * Math.max(0, 1 - v ** 6), lump = 0.05 * Math.sin(u * 9.1 + v * 2.3 + seed) + 0.04 * Math.sin(v * 11.7 - u * 4.1 + seed * 2);
+    py = -T / 2 + t * (T * (0.3 + 0.7 * Math.sqrt(e)) + lump * e);
+    px *= 1 - 0.035 * t; pz *= 1 - 0.02 * t;
+    const k = u * eave; if (k > 0.7) px += eave * (k - 0.7) / 0.3 * 0.16 * (0.55 + 0.45 * Math.sin(pz * 2.4 + seed * 3));
+    P.setXYZ(i, px, py, pz);
+  }
+  g = mergeVertices(g); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, MATS.snow); m.position.set(x, y, 0); m.castShadow = m.receiveShadow = true; m.userData.noOutline = true; parent.add(m); return m;
+}
+function snowRoll(parent, x, y, len, r, seed = 0) {   // 처마·용마루 눈: 크기가 조금씩 다른 눈덩이가 겹쳐 이어진 폭신한 줄
+  const n = Math.max(3, Math.round(len / (r * 1.15))), parts = [];
+  for (let i = 0; i < n; i++) { const h = hs(seed + i * 1.7), rr = r * (0.82 + 0.36 * h), b = new THREE.SphereGeometry(1, 14, 10); b.scale(rr, rr * 0.88, rr * 1.3); b.translate(0, (h - 0.5) * r * 0.18, -len / 2 + (i + 0.5) * len / n); parts.push(b); }
+  const m = new THREE.Mesh(mergeGeometries(parts), MATS.snow); m.position.set(x, y, 0); m.castShadow = false; m.receiveShadow = true; m.userData.noOutline = true; parent.add(m); return m;
 }
 function archShape(rad, straightH) {
   const sh = new THREE.Shape(); sh.moveTo(-rad, 0); sh.lineTo(rad, 0); sh.lineTo(rad, straightH);
@@ -445,7 +466,7 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   const rg = o.rng || rng;   // 새로 바꾼 집은 자기 시드를 써서 다른 랜덤 배치를 밀지 않음
   const { w = 6.4, d = 5, h = 2.9, roofH = 2.6, light = true, shutter = 0x7a3a2a, sign = null, roof = null, chim = 1, floors = 1, wing = 0, porch = false } = o;
   // 집마다 모양을 다르게: roof=지붕 나무색 [r,g,b], chim=굴뚝 쪽(±1), floors=2면 2층(위층 창 한 줄 더), wing=±1이면 그쪽 옆에 낮은 별채, porch=문 위 작은 지붕
-  const roofMat = roof ? wt(roof, { planks: 5 }) : MATS.roof;
+  const roofMat = roof ? wt(roof.map((c, i) => Math.round(c * 0.6 + [74, 52, 40][i] * 0.4)), { planks: 5 }) : MATS.roof;   // 집마다 지붕색은 살리되 어두운 목재 쪽으로 차분하게
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const phi = ry === undefined ? Math.atan2(PLAZA.x - x, PLAZA.z - z) : ry; g.rotation.y = phi; scene.add(g);
   const plaster = mat(color, { map: stuccoTex }), base = 0.55, topY = base + h, mid = base + h * 0.5;
@@ -523,16 +544,14 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
   for (const s of [-1, 1]) {
     const r = part(L, 0.2, d + 1.2, roofMat, s * cx, cy, 0, g, { out: true, shadow: true }); r.rotation.z = -s * a;
     const nx = s * Math.sin(a), ny = Math.cos(a);
-    const sn = part(L * 0.97, 0.42, RD, MATS.snow, s * cx + nx * 0.3, cy + ny * 0.3, 0, g, { shadow: true }); sn.rotation.z = -s * a;
-    const bulge = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, RD, 14), MATS.snow);       // 처마 끝 둥근 눈
-    bulge.rotation.x = Math.PI / 2; bulge.scale.set(1, 1, 0.85); bulge.position.set(s * (ex - 0.08), ey + 0.32, 0); bulge.userData.noOutline = true; g.add(bulge);
+    const sn = snowSlab(L * 0.97, 0.42, RD, s, s * cx + nx * 0.3, cy + ny * 0.3, g, x + s); sn.rotation.z = -s * a;
+    snowRoll(g, s * (ex - 0.08), ey + 0.32, RD, 0.3, x * 3 + s);                                 // 처마 끝 폭신하게 늘어진 눈
     for (let i = 0; i < 9; i++) {                                                                  // 늘어진 눈
       const rr = 0.1 + rg() * 0.1;
       blob(g, rr, rr * (1.3 + rg() * 0.8), rr, s * (ex - 0.1), ey + 0.1 - rr * 0.6, -RD / 2 + 0.2 + i * (RD - 0.4) / 8 + (rg() - 0.5) * 0.15);
     }
   }
-  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, RD, 14), MATS.snow);
-  ridge.rotation.x = Math.PI / 2; ridge.position.set(0, ay + 0.2, 0); ridge.userData.noOutline = true; g.add(ridge);
+  snowRoll(g, 0, ay + 0.2, RD, 0.38, z * 5);                                                     // 용마루 눈
   for (const zs of [-1, 1]) blob(g, 0.38, 0.38, 0.38, 0, ay + 0.2, zs * RD / 2);
 
   // 굴뚝 + 눈 + 연기
@@ -573,8 +592,8 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
     const wf = new THREE.Group(); wf.position.set(ax, 0, az + ad / 2); g.add(wf); latticeWindow(wf, 0, base + ah * 0.48, 1.0, 0.9, shutter);
     const sl = 0.42, ry = base + ah + 0.35, rl = (aw + 0.6) / Math.cos(sl);   // 본채 벽에서 바깥쪽으로 내려가는 지붕
     const ar = part(rl, 0.18, ad + 0.9, roofMat, ax + wing * 0.15, ry, az, g, { out: true, shadow: true }); ar.rotation.z = -wing * sl;
-    const as = part(rl * 0.96, 0.36, ad + 1.1, MATS.snow, ax + wing * 0.15 - wing * Math.sin(sl) * 0.25, ry + Math.cos(sl) * 0.25, az, g, { shadow: true }); as.rotation.z = -wing * sl;
-    const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, ad + 1.1, 12), MATS.snow); ab.rotation.x = Math.PI / 2; ab.position.set(ax + wing * (aw / 2 + 0.3), ry - Math.sin(sl) * (aw / 2 + 0.15) + 0.1, az); ab.userData.noOutline = true; g.add(ab);
+    const as = snowSlab(rl * 0.96, 0.36, ad + 1.1, wing, ax + wing * 0.15 - wing * Math.sin(sl) * 0.25, ry + Math.cos(sl) * 0.25, g, x + 7); as.position.z = az; as.rotation.z = -wing * sl;
+    snowRoll(g, ax + wing * (aw / 2 + 0.3), ry - Math.sin(sl) * (aw / 2 + 0.15) + 0.1, ad + 1.1, 0.24, x * 3 + 9).position.z = az;
     glow(g, ax, base + ah * 0.48, az + ad / 2 + 0.6, 2.4, 0.5);
   }
   // 현관 지붕: 문 위로 튀어나온 작은 박공 차양 + 기둥 2개
@@ -583,7 +602,7 @@ function house(x, z, color = 0xdcb878, ry, o = {}) {
     for (const sx of [-1, 1]) { part(0.14, py - base, 0.14, MATS.timberLight, sx * 1.05, base + (py - base) / 2, pz + 0.55, g); }
     for (const sx of [-1, 1]) {
       const pr = part(1.45, 0.12, 1.6, roofMat, sx * 0.62, py + 0.32, pz, g, { out: true, shadow: true }); pr.rotation.z = -sx * 0.5;
-      const ps = part(1.4, 0.22, 1.7, MATS.snow, sx * 0.58, py + 0.47, pz, g); ps.rotation.z = -sx * 0.5;
+      const ps = snowSlab(1.4, 0.22, 1.7, sx, sx * 0.58, py + 0.47, g, x + sx * 5); ps.position.z = pz; ps.rotation.z = -sx * 0.5;
     }
   }
 
@@ -647,10 +666,10 @@ function recipeShop(x, z) {
   const ov = 0.8, ex = D / 2 + ov, ey = topY - ov * Math.tan(a), ay = topY + rh + 0.05, L = Math.hypot(ex, ay - ey), RD = W + 1.2;
   for (const s of [-1, 1]) {
     const r = part(L, 0.22, W + 0.9, MATS.roof, s * ex / 2, (ay + ey) / 2, 0, rg, { out: true, shadow: true }); r.rotation.z = -s * a;
-    const sn = part(L * 0.97, 0.42, RD, MATS.snow, s * ex / 2 + s * Math.sin(a) * 0.3, (ay + ey) / 2 + Math.cos(a) * 0.3, 0, rg, { shadow: true }); sn.rotation.z = -s * a;
-    const bulge = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, RD, 14), MATS.snow); bulge.rotation.x = Math.PI / 2; bulge.position.set(s * (ex - 0.08), ey + 0.32, 0); bulge.userData.noOutline = true; rg.add(bulge);
+    const sn = snowSlab(L * 0.97, 0.42, RD, s, s * ex / 2 + s * Math.sin(a) * 0.3, (ay + ey) / 2 + Math.cos(a) * 0.3, rg, 11 + s); sn.rotation.z = -s * a;
+    snowRoll(rg, s * (ex - 0.08), ey + 0.32, RD, 0.3, 13 + s);
   }
-  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, RD, 14), MATS.snow); ridge.rotation.x = Math.PI / 2; ridge.position.set(0, ay + 0.2, 0); ridge.userData.noOutline = true; rg.add(ridge);
+  snowRoll(rg, 0, ay + 0.2, RD, 0.38, 17);
   // 앞 지붕 위 작은 박공 창(도머): 둥근 창에 불빛
   const dm = new THREE.Group(); dm.position.set(-2.7, topY + 0.55, fz - 0.4); g.add(dm);
   part(1.5, 1.1, 1.2, wall, 0, 0.3, 0, dm, { out: true, shadow: true });
