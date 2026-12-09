@@ -903,9 +903,11 @@ const hotPlate = cartPart(new THREE.CylinderGeometry(1.04, 1.04, 0.05, 64), iron
 const hotKit = new THREE.Group(); mold.add(hotKit); hotKit.visible = false;   // 호떡 도구 묶음
 const woodM = mat(0x9a6a44);
 const press = new THREE.Group(); press.position.copy(KETTLE_HOME); hotKit.add(press);
-cartPart(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 32), steel, 0, 0.018, 0, press);                       // 누르는 둥근 판
-cartPart(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 10), kDark, 0, 0.19, 0, press);                       // 기둥
-cartPart(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 14), woodM, 0, 0.38, 0, press).rotation.z = Math.PI / 2;  // 나무 손잡이
+{ const pSteel = new THREE.MeshStandardMaterial({ color: 0xc4c6cc, roughness: 0.38, metalness: 0.55 }), pWood = new THREE.MeshStandardMaterial({ color: 0x8a5230, roughness: 0.6 }); pSteel.userData.keep = pWood.userData.keep = true;   // 에셋처럼: 은색 둥근 판 + 은색 목 + 세운 나무 손잡이
+  cartPart(new THREE.CylinderGeometry(0.235, 0.25, 0.05, 40), pSteel, 0, 0.025, 0, press);                     // 누르는 둥근 판 (두툼하게)
+  cartPart(new THREE.CylinderGeometry(0.045, 0.06, 0.07, 20), pSteel, 0, 0.085, 0, press);                     // 은색 목
+  cartPart(new THREE.CylinderGeometry(0.055, 0.068, 0.25, 20), pWood, 0, 0.245, 0, press);                     // 나무 손잡이
+  cartPart(new THREE.SphereGeometry(0.055, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), pWood, 0, 0.37, 0, press); }   // 둥근 손잡이 끝
 const pressHit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), hitMat); pressHit.position.set(0, 0.25, 0); press.add(pressHit);
 // 반죽 통(가운데) · 설탕 통(왼쪽) · 작업판(오른쪽): 반죽 통을 끌면 반죽 덩어리가 따라온다
 const sugarM = grainMat('#a8672c', ['#d89a52', '#7a4116', '#f2d3a0', '#c07b38', '#5e300e'], 1400, 0.55);   // 흑설탕 알갱이
@@ -1295,14 +1297,23 @@ function makeFish() {
 const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 const hotDough = new THREE.CylinderGeometry(0.17, 0.17, 0.032, 24); hotDough.translate(0, 0.016, 0);
 // 호떡 재질: 철판에 닿은 가운데부터 노릇하게, 가장자리는 하얀 반죽, 얼룩덜룩한 갈색 반점 + 기름 윤기
+const hotSkin = (() => {   // 에셋 시트의 반죽 그림(펼친 반죽 · 초기 · 완성 · 탐) 윗면을 잘라 4칸 아틀라스로
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const im = new Image(); im.onload = () => { const x = cv.getContext('2d');
+    [[207, 430, 176, 323], [877, 1082, 170, 323], [1098, 1304, 163, 323], [1319, 1519, 163, 323]].forEach(([x0, x1, y0, y1], k) => { const w = x1 - x0, h = y1 - y0; x.drawImage(im, x0 + w * 0.12, y0 + h * 0.08, w * 0.76, h * 0.6, k * 256, 0, 256, 256); });
+    t.needsUpdate = true; }; im.src = 'assets/hotteok/dough_sheet.webp';
+  return t;
+})();
 function hotMat() {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }), u = { uBake: { value: 0 } };
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }), u = { uBake: { value: 0 }, uSkin: { value: hotSkin } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uBake = u.uBake;
+    sh.uniforms.uBake = u.uBake; sh.uniforms.uSkin = u.uSkin;
     sh.vertexShader = 'varying vec3 vHP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHP = position;');
     sh.fragmentShader = `varying vec3 vHP;
 uniform float uBake;
+uniform sampler2D uSkin;
+vec3 hotTile(float k, vec2 q) { return texture2D(uSkin, vec2((k + q.x) * 0.25, q.y)).rgb; }
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
@@ -1316,10 +1327,15 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       col = mix(col, vec3(0.58, 0.32, 0.1), 0.55 * smoothstep(0.8, 1.05, uBake) * smoothstep(0.1, 0.35, c) * (1.0 - smoothstep(0.5, 0.8, c)));   // 가장자리 안쪽 진하게 눌은 테
       float burn = clamp((uBake - 1.1) / 0.5, 0.0, 1.0);
       col = mix(col, vec3(0.07, 0.05, 0.04), burn * (0.8 + 0.2 * c));   // 숯덩이: 가장자리까지 까맣게
+      vec2 q = clamp(vHP.xz / 0.2 * 0.5 + 0.5, 0.03, 0.97);   // 에셋 반죽 그림을 위에서 씌움: 반죽 → 초기 → 완성 → 탐
+      vec3 sk = mix(hotTile(0.0, q), hotTile(1.0, q), smoothstep(0.1, 0.55, uBake));
+      sk = mix(sk, hotTile(2.0, q), smoothstep(0.55, 1.0, uBake));
+      sk = mix(sk, hotTile(3.0, q), smoothstep(1.1, 1.45, uBake));
+      col = mix(col, sk, 0.85 * (1.0 - smoothstep(1.4, 1.6, uBake)));
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, 0.42, 0.7 * c * smoothstep(0.5, 1.0, uBake));   // 구워지면 기름 윤기`);
   };
-  m.customProgramCacheKey = () => 'hotCrust1';
+  m.customProgramCacheKey = () => 'hotCrust2';
   return m;
 }
 function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (호떡마다 다르게)
@@ -1525,12 +1541,7 @@ const trayB = Array.isArray(saved.trayB) && saved.trayB.length === tray.length ?
 let bagOn = false; const bagQ = [], bagF = [];   // 쇼핑백(상점 구매 후): 담은 붕어빵 품질·맛. 산 뒤에는 쇼핑백에 담은 것만 건넬 수 있다
 let doneCount = saved.done || 0;
 let menu = 'fish';            // 노점에서 새로 구울 메뉴 ('fish' | 'hotteok', 1인칭에서 Tab)
-const hotteokIcon = (() => {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d');
-  const g = x.createRadialGradient(30, 20, 3, 32, 24, 28); g.addColorStop(0, '#f6cf78'); g.addColorStop(1, '#b8692a');
-  x.fillStyle = g; x.beginPath(); x.ellipse(32, 24, 28, 19, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#7a3f12'; x.lineWidth = 2; x.stroke();
-  return c.toDataURL();
-})();
+const hotteokIcon = 'assets/ui/hotteok.webp';
 const MENU = { fish: { name: '붕어빵', icon: 'assets/ui/bungeoppang.png' }, hotteok: { name: '호떡', icon: hotteokIcon } };
 const FLAVOR_NAME = { red: '팥', pizza: '피자맛', cream: '슈크림맛', choco: '초코맛', hotteok: '호떡' };
 const fl = q => q.flavor || 'red', have = q => (bagOn ? bagF : trayF).filter(f => f === fl(q)).length;
