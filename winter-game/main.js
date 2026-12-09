@@ -691,7 +691,7 @@ for(const x of [-1.87,1.87]) for(const z of [-0.80,0.80]) {
 }
 for(const x of [-2.42,2.42]) for(const z of [-2.30,1.12])
   panel(0.065,3.65,0.065,steel,x,1.84,z);
-const vinyl=new THREE.MeshStandardMaterial({color:0xf3d5ad,transparent:true,opacity:0.12,depthWrite:false,side:THREE.DoubleSide,roughness:0.62});
+const vinyl=new THREE.MeshStandardMaterial({color:0xf3d5ad,transparent:true,opacity:0.12,depthWrite:false,side:THREE.DoubleSide,roughness:0.38});
 for(const x of [-2.44,2.44]){
   const window=panel(0.015,1.87,3.22,vinyl,x,2.24,-0.61); window.castShadow=false;
   panel(0.045,0.73,3.3,enamel,x,0.92,-0.61);
@@ -1216,7 +1216,8 @@ const fishTop = (() => {   // 위에서 본 잘 구운 붕어빵 사진(꼬리 �
     c.putImageData(px, 0, 0);
     const bl = document.createElement('canvas'); bl.width = bl.height = 512; const bx = bl.getContext('2d'); bx.filter = 'blur(48px)'; bx.drawImage(cv, 0, 0);
     const lo = bx.getImageData(0, 0, 512, 512).data;   // 사진 속 큰 명암(아래쪽 그늘)은 없애고 비늘 같은 잔무늬만 남긴다
-    for (let i = 0; i < a.length; i += 4) { a[i] = Math.min(255, a[i] / Math.max(lo[i], 1) * B); a[i + 1] = Math.min(255, a[i + 1] / Math.max(lo[i + 1], 1) * G); a[i + 2] = Math.min(255, a[i + 2] / Math.max(lo[i + 2], 1) * Rr); }
+    const sq = (v, l, t) => { let r = v / Math.max(l, 1); if (r > 1) r = 1 + (r - 1) * 0.35; return Math.min(255, r * t); };   // 무늬 결의 흰 하이라이트 선은 약하게
+    for (let i = 0; i < a.length; i += 4) { a[i] = sq(a[i], lo[i], B); a[i + 1] = sq(a[i + 1], lo[i + 1], G); a[i + 2] = sq(a[i + 2], lo[i + 2], Rr); }
     c.putImageData(px, 0, 0); t.needsUpdate = true;
   }; im.src = 'assets/fish/top_golden.webp';
   return t;
@@ -1258,12 +1259,12 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       vec3 top = texture2D(uTop, vec2(1.0 - vAlphaMapUv.y, vAlphaMapUv.x)).rgb;   // 위에서 본 사진 (꼬리=위, 등지느러미=왼쪽)
       col = mix(col, mix(top, cBurn, burn * 0.7), smoothstep(0.3, 0.9, uBake));   // 익을수록 사진 색으로
       col *= 1.0 - 0.5 * uDark;   // 틀 바닥에 닿은 아래쪽 반은 어둡게
-      col *= 1.0 + 0.1 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
+      col *= 1.0 + 0.18 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
       col = mix(col, vec3(0.644, 0.262, 0.065), 0.45 * smoothstep(0.35, 0.75, vCrust) * smoothstep(0.3, 0.9, uBake) * (1.0 - burn));   // 그늘은 바깥 가장자리에만, 어둡지 않은 따뜻한 황갈색
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.05, diffuseColor.rgb * 0.95, 0.55), diffuseColor.rgb * 0.7);   // 조명 그늘은 약하게: 머리·입까지 밝게   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
+      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.1, diffuseColor.rgb * 1.05, 0.7), diffuseColor.rgb * 0.8);   // 조명 그늘은 약하게: 머리·입까지 밝게   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'fishCrust13';
