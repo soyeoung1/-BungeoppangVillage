@@ -808,7 +808,7 @@ centers.forEach(([cx,rz],k)=>{
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=LID_OPEN;
 });
 const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.004,bevelEnabled:true,bevelThickness:0.03,bevelSize:0.035,bevelOffset:-0.035,bevelSegments:10,curveSegments:32});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
-const batterStd=()=>{const m=new THREE.MeshPhysicalMaterial({color:0xf2cf78,emissive:0x2a1a06,roughness:0.3,metalness:0,clearcoat:0.85,clearcoatRoughness:0.16,sheen:0.3,sheenColor:new THREE.Color(0xfff0c8)});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
+const batterStd=()=>{const m=new THREE.MeshPhysicalMaterial({color:0xf2cf78,emissive:0x2a1a06,roughness:0.5,metalness:0,clearcoat:0.35,clearcoatRoughness:0.38,sheen:0.2,sheenColor:new THREE.Color(0xfff0c8)});m.userData.keep=true;return m;},batterMaterial=batterStd();
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
 function makePourMat(){
  const m=batterStd(),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
@@ -1287,8 +1287,8 @@ function setSlotState(s, st) {
     const bw = s.kind === 'hotteok' ? 0.92 : 1; b.scale.set(bw, st === 'ready' ? 1.15 : 1, bw); g.add(b);   // 붕어빵 반죽은 틀을 빈틈없이 채운다
     if (st === 'ready') { b.material = batterMaterial.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
-      b.material = beanBaseMat;   // 아래 반죽은 살짝 익어 색이 진해짐 → 위에 붓는 새 반죽이 퍼지는 게 보인다
-      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(s.kind === 'hotteok' ? 0x8a4b1c : SAUCE_COLOR[s.flavor || 'red']));
+      const bm = batterStd(); bm.color.setHex(s.kind === 'hotteok' ? 0x8a4b1c : SAUCE_COLOR[s.flavor || 'red']); bm.emissive.setHex(0x000000);   // 소스도 반죽과 같은 윤기 재질
+      const bean = new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 16), bm);
       bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, 0.04, 0); g.add(bean);
     }
     g.position.set(s.x, st === 'ready' ? 0.165 : 0.155, s.z); g.rotation.y = s.rot; fishTurn.add(g); s.group = g;
