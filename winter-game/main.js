@@ -807,7 +807,7 @@ centers.forEach(([cx,rz],k)=>{
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=2.0;
 });
 const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.012,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.03,bevelOffset:-0.03,bevelSegments:6,curveSegments:24});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
-const batterStd=()=>{const m=new THREE.MeshStandardMaterial({color:0xf5dd9e,emissive:0x3a2a12,roughness:0.7,metalness:0});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
+const batterStd=()=>{const m=new THREE.MeshStandardMaterial({color:0xf2c86e,emissive:0x40280c,roughness:0.92,metalness:0});m.userData.keep=true;return m;},batterMaterial=batterStd(),beanBaseMat=mat(0xe2bd72);
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
 function makePourMat(){
  const m=batterStd(),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
@@ -1464,7 +1464,7 @@ const STORY = {
       '저는 민수예요. 저 노점은 원래 봉 할아버지 거였어요. 할아버지는… 지난겨울에 하늘나라로 가셨어요.',
       '그래도 괜찮아요! 할아버지가 굽는 걸 매일 옆에서 봤거든요. 제가 방법 알려줄게요. WASD로 걷고, 마우스를 끌면 주위를 둘러볼 수 있어요.',
       '광장 북쪽 빨간 노점 앞에서 E를 누르면 안으로 들어가요. 오른쪽 주전자를 끌어다 틀 위에 반죽을 붓고, 팥 통의 숟가락을 끌어다 반죽 위에 올려요.',
-      '반죽을 한 번 더 부어 덮고, 뚜껑을 눌러 닫아요. 김이 폴폴 나면 뚜껑을 열고 우클릭(또는 X)으로 꺼내요. 너무 오래 두면 타니까 조심! 다 구웠으면 ESC로 나와요.',
+      '반죽을 한 번 더 부어 덮고, 뚜껑을 눌러 닫아요. 김이 폴폴 나면 뚜껑을 열고 우클릭으로 꺼내요. 잘못 만들었으면 X로 버려요. 너무 오래 두면 타니까 조심! 다 구웠으면 ESC로 나와요.',
       '구운 붕어빵을 들고 부탁한 사람 앞에서 E를 누르면 건넬 수 있어요. 받은 돈으로는 노점 옆 상점에서 새 레시피도 살 수 있고요.',
       '아, 그리고 바깥을 걸어 다닐 때 ESC를 누르면 처음부터 다시 시작할 수도 있어요. 다음 사람이 새로 할 때 쓰면 돼요!',
       '그럼 첫 번째 손님은… 저예요! 딱 한 개만 구워 주세요.'],
@@ -1617,7 +1617,7 @@ addEventListener('keydown', e => {
   if (mode === 'first') {
     if (k === 'escape') exitFirst();
     if (k === 'tab') { e.preventDefault(); menuBtn.onclick(); }
-    if (k === 'x' && hoverSlot) (menu === 'hotteok' ? takeOutCake : takeOut)(hoverSlot);
+    if (k === 'x' && hoverSlot) { if (menu === 'hotteok') takeOutCake(hoverSlot); else if (hoverSlot.state !== 'empty') { setSlotState(hoverSlot, 'empty'); sfx.burnt(); say('붕어빵을 버렸어요', 1.2); } }   // 붕어빵: X는 어느 단계든 그 틀을 비움
     if (k === ' ' && hoverSlot) (menu === 'hotteok' ? clickCake : clickSlot)(hoverSlot);
   }
 });
@@ -2109,7 +2109,7 @@ function tick() {
   for (const s of slots) {
     const baking = menu === 'fish' && !s.open && (s.state === 'ready' || s.state === 'cooking');
     if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (s.kind === 'hotteok' && was < 1 && s.d[k] >= 1) sparkle(s); }   // 붕어빵은 아래 황금 시간 반짝임으로 대신   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
-    if (s.state === 'ready' && s.group) s.group.children[0].material.color.copy(batterMaterial.color).lerp(cookColor(s.d[0]), Math.min(1, s.d[0] / 0.5));   // 붓던 반죽 색에서 시작해 서서히 구운 색으로
+    if (s.state === 'ready' && s.group) { const c0 = cookColor(0), c = cookColor(s.d[0]); s.group.children[0].material.color.copy(batterMaterial.color).multiply(c.set(c.r / c0.r, c.g / c0.g, c.b / c0.b)); }   // 반죽 색에서 시작해 같은 비율로 구운 색으로
     if (s.state === 'cooking') {
       const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.3; f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
