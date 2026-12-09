@@ -62,9 +62,9 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); cavityPass.uniforms.res.value.set(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); bloom.setSize(innerWidth / 3, innerHeight / 3);
 });
 
-const hemi = new THREE.HemisphereLight(0xb9b4e0, 0xb08878, 0.72); scene.add(hemi);     // 푸른 밤하늘빛 (달빛 비중을 높여 캐릭터 그림자가 보이게)
-const sun = new THREE.DirectionalLight(0xd8d0f0, 0.95);              // 달빛
-sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
+const hemi = new THREE.HemisphereLight(0xb9b4e0, 0xb08878, 0.62); scene.add(hemi);     // 푸른 밤하늘빛 (달빛 비중을 높여 캐릭터 그림자가 보이게)
+const sun = new THREE.DirectionalLight(0xd8d0f0, 1.15);              // 달빛
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;   // normalBias: 캐릭터가 자기 그림자(머리 밑 몸통)를 받을 때 줄무늬 방지
 sun.position.set(-14, 24, 10); sun.castShadow = true;sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
 sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
 sun.shadow.mapSize.set(2048, 2048);
@@ -1494,7 +1494,7 @@ const REAL_SHADOW = new Set([player, ...NPC_LIST]);   // 달빛 실시간 그림
   const psm = sm.clone(); psm.alphaMap = new THREE.CanvasTexture(c2); psm.color.set(0x1e1630); psm.opacity = 0.5;
   for (const ch of [player, ...NPC_LIST]) {
     const real = REAL_SHADOW.has(ch);   // 달빛 실시간 그림자 (머리·털·귀·팔다리 모양 그대로)
-    const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = real && !o.userData.isOutline && !o.userData.contact; }); noCast();
+    const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = real && !o.userData.isOutline && !o.userData.contact; }); noCast();   // 머리·털 그림자가 몸통에도 드리움
     const wear = ch.userData.wear; if (wear) ch.userData.wear = id => { wear(id); noCast(); };   // 옷을 입어도 다시 생기지 않게
     const s = real ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = s.userData.contact = true; s.castShadow = false; s.renderOrder = ch === player ? 3 : 1; if (ch.userData.id === 'popo') s.scale.setScalar(1.3); ch.add(s); }   // 주인공 그림자는 빛 웅덩이(2) 위에
 }

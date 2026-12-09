@@ -32,7 +32,7 @@ export async function loadChars({ THREE, toonGrad }) {
   const CLAY = { key: 0.42, lamp: 0.4, lampR: 5.5, rim: 0.5, bounce: 0.18, shade: 0.55, ao: 0.55, low: 0.7, hero: 0.85, props: 0.85, edge: 0.65, edgeT: 0.026,
     cEdge: 0.18, cEdgeT: 0.012, cAo: 0.78, cLow: 0.56, cRim: 0.55, cRimP: 5.0 };   // 캐릭터 전용: 아주 옅은 외곽선 · 진한 AO · 아래쪽 더 어둡게 · 가로등 쪽 얇은 림   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 아래쪽 밝기(대비) · 주인공/소품 밝기 · 외곽선 진하기
   // 부드러운 무광 재질 (공통 설정): 주인공 + NPC (SOFT.npc)
-  const SOFT = { npc: true, wrap: 0.55, ao: 0.62, furFuzz: 0.16, furWarm: 0.08, sheen: 0.14, skinWarm: 0.06 };   // 감싸는 빛 정도 · AO 세기 · 털 가장자리 솜털 빛 · 털 속 따뜻한 빛 · 옷 천 광택 · 피부 따뜻함
+  const SOFT = { npc: true, key: 0.66, wrap: 0.55, ao: 0.62, furFuzz: 0.28, furWarm: 0.1, sheen: 0.22, skinWarm: 0.1 };   // 주광 세기(입체감) · 감싸는 빛 정도 · AO 세기 · 털 가장자리 솜털 빛 · 털 속 따뜻한 빛 · 옷 천 광택 · 피부 따뜻함
   const PART = { fur: 'fur', sweater: 'fabric', Scarf: 'fabric', base_body: 'skin', ears: 'skin' };   // 메시 이름 → 재질 종류
   const CU = { uLamps: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, uLampN: { value: 0 } };
   const f3 = v => v.toFixed(3);
@@ -55,7 +55,7 @@ export async function loadChars({ THREE, toonGrad }) {
         sh.fragmentShader = 'uniform vec3 uLamps[16];\nuniform int uLampN;\nvarying float vAO, vHY;\nvarying vec3 vWN, vWP;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
           { vec3 n = normalize(normal), alb = diffuseColor.rgb, wn = normalize(vWN), V = normalize(cameraPosition - vWP);
             float key = ${o.soft ? `pow(clamp((dot(n, normalize(vec3(-0.45, 0.55, 0.7))) + ${f3(SOFT.wrap)}) / ${f3(1 + SOFT.wrap)}, 0.0, 1.0), 1.5)` : 'max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.0)'};   // 부드러운 재질: 빛이 표면을 감싸 명암이 천천히 이어짐
-            vec3 c = outgoingLight + alb * vec3(1.0, 0.85, 0.66) * key * ${f3(CLAY.key)};
+            vec3 c = outgoingLight + alb * vec3(1.0, 0.85, 0.66) * key * ${f3(o.soft ? SOFT.key : CLAY.key)};
             float lw = 0.0, rimA = 0.0;
             for (int i = 0; i < 16; i++) { if (i >= uLampN) break; vec3 d = uLamps[i] - vWP; float l = length(d), a = clamp(1.0 - l / ${f3(CLAY.lampR)}, 0.0, 1.0); a *= a; float nd = dot(wn, d / l);
               lw += a * clamp(nd * 0.6 + 0.4, 0.0, 1.0); rimA += a * max(nd, 0.0); }
