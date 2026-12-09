@@ -1177,7 +1177,7 @@ const fishSkin = (() => {
   return t;
 })(), FISH_SKIN_MIX = 0.6;   // 그림을 입히는 정도 (0: 모델 색만, 1: 그림만)
 function fishMat(geo) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.38, sheen: 0.2, sheenColor: new THREE.Color(0xfff0c8), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0, clearcoat: 0.65, clearcoatRoughness: 0.22, sheen: 0.35, sheenColor: new THREE.Color(0xfff0c8), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
   const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char }, uSkin: { value: fishSkin }, uSkinMix: { value: FISH_SKIN_MIX } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
@@ -1211,10 +1211,10 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor, 0.4, gGold) + 0.2 * gPatch;   // 잘 구우면 윤기, 탄 곳은 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(outgoingLight * 1.1, diffuseColor.rgb * vec3(0.16, 0.11, 0.07));   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
+      roughnessFactor = mix(roughnessFactor, 0.4, gGold) + 0.2 * gPatch;   // 잘 구우면 윤기, 탄 곳은 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(outgoingLight * 1.15, diffuseColor.rgb * vec3(0.42, 0.34, 0.26));   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust7';
+  m.customProgramCacheKey = () => 'fishCrust8';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
