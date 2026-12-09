@@ -784,7 +784,7 @@ function makeBakeBar(){
  const UP=0.016;quad(barTex,BAR_W,BAR_H,20).position.y=UP;   // 꼬리보다 살짝 위
  const gx=t=>BAR_W*(BAR_X[0]-0.5+(BAR_X[1]-BAR_X[0])*t),gold=quad(null,gx(BAR_K[2][1])-gx(BAR_K[1][1]),BAR_H*0.5,20.5);   // 잘 구워지는 노란 칸을 진한 황금색으로 덧칠
  gold.material.color.set(0xffa800);gold.material.opacity=0.6;gold.position.set((gx(BAR_K[1][1])+gx(BAR_K[2][1]))/2,UP+BAR_H*0.03,0);
- const px=BAR_H*1.3/402,mk=new THREE.Group(),y0=UP-BAR_H*0.17;g.add(mk);g.userData.mk=mk;   // 초침: 끝이 바 안쪽 칸을 가리킴
+ const px=BAR_H*1.7/402,mk=new THREE.Group(),y0=UP-BAR_H*0.17;g.add(mk);g.userData.mk=mk;   // 초침: 끝이 바 안쪽 칸을 가리킴
  const top=quad(needleTop,164*px,166*px,21),bot=quad(needleBot,164*px,136*px,21);mk.add(top,bot);bot.position.y=y0+68*px;top.position.y=y0+136*px+83*px;
  return g;
 }
