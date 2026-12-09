@@ -5,16 +5,11 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 건물(cabin-*)은 main.js의 cabinHouse에서 따로 조립한다. 여기서는 울타리(cabin-fence)만 사용.
 export const KIT_NAMES = [
-  'tree', 'tree-snow-a', 'tree-snow-b', 'tree-snow-c', 'tree-decorated', 'tree-decorated-snow',
+  'tree', 'tree-snow-a', 'tree-snow-b', 'tree-snow-c', 'tree-decorated-snow',
   'snowman', 'snowman-hat', 'snow-pile', 'snow-flat', 'snow-flat-large', 'snow-bunker', 'snowflake-a', 'snowflake-b', 'snowflake-c',
   'present-a-cube', 'present-a-rectangle', 'present-a-round', 'present-b-cube', 'present-b-rectangle', 'present-b-round',
-  'candy-cane-green', 'candy-cane-red', 'gingerbread-man', 'gingerbread-woman', 'nutcracker', 'reindeer', 'wreath', 'wreath-decorated',
-  'sock-green', 'sock-green-cane', 'sock-red', 'sock-red-cane', 'lights-colored', 'lights-green', 'lights-red', 'festivus-pole',
-  'hanukkah-dreidel', 'hanukkah-menorah', 'hanukkah-menorah-candles', 'kwanzaa-kikombe', 'kwanzaa-kinara', 'kwanzaa-kinara-alternative',
-  'sled', 'sled-long', 'rocks-small', 'rocks-medium', 'rocks-large',
-  'lantern', 'lantern-hanging', 'bench', 'bench-short', 'cabin-fence', 'floor-stone', 'floor-wood', 'floor-wood-snow',
-  'train-locomotive', 'train-tender', 'train-wagon', 'train-wagon-short', 'train-wagon-flat', 'train-wagon-flat-short', 'train-wagon-logs',
-  'trainset-rail-straight', 'trainset-rail-bend', 'trainset-rail-corner', 'trainset-rail-detailed-straight', 'trainset-rail-detailed-bend', 'trainset-rail-detailed-corner',
+  'candy-cane-green', 'candy-cane-red', 'gingerbread-man', 'gingerbread-woman', 'nutcracker', 'reindeer', 'wreath-decorated', 'lights-colored', 'lights-green', 'lights-red', 'sled-long', 'rocks-small', 'rocks-medium', 'rocks-large',
+  'lantern', 'lantern-hanging', 'bench', 'floor-stone', 'floor-wood', 'floor-wood-snow',
 ];
 
 // Kenney Platformer Kit / Tower Defense Kit (CC0): 눈 단(지형 턱)·전나무·바위·표지판·울타리·통. 키트별 colormap 1장 → 재질 1개 공유

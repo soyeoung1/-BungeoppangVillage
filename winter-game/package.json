@@ -13,25 +13,11 @@
     "productName": "WinterSnackShop",
     "files": [
       "index.html",
-      "main.js",
-      "chars3d.js",
-      "audio.js",
-      "save.js",
-      "village.js",
-      "decor.js",
-      "winter-art.js",
-      "assets/world/*.glb",
-      "assets/holiday/*.glb",
-      "assets/ui/*.png",
-      "assets/ui/*.webp",
-      "assets/characters/**/*",
-      "assets/fonts/*.ttf",
-      "assets/sky/*.png",
-      "assets/backdrop/*.png",
-      "assets/kenney/**/*",
-      "electron-main.js",
+      "*.js",
+      "assets/**/*",
       "vendor/**/*",
-      "package.json"
+      "package.json",
+      "!serve.py"
     ],
     "win": {
       "target": "portable"
@@ -41,7 +27,12 @@
     },
     "directories": {
       "output": "dist"
-    }
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "ko",
+      "en-US"
+    ]
   },
   "dependencies": {
     "three": "^0.160.0"
