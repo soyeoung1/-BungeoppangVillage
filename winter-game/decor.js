@@ -163,10 +163,6 @@ export async function buildDecor(v, ctx) {
     const cy = 1.08;
     prop('nutcracker', -2.2, (ctx.STALL.z - 0.3), { s: 0.85, y: cy, fixed: true, rot: 0.1 });
     v.stallFront = [];   // 쇼핑백을 사면 치우는 카운터 한쪽(+x, 노점 안에서 보면 왼쪽) 소품
-    v.stallFront.push(prop('kwanzaa-kikombe', 1.6, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true }));
-    prop('hanukkah-dreidel', -2.3, (ctx.STALL.z + 0.55), { s: 1.6, y: cy, fixed: true });
-    v.stallFront.push(prop('gingerbread-man', 1.0, (ctx.STALL.z + 0.5), { s: 1.5, y: cy, fixed: true, rot: 0.15 }));
-    prop('gingerbread-woman', -1.0, (ctx.STALL.z + 0.55), { s: 1.5, y: cy, fixed: true, rot: -0.15 });
     v.stallFront.push(prop('candy-cane-red', 2.6, (ctx.STALL.z + 1), { s: 1.5, y: cy, rot: 0.6 })); prop('candy-cane-green', -2.6, (ctx.STALL.z + 0.9), { s: 1.5, y: cy, rot: -0.4 });
     // 바닥
     for (let i = 0; i < 18; i++) rng();   // 노점 앞 선물 6개 삭제: prop 1개가 쓰던 rng 3번씩만 소비해 다른 배치는 그대로

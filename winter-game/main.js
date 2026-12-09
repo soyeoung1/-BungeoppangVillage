@@ -789,7 +789,7 @@ const lidRingShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.12,p.y*1.
 const lidRing=new THREE.ExtrudeGeometry(lidRingShape,{depth:0.018,bevelEnabled:true,bevelThickness:0.008,bevelSize:0.008,bevelSegments:4,curveSegments:24});lidRing.translate(0,0,0.008);lidRing.rotateX(-Math.PI/2);   // 뚜껑 테두리 (가운데는 볼록한 붕어빵 껍데기)
 const frameGeo=new THREE.ExtrudeGeometry(frameShape,{depth:0.02,bevelEnabled:false,curveSegments:16});frameGeo.rotateX(-Math.PI/2);   // 검은 주철 테두리
 const floorGeo=new THREE.ShapeGeometry(new THREE.Shape(fp16));floorGeo.rotateX(-Math.PI/2);                                           // 틀 바닥
-const LID_OPEN=1.62;   // 열린 뚜껑은 거의 똑바로 세워서 옆 틀·불판 밖으로 눕지 않게
+const LID_OPEN=2.0;   // 열린 뚜껑 각도 (클수록 더 젖혀짐)
 centers.forEach(([cx,rz],k)=>{
  const unit=new THREE.Group();unit.position.set(cx,0,rz);unit.rotation.y=slotRot[k];fishTurn.add(unit);   // 이 틀의 모든 부품(테두리·음각·경첩·뚜껑·클릭판)이 한 몸으로 움직인다
  cartPart(frameGeo,castIron,0,0.171,0,unit);
@@ -849,9 +849,40 @@ function makeSpoon(withPaste, pm = pasteM) {
   if (withPaste) { const p = cartPart(new THREE.SphereGeometry(0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), pm, 0, 0, 0, g); p.scale.y = 0.65; }
   return g;
 }
-const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); beanBowl.scale.setScalar(0.8); fishKit.add(beanBowl);   // 소스통 크기 80%
-cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, beanBowl);
-const mound = cartPart(lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
+const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.34); beanBowl.scale.setScalar(0.8); fishKit.add(beanBowl);   // 소스통 크기 80%
+const bowlWood = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#7a4a2e'; x.fillRect(0, 0, 256, 64);   // 월넛 원목: 은은한 세로 나뭇결
+    for (let i = 0; i < 70; i++) { x.strokeStyle = `rgba(${Math.random() < 0.5 ? '60,34,20' : '150,100,64'},${0.12 + Math.random() * 0.14})`; x.lineWidth = 0.6 + Math.random() * 1.6; const px = Math.random() * 256; x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + (Math.random() - 0.5) * 10, 20, px + (Math.random() - 0.5) * 10, 44, px + (Math.random() - 0.5) * 6, 64); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 2; return t; })();
+const bowlWoodM = (o) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, flatShading: true, ...o }); m.userData.keep = true; return m; };
+const bowlMats = [bowlWoodM({ map: bowlWood }), bowlWoodM({ color: 0x4a2a18 }), bowlWoodM({ color: 0xead7b8 })];
+function buildBowl(g) {   // 팥·소스 공통 그릇: 월넛 원목 몸통 + 짙은 갈색 띠 + 크림 베이지 테두리
+  cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), bowlMats[0], 0, 0.08, 0, g);
+  cartPart(new THREE.CylinderGeometry(0.2985, 0.2945, 0.02, 28, 1, true), bowlMats[1], 0, 0.075, 0, g);
+  cartPart(new THREE.TorusGeometry(0.3, 0.022, 6, 28), bowlMats[2], 0, 0.16, 0, g).rotation.x = Math.PI / 2;
+}
+buildBowl(beanBowl);
+const pasteTex = (() => {   // 팥소 사진(위에서 본 원형)을 팥 더미에 위에서 내려 씌움. gray: 다른 맛용 무채색 결
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const gv = document.createElement('canvas'); gv.width = gv.height = 512; const gt = new THREE.CanvasTexture(gv); gt.colorSpace = THREE.SRGBColorSpace;
+  const im = new Image(); im.onload = () => {
+    const tc = document.createElement('canvas'); tc.width = im.width; tc.height = im.height; const tx = tc.getContext('2d'); tx.drawImage(im, 0, 0);
+    const d = tx.getImageData(0, 0, im.width, im.height).data; let x0 = im.width, y0 = im.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) { const i = (y * im.width + x) * 4; if (d[i] + d[i + 1] + d[i + 2] < 450) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    const c = cv.getContext('2d'), mx = (x1 - x0) * 0.08, my = (y1 - y0) * 0.08; c.drawImage(im, x0 + mx, y0 + my, x1 - x0 - mx * 2, y1 - y0 - my * 2, 0, 0, 512, 512); t.needsUpdate = true;
+    const px = c.getImageData(0, 0, 512, 512), a = px.data; let mean = 0; for (let i = 0; i < a.length; i += 4) mean += a[i] + a[i + 1] + a[i + 2]; mean /= a.length * 0.75;
+    for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = Math.min(255, (a[i] + a[i + 1] + a[i + 2]) / 3 / mean * 200);
+    gv.getContext('2d').putImageData(px, 0, 0); gt.needsUpdate = true;
+  }; im.src = 'assets/fish/bean_paste.webp';
+  return { t, gt };
+})();
+function pasteMat(id) {   // 팥은 사진 그대로, 다른 맛은 같은 결에 맛 색만 입힘
+  const m = new THREE.MeshStandardMaterial({ map: id === 'red' ? pasteTex.t : pasteTex.gt, roughness: 0.75, metalness: 0 });
+  if (id !== 'red') m.color.setHex(SAUCE_COLOR[id]).multiplyScalar(1.27);
+  m.userData.keep = true; return m;
+}
+const moundGeo = lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4);
+{ const P = moundGeo.attributes.position, uv = moundGeo.attributes.uv; for (let i = 0; i < P.count; i++) uv.setXY(i, 0.5 + P.getX(i) / 0.62, 0.5 - P.getZ(i) / 0.62); }   // 위에서 내려 찍는 평면 UV
+const mound = cartPart(moundGeo, pasteMat('red'), 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
 const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; mold.add(activeSpoon);   // 붕어빵·호떡 모드에서 함께 쓰는 끄는 숟가락
 const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
@@ -859,16 +890,11 @@ trayHit.userData = { flavor: 'red', rest: restSpoon };
 let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 통 것인지 (맛·내려놓을 숟가락)
 // 레시피북을 사면 팥 통 옆에 그 맛의 소스통이 하나씩 놓인다 (팥 통처럼 숟가락을 끌어다 반죽 위에 올림)
 const SAUCE_COLOR = { red: 0x6b1f2a, pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 }, SAUCE_HITS = [];
-const SAUCE_GRAIN = {   // 소스 재질: 팥소처럼 바탕색 + 알갱이 점 + 은은한 윤기
-  pizza: () => grainMat('#c8361f', ['#e0502c', '#9e2414', '#f2c64a', '#3f7a2e', '#fff0c0'], 700, 0.6),   // 토마토 소스 + 치즈·바질 조각
-  cream: () => grainMat('#f0cf78', ['#f8e2a0', '#e8c466', '#fff4d0', '#f4d888'], 600, 0.5),             // 커스터드: 노란색 결만 (갈색 점 없음)
-  choco: () => grainMat('#4e2a1a', ['#6a3a22', '#38180e', '#7a4a2e', '#2a1008'], 800, 0.55),
-};
 let sauceN = 0;
 function addSauce(id) {
-  const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, -1.3); g.scale.setScalar(0.8); fishKit.add(g);
-  cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);                      // 팥 통과 같은 그릇
-  const m = cartPart(fixNormals(lumpy(new THREE.SphereGeometry(0.29, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), 0.035, 4)), SAUCE_GRAIN[id]?.() || mat(SAUCE_COLOR[id]), 0, 0.14, 0, g); m.scale.y = 0.4;   // 팥 통처럼 울퉁불퉁 + 알갱이 재질
+  const g = new THREE.Group(); g.position.set([-0.72, 0.72, -1.44][sauceN++ % 3], 0, beanBowl.position.z); g.scale.setScalar(0.8); fishKit.add(g);
+  buildBowl(g);                                                                                       // 팥 통과 같은 그릇
+  const m = cartPart(moundGeo, pasteMat(id), 0, 0.14, 0, g); m.scale.y = 0.4;                        // 팥과 같은 모양·결, 색만 맛에 맞게
   const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); hit.userData = { flavor: id, rest: sp }; g.add(hit); SAUCE_HITS.push(hit);
 }
@@ -1182,7 +1208,14 @@ const fishTop = (() => {   // 위에서 본 잘 구운 붕어빵 사진(꼬리 �
     const tc = document.createElement('canvas'); tc.width = im.width; tc.height = im.height; const tx = tc.getContext('2d'); tx.drawImage(im, 0, 0);
     const d = tx.getImageData(0, 0, im.width, im.height).data; let x0 = im.width, y0 = im.height, x1 = 0, y1 = 0;
     for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) { const i = (y * im.width + x) * 4; if (d[i] - d[i + 2] > 80) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
-    const c = cv.getContext('2d'); c.fillStyle = '#ee8a2c'; c.fillRect(0, 0, 512, 512); c.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, 512, 512); t.needsUpdate = true;
+    const c = cv.getContext('2d'); c.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, 512, 512);
+    const px = c.getImageData(0, 0, 512, 512), a = px.data, B = 0xf0, G = 0x9a, Rr = 0x3e;   // 밝은 황금 주황
+    for (let i = 0; i < a.length; i += 4) if (a[i] - a[i + 2] < 80) { a[i] = B; a[i + 1] = G; a[i + 2] = Rr; }   // 사진 배경(흰색)은 주황으로 채워 가장자리 깨짐 방지
+    c.putImageData(px, 0, 0);
+    const bl = document.createElement('canvas'); bl.width = bl.height = 512; const bx = bl.getContext('2d'); bx.filter = 'blur(48px)'; bx.drawImage(cv, 0, 0);
+    const lo = bx.getImageData(0, 0, 512, 512).data;   // 사진 속 큰 명암(아래쪽 그늘)은 없애고 비늘 같은 잔무늬만 남긴다
+    for (let i = 0; i < a.length; i += 4) { a[i] = Math.min(255, a[i] / Math.max(lo[i], 1) * B); a[i + 1] = Math.min(255, a[i + 1] / Math.max(lo[i + 1], 1) * G); a[i + 2] = Math.min(255, a[i + 2] / Math.max(lo[i + 2], 1) * Rr); }
+    c.putImageData(px, 0, 0); t.needsUpdate = true;
   }; im.src = 'assets/fish/top_golden.webp';
   return t;
 })();   // 그림을 입히는 정도 (0: 모델 색만, 1: 그림만)
@@ -1221,14 +1254,15 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix * (1.0 - smoothstep(0.3, 0.9, uBake) * (1.0 - burn)));   // 덜 익었을 땐 단계별 그림 오버레이
       vec3 top = texture2D(uTop, vec2(1.0 - vAlphaMapUv.y, vAlphaMapUv.x)).rgb;   // 위에서 본 사진 (꼬리=위, 등지느러미=왼쪽)
       col = mix(col, mix(top, cBurn, burn * 0.7), smoothstep(0.3, 0.9, uBake));   // 익을수록 사진 색으로
-      col *= 1.0 + 0.22 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
+      col *= 1.0 + 0.18 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
+      col *= 1.0 - 0.22 * smoothstep(0.35, 0.75, vCrust);   // 그늘은 바깥 가장자리에만
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.1, diffuseColor.rgb, 0.5), diffuseColor.rgb * vec3(0.5, 0.42, 0.34));   // 사진 자체 명암을 살리도록 조명은 절반만   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
+      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.1, diffuseColor.rgb * 1.05, 0.7), diffuseColor.rgb * 0.8);   // 조명 그늘은 약하게: 머리·입까지 밝게   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust10';
+  m.customProgramCacheKey = () => 'fishCrust11';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
