@@ -691,7 +691,7 @@ for(const x of [-1.87,1.87]) for(const z of [-0.80,0.80]) {
 }
 for(const x of [-2.42,2.42]) for(const z of [-2.30,1.12])
   panel(0.065,3.65,0.065,steel,x,1.84,z);
-const vinyl=new THREE.MeshStandardMaterial({color:0xf3d5ad,transparent:true,opacity:0.12,depthWrite:false,side:THREE.DoubleSide,roughness:0.38});
+const vinyl=new THREE.MeshStandardMaterial({color:0xf3d5ad,transparent:true,opacity:0.12,depthWrite:false,side:THREE.DoubleSide,roughness:0.62});
 for(const x of [-2.44,2.44]){
   const window=panel(0.015,1.87,3.22,vinyl,x,2.24,-0.61); window.castShadow=false;
   panel(0.045,0.73,3.3,enamel,x,0.92,-0.61);
@@ -1223,7 +1223,7 @@ const fishTop = (() => {   // 위에서 본 잘 구운 붕어빵 사진(꼬리 �
 })();   // 그림을 입히는 정도 (0: 모델 색만, 1: 그림만)
 function fishMat(geo) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0, sheen: 0.2, sheenColor: new THREE.Color(0xfff0c8), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
-  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char }, uSkin: { value: fishSkin }, uSkinMix: { value: FISH_SKIN_MIX }, uTop: { value: fishTop } };
+  const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char }, uSkin: { value: fishSkin }, uSkinMix: { value: FISH_SKIN_MIX }, uTop: { value: fishTop }, uDark: { value: 0 } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -1234,6 +1234,7 @@ uniform vec3 cBat, cGold, cCar, cEdge, cBurn, cLight, cChar;
 uniform sampler2D uSkin;
 uniform float uSkinMix;
 uniform sampler2D uTop;
+uniform float uDark;
 float gGold, gPatch;
 float fhash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fhash(i), fhash(i + vec2(1, 0)), f.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), f.x), f.y); }
@@ -1256,15 +1257,16 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix * (1.0 - smoothstep(0.3, 0.9, uBake) * (1.0 - burn)));   // 덜 익었을 땐 단계별 그림 오버레이
       vec3 top = texture2D(uTop, vec2(1.0 - vAlphaMapUv.y, vAlphaMapUv.x)).rgb;   // 위에서 본 사진 (꼬리=위, 등지느러미=왼쪽)
       col = mix(col, mix(top, cBurn, burn * 0.7), smoothstep(0.3, 0.9, uBake));   // 익을수록 사진 색으로
+      col *= 1.0 - 0.5 * uDark;   // 틀 바닥에 닿은 아래쪽 반은 어둡게
       col *= 1.0 + 0.1 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
       col = mix(col, vec3(0.644, 0.262, 0.065), 0.45 * smoothstep(0.35, 0.75, vCrust) * smoothstep(0.3, 0.9, uBake) * (1.0 - burn));   // 그늘은 바깥 가장자리에만, 어둡지 않은 따뜻한 황갈색
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.1, diffuseColor.rgb * 1.05, 0.7), diffuseColor.rgb * 0.8);   // 조명 그늘은 약하게: 머리·입까지 밝게   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
+      roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.05, diffuseColor.rgb * 0.95, 0.55), diffuseColor.rgb * 0.7);   // 조명 그늘은 약하게: 머리·입까지 밝게   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust12';
+  m.customProgramCacheKey = () => 'fishCrust13';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
@@ -1349,7 +1351,7 @@ function setSlotState(s, st) {
     }
     g.position.set(s.x, st === 'ready' ? 0.165 : 0.155, s.z); g.rotation.y = s.rot; fishTurn.add(g); s.group = g;
   } else if (st === 'cooking') {
-    const f = s.kind === 'hotteok' ? makeHotteok() : makeFish(); f.position.set(s.x, 0.2, s.z); f.rotation.y = s.rot; fishTurn.add(f);
+    const f = s.kind === 'hotteok' ? makeHotteok() : makeFish(); f.position.set(s.x, s.kind === 'hotteok' ? 0.2 : 0.18, s.z); f.rotation.y = s.rot; fishTurn.add(f); if (f.userData.bot?.material.userData.u) f.userData.bot.material.userData.u.uDark.value = 1;
     s.group = f;   // 뚜껑을 열어 드러난 붕어빵 (익은 정도 s.d는 유지)
   }
 }
@@ -2221,7 +2223,7 @@ function tick() {
     if (baking) { anyBake = true; const k = s.kind === 'hotteok' ? s.side || 0 : 0, was = s.d[k]; if (s.kind === 'hotteok') s.d[k] += dt / 4; else s.d[0] = s.d[1] = s.d[0] + dt / 6; if (s.kind === 'hotteok' && was < 1 && s.d[k] >= 1) sparkle(s); }   // 붕어빵은 아래 황금 시간 반짝임으로 대신   // 호떡은 아래 면만 익음 / 딱 알맞게 익은 순간 반짝
     if (s.state === 'ready' && s.group) { const c0 = cookColor(0), c = cookColor(s.d[0]); const m = s.group.children[0].material; c.set(c.r / c0.r, c.g / c0.g, c.b / c0.b); m.color.copy(batterMaterial.color).multiply(c); m.emissive.copy(batterMaterial.emissive).multiply(c); }   // 반죽 색에서 시작해 같은 비율로 구운 색으로
     if (s.state === 'cooking') {
-      const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : 0.2;   // 붕어빵 아랫면은 틀 홈에 들어가 붙어 보이게 f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
+      const hot = s.kind === 'hotteok', f = s.group, ud = f.userData; f.position.y = s.carry ? 0.6 : hot ? 0.2 : 0.18;   // 붕어빵 두 쪽 이음새는 틀 테두리 안에 들어가 가려지게 f.rotation.x = hot ? (s.side || 0) * Math.PI : 0; f.visible = hot || s.carry || s.ang > 0.35;   // 뚜껑을 닫으면 틀 안에 든 붕어빵은 안 보임 (뚜껑을 뚫고 튀어나오던 문제)
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.15) emitSmoke(s, dt);
