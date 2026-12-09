@@ -33,10 +33,15 @@ canvas{display:block}
 .q-pay{display:flex;align-items:center;gap:6px;color:#684026;font-weight:800;font-size:19px}.q-pay .coin{width:20px;height:20px}
 #order:has(.q-card){padding-left:23.6px;padding-right:24.9px}
 #order:has(.q-card) .quest-head{padding-bottom:13px;margin-bottom:3px;background:url(assets/ui/divider.png) 5px bottom/calc(100% - 5px) 3px no-repeat}
-#help,#msg{background:linear-gradient(110deg,#30261fee,#44352be8);color:var(--ivory);border:1px solid #c5a36e;border-radius:5px;box-shadow:0 2px 6px #21191050}
+#help{background:linear-gradient(110deg,#30261fee,#44352be8);color:var(--ivory);border:1px solid #c5a36e;border-radius:5px;box-shadow:0 2px 6px #21191050}
 #help{left:clamp(10px,1.7vw,24px);bottom:12px;max-width:calc(100vw - 28px);display:flex;gap:4px 13px;flex-wrap:wrap;align-items:center;padding:6px 10px;font-size:12px}
 #help span{white-space:nowrap}kbd{font:700 .92em "NPS","Malgun Gothic",sans-serif;color:#ffdf9b;margin-right:4px}
-#msg{left:50%;bottom:85px;transform:translateX(-50%);max-width:85vw;width:max-content;padding:7px 16px;text-align:center;font-size:14px;display:none}
+#msg{left:50%;bottom:85px;transform:translateX(-50%);max-width:88vw;width:max-content;box-sizing:border-box;min-width:260px;min-height:72px;padding:9px 40px;display:none;color:#fff1d6;font:700 21px "NPS","Malgun Gothic",sans-serif;text-align:center;text-shadow:0 1px 2px #2a1407;border:0 solid transparent;border-image:url(assets/ui/guide_bar.png) 0 72 fill/0 36px stretch;filter:drop-shadow(0 3px 5px #0005)}
+.g-txt{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;min-height:54px;line-height:1.3}.g-key{height:46px;vertical-align:middle}.g-key+.g-key{margin-left:-2px}
+.g-bump{position:absolute;left:50%;top:-25px;width:160px;height:45px;transform:translateX(-50%);background:url(assets/ui/guide_bump.png) center/100% 100% no-repeat}
+.g-bump::before,.g-bump::after{content:'';position:absolute;top:15px;width:3px;height:10px;border-radius:2px;background:#f6dcb0;transform:rotate(-30deg)}.g-bump::before{left:36px}.g-bump::after{right:36px;transform:rotate(30deg)}
+.g-fish{position:absolute;left:50%;top:-36px;width:72px;transform:translateX(-50%) rotate(-6deg);filter:drop-shadow(0 2px 2px #3a1a0866)}
+.g-snow{position:absolute;top:-20px;height:32px}.g-snow.l{left:4px}.g-snow.r{right:4px}
 #talk:not([hidden])~#msg{display:none!important}   /* 대화 중엔 안내 문구가 대사를 가리지 않게 */
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#16233f;color:#fff;font-size:24px;z-index:50}
 @media(max-height:480px){#hud{gap:5px}#help{bottom:6px}#msg{bottom:64px}}
