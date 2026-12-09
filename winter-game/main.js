@@ -2513,4 +2513,4 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
-say('WASD로 앞으로 이동해서 E를 눌러 울고 있는 양에게 말 걸어 보자', 7);
+say('E를 눌러 NPC에게 말을 걸어보자', 5);
