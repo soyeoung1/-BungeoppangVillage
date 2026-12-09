@@ -1676,8 +1676,8 @@ bubble.innerHTML = `<img src="${fishIcon}" width="52" height="39"><span></span>`
 document.body.append(bubble);
 const markers = {};
 for (const id in NPC_QUESTS) {
-  const d = document.createElement('div');   // 반짝이는 주황빛 느낌표 (둥근 점 + 위가 굵은 막대)
-  d.innerHTML = `<svg class="qmark" width="30" height="54" viewBox="0 0 36 64"><defs><linearGradient id="qg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="0.55" stop-color="#ffb02e"/><stop offset="1" stop-color="#f07a14"/></linearGradient></defs><path d="M5 9 Q5 2 18 2 Q31 2 31 9 L24.5 41 Q18 46 11.5 41 Z" fill="url(#qg${id})" stroke="#c9600f" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="56" r="6.5" fill="url(#qg${id})" stroke="#c9600f" stroke-width="2"/><ellipse cx="12.5" cy="14" rx="2.6" ry="7" fill="#fff" opacity=".6"/></svg>`;
+  const d = document.createElement('div');   // 머리 위 퀘스트 말풍선: '!' = 받을 수 있는 주문, '…' = 진행 중
+  d.innerHTML = '<img class="qmark" src="assets/ui/quest_open.png" width="48" height="52" draggable="false">';
   d.style.cssText = 'position:fixed;display:none;transform:translate(-50%,-100%);pointer-events:none;z-index:9';
   document.body.append(d); markers[id] = d;
 }
@@ -1692,7 +1692,7 @@ const npcTop = n => n.userData.top ??= (n.getWorldPosition(_bp), _nb.setFromObje
 function updateBubble() {
   for (const n of NPC_LIST) {
     const id = n.userData.id, el = markers[id];
-    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n) + 0.5, el, 'block'); el.style.filter = quests.includes(id) ? 'grayscale(1) brightness(.85)' : ''; } else el.style.display = 'none';   // 받은 주문은 회색 느낌표
+    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n) + 0.5, el, 'block'); const src = quests.includes(id) ? 'assets/ui/quest_active.png' : 'assets/ui/quest_open.png'; if (!el.firstChild.src.endsWith(src)) el.firstChild.src = src; } else el.style.display = 'none';   // 받은 주문은 '…' 말풍선
   }
 }
 const questBox = $('quest-list');
