@@ -371,6 +371,6 @@ export async function loadChars({ THREE, toonGrad }) {
   return {
     heroM: sheepWith({ fur: 0xf3e2c4, skin: 0xd39257, sweater: 0xa81e2c, scarf: 0xf2eee6, h: 1.4, wear: true, clay: true }),   // 주인공 양 (붉은 스웨터)
     npc: id => id === 'popo' ? snowman() : sheepWith({ ...DESIGN[id], clay: true })(),
-    clay: clayMat, edgeMat: () => edgeMat(CLAY.edgeT * 1.25, true), setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
+    clay: (m, o = {}) => clayMat(m, { char: true, ...o }), edgeMat: () => edgeMat(CLAY.cEdgeT * 1.25, true, CLAY.cEdge), setLamps: ps => { ps.slice(0, 16).forEach((p, i) => CU.uLamps.value[i].copy(p)); CU.uLampN.value = Math.min(16, ps.length); },
   };
 }

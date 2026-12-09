@@ -37,6 +37,7 @@ canvas{display:block}
 #help{left:clamp(10px,1.7vw,24px);bottom:12px;max-width:calc(100vw - 28px);display:flex;gap:4px 13px;flex-wrap:wrap;align-items:center;padding:6px 10px;font-size:12px}
 #help span{white-space:nowrap}kbd{font:700 .92em "NPS","Malgun Gothic",sans-serif;color:#ffdf9b;margin-right:4px}
 #msg{left:50%;bottom:85px;transform:translateX(-50%);max-width:85vw;width:max-content;padding:7px 16px;text-align:center;font-size:14px;display:none}
+#talk:not([hidden])~#msg{display:none!important}   /* 대화 중엔 안내 문구가 대사를 가리지 않게 */
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#16233f;color:#fff;font-size:24px;z-index:50}
 @media(max-height:480px){#hud{gap:5px}#help{bottom:6px}#msg{bottom:64px}}
 .qmark{display:block}

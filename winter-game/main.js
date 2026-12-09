@@ -1693,6 +1693,8 @@ function pointedSlot() {   // 마우스 아래 틀 (호떡 모드에선 호떡)
 let ui = null, talk = null, detailId = null;   // ui: null | 'detail' | 'talk' (열려 있으면 이동·다른 조작 잠금)
 const PORTRAIT = { kid: 'minsu', grandma: 'boksun', postman: 'postman', cafe: 'eunha', prankster: 'darami', popo: 'popo' };
 const portrait = id => `assets/npc/${PORTRAIT[id]}.png`;   // NPC 초상화 (대화창·상세 팝업)
+const UI_PRELOAD = [...Object.keys(PORTRAIT).map(portrait), ...['dialogue_panel_v2.webp', 'name_tag.png', 'button_cream.png', 'button_green.png', 'button_red.png'].map(f => 'assets/ui/' + f)]
+  .map(src => { const im = new Image(); im.src = src; im.decode?.().catch(() => {}); return im; });   // 대화창 이미지를 미리 받아 두어 처음 열 때 깨지거나 늦게 뜨지 않게
 $('d-fish').src = 'assets/ui/bungeoppang.png';
 const veil = $('veil'), detailEl = $('detail'), confirmEl = $('confirm'), talkEl = $('talk');
 function openDetail(id) {
