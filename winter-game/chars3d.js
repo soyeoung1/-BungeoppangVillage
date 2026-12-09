@@ -158,8 +158,14 @@ export async function loadChars({ THREE, toonGrad }) {
     const swing = [['thigh_stretchl', LEG, 1], ['thigh_stretchr', LEG, -1], ['arm_stretchl', ARM, -1], ['arm_stretchr', ARM, 1]]
       .map(([n, a, sg]) => { const b = boneOf(root, n); return b && { b, a, sg, rest: b.quaternion.clone(), track: tracked(n) }; }).filter(Boolean);
     const FOOT_LIFT = 0.1;   // 돌바닥(0.03~0.045)·가로등 빛 웅덩이(0.07) 위로 발이 다 보이게 띄움
-    const STEP = 2 * Math.PI / (2 * height), wp = new THREE.Vector3(), lastP = new THREE.Vector3(); let hasLast = false;   // 걸음 박자를 실제 이동 거리에 맞춤 (한 주기 = 두 걸음 ≈ 키의 2배, 주인공 약 1.8주기/초) → 미끄러지는 느낌 줄임
+    const STEP = 2 * Math.PI / (2.6 * height), wp = new THREE.Vector3(), lastP = new THREE.Vector3(); let hasLast = false;   // 걸음 박자를 실제 이동 거리에 맞춤 (한 주기 = 두 걸음 ≈ 키의 2.6배, 주인공 약 1.4주기/초) → 미끄러지는 느낌 줄임
     let ph = 0, ip = Math.random() * 6, mv = 0;   // mv: 걷기 정도 0~1
+    const fv = new THREE.Vector3(), feetB = []; let restLow = null;   // 발 근처 꼭짓점만 골라 두고 매 프레임 실제 가장 낮은 높이를 잰다 (뼈가 여러 벌이라 뼈로는 못 잼)
+    wrap.updateMatrixWorld(true);
+    root.traverse(o => { if (!o.isSkinnedMesh || o.userData.isOutline) return; const P = o.geometry.attributes.position, idx = [];
+      for (let i = 0; i < P.count; i++) { o.applyBoneTransform(i, fv.fromBufferAttribute(P, i)).applyMatrix4(o.matrixWorld); if (fv.y < height * 0.08) idx.push(i); }
+      if (idx.length) { const st = Math.ceil(idx.length / 24); feetB.push([o, idx.filter((_, k) => k % st === 0)]); } });   // 메시마다 24개 정도만
+    const lowFoot = () => { root.updateMatrixWorld(true); let m = Infinity; for (const [o, idx] of feetB) { const P = o.geometry.attributes.position; for (const i of idx) { o.applyBoneTransform(i, fv.fromBufferAttribute(P, i)).applyMatrix4(o.matrixWorld); if (fv.y < m) m = fv.y; } } return m - wp.y; };   // 캐릭터 바닥 기준
     wrap.userData.update = (dt, t, moving) => {
       mixer.update(dt); for (const [b, k] of boneMul) b.scale.multiplyScalar(k);   // 클립이 매 프레임 scale을 덮어쓰므로 곱해도 누적되지 않음
       mv += ((moving ? 1 : 0) - mv) * Math.min(1, dt * 20);                      // 약 0.15초 만에 걷기/서기 전환
@@ -174,6 +180,9 @@ export async function loadChars({ THREE, toonGrad }) {
         const ang = w.sg * w.a * Math.sin(ph) * mv; if (Math.abs(ang) < 1e-4) continue;
         w.b.parent.getWorldQuaternion(q1).invert(); dq.setFromAxisAngle(ax.clone().applyQuaternion(q1), ang); w.b.quaternion.premultiply(dq);
       }
+      if (!feetB.length) return;   // 다리를 앞뒤로 돌리면 발끝이 아래로 기울어 바닥에 묻힘 → 서 있을 때 발 높이 아래로는 안 내려가게 몸을 올림
+      if (mv < 0.01) { if (restLow === null) restLow = lowFoot() - Math.sin(ip) * 0.012; return; }   // 서 있을 때 발 높이는 한 번만 잼
+      const low = lowFoot(); if (restLow !== null && low < restLow) pivot.position.y += restLow - low;
     };
     wrap.userData.setExpr = name => { const x = wrap.userData.expr; if (!x) return; for (const k in x) x[k].visible = k === name; };
     return wrap;
