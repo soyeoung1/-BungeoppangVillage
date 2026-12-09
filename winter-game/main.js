@@ -910,15 +910,16 @@ cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.
 // → grilling(철판) → pressed(누르개) → flipped(뒤집음) → cooked(완성) / burned(탐·터짐)
 const HOT_SHAPE = { dough_raw: [0.8, 3.4], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.45, 1], flipped: [1.45, 1], cooked: [1.45, 1], burned: [1.45, 1] };   // [가로, 세로] 배율
 const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned'], onGrill = c => GRILL.includes(c.state);
-const GREEN = { bake: [0.8, 1.25], press: [0.55, 0.85] };   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
+const GREEN = { bake: [0.8, 1.25], press: [0.55, 0.85] }, RING_C = [new THREE.Color(0xfff1c0), new THREE.Color(0x4fd65a), new THREE.Color(0xe8503a)];   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
 const cakes = []; let dragCake = null, pressOn = null, pressDrag = false;
-const sugarPile = lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18), ringGeo = new THREE.RingGeometry(0.3, 0.345, 40);   // 반죽 위 소복한 설탕 더미 ringGeo.rotateX(-Math.PI / 2);
+const sugarPile = lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18), ringGeo = new THREE.RingGeometry(0.3, 0.345, 64, 1, Math.PI / 2); ringGeo.rotateX(-Math.PI / 2);   // 반죽 위 소복한 설탕 더미 / 타이밍 고리(위에서부터 차오름)
 function setCake(c, st) { c.state = st; c.pop = 1; c.sugar.visible = st === 'dough_filled'; }
 function newCake() {
   const g = makeHotteok(), sugar = new THREE.Mesh(sugarPile, sugarM); sugar.scale.y = 0.6; sugar.visible = false; g.add(sugar);
   g.traverse(o => { o.userData.noOutline = true; });
-  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false })); ring.visible = false; ring.userData.noOutline = true; turn.add(ring);
+  const ring = new THREE.Mesh(ringGeo.clone(), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false })); ring.visible = false; ring.userData.noOutline = true; turn.add(ring);
+  const track = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x2a2026, transparent: true, opacity: 0.35, depthWrite: false })); track.position.y = -0.002; track.userData.noOutline = true; ring.add(track);   // 빈 고리 바탕
   const c = { state: 'dough_raw', g, hit: g, sugar, ring, d: [0, 0], side: 0, press: 0, pop: 0, flipT: 1, sugarT: 0, back: false, sx: 0.5, sy: 1 };
   g.position.set(0, 0.25, -1.3); mold.add(g); cakes.push(c); return c;
 }
@@ -954,9 +955,9 @@ function dropCake(c) {
 }
 function releasePress() {   // 5) 누르개를 뗀 순간의 누름 정도로 판정
   pressDrag = false; const c = pressOn; pressOn = null; if (!c) return;
-  if (c.press < GREEN.press[0]) { say('조금 더 꾹! 고리가 초록일 때 떼요', 1.5); return; }
-  c.pressOk = c.press <= GREEN.press[1]; setCake(c, 'pressed'); sfx.bean();
-  say(c.pressOk ? '꾹! 딱 좋게 눌렀어요. 고리가 초록이면 톡 눌러 뒤집어요' : '조금 세게 눌렀어요. 고리가 초록이면 뒤집어요', 2);
+  if (c.press < GREEN.press[0]) { say('조금 더 꾹 눌러요', 1.5); return; }
+  c.pressOk = true; setCake(c, 'pressed'); sfx.bean();   // 누르기는 판정 없음
+  say('꾹! 고리가 차올라 초록이 되면 톡 눌러 뒤집어요', 2);
 }
 function clickCake(c) {
   const st = c.state;
@@ -982,17 +983,18 @@ function updateCakes(dt, k) {
   }
   pressOn = tgt;
   if (tgt) { tgt.press += dt / PRESS_T; ty = GRILL_Y + 0.042 * (2.2 - 1.2 * Math.min(1, tgt.press)) * 2;
-    if (tgt.press >= 1) { tgt.press = 0; tgt.d = [1.7, 1.7]; setCake(tgt, 'burned'); pressOn = null; sfx.burnt(); say('펑! 너무 오래 눌러서 터졌어요', 1.8); } }
+    tgt.press = Math.min(1, tgt.press); }   // 오래 눌러도 타지 않음
   press.position.x += (tx - press.position.x) * k; press.position.y += (ty - press.position.y) * Math.min(1, k * 2); press.position.z += (tz - press.position.z) * k;
   for (const c of [...cakes]) {
     if (c !== pressOn && c.state === 'grilling') c.press = Math.max(0, c.press - dt * 2);   // 덜 누르고 떼면 다시 부푼다
     // 굽기: 철판에 닿은 면(c.side)만 익는다
-    if (onGrill(c) && c.state !== 'burned') {
+    const cooking = onGrill(c) && c.state !== 'burned' && c.state !== 'grilling';   // 누르개로 눌러 납작해진 뒤부터 익는다
+    if (cooking) {
       const was = c.d[c.side]; c.d[c.side] += dt / BAKE_T;
       if (was < 1 && c.d[c.side] >= 1) { sparkle(c); if (c.state === 'flipped') setCake(c, 'cooked'); }
       if (c.d[c.side] >= 1.6) { setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 탔어요', 1.5); }
     }
-    if (onGrill(c)) emitSmoke(c, dt);   // 지글지글 김 (너무 익으면 검게)
+    if (onGrill(c) && c.state !== 'grilling') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
     setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
@@ -1006,11 +1008,13 @@ function updateCakes(dt, k) {
     else c.g.position.y = (onGrill(c) ? GRILL_Y : BOARD.y) + half + hop;
     c.sugarT = Math.max(0, c.sugarT - dt * 3); c.sugar.position.y = 0.04 + c.sugarT * 0.5;   // 설탕이 톡 떨어진다
     // 타이밍 고리: 굽는 면(누르는 중엔 누름 정도)이 초록 구간이면 초록
-    c.ring.visible = onGrill(c) && c.state !== 'burned';
+    c.ring.visible = cooking;   // 누른 뒤부터 고리가 서서히 차오름
     if (c.ring.visible) {
-      const pr = c === pressOn, v = pr ? c.press : c.d[c.side], [lo, hi] = pr ? GREEN.press : GREEN.bake;
+      const pr = false, v = c.d[c.side], [lo, hi] = GREEN.bake;
       c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75));
-      c.ring.material.color.setHex(v < lo ? 0xfff1c0 : v <= hi ? 0x4fd65a : 0xe8503a);
+      const max = pr ? 1 : 1.6;   // 초록까지 서서히 차오르고(크림→초록), 초록 구간을 넘으면 빨강으로 서서히
+      c.ring.geometry.setDrawRange(0, Math.round(Math.min(1, v / lo) * 64) * 6);
+      c.ring.material.color.copy(v < lo ? RING_C[0].clone().lerp(RING_C[1], v / lo) : v <= hi ? RING_C[1] : RING_C[1].clone().lerp(RING_C[2], Math.min(1, (v - hi) / (max - hi))));
     }
   }
 }
@@ -1184,7 +1188,7 @@ const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI
 const hotDough = new THREE.CylinderGeometry(0.17, 0.17, 0.032, 24); hotDough.translate(0, 0.016, 0);
 function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (호떡마다 다르게)
   const g = new THREE.Group(), m = () => new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 });
-  const geo = hotGeo.clone(), p = geo.attributes.position, A = [0.07, 0.05, 0.035, 0.02].map(v => v * (0.6 + Math.random() * 0.8));
+  const geo = hotGeo.clone(), p = geo.attributes.position, A = [0.03, 0.012, 0.012, 0.006].map(v => v * (0.6 + Math.random() * 0.8));
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), th = Math.atan2(z, x), r = 1 + A[0] * Math.cos(2 * th) + A[1] * Math.cos(3 * th) + A[2] * Math.cos(5 * th) + A[3] * Math.cos(7 * th); p.setX(i, x * r); p.setZ(i, z * r); }   // cos만 써서 z 대칭 → 뒤집은 아래쪽과 테두리가 딱 맞음
   geo.computeVertexNormals();
   const inner = new THREE.Group(); inner.rotation.y = Math.random() * Math.PI * 2; g.add(inner);
