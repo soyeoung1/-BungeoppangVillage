@@ -903,7 +903,7 @@ const hotPlate = cartPart(new THREE.CylinderGeometry(1.04, 1.04, 0.05, 64), iron
 const hotKit = new THREE.Group(); mold.add(hotKit); hotKit.visible = false;   // 호떡 도구 묶음
 const woodM = mat(0x9a6a44);
 const PRESS_HOME = KETTLE_HOME.clone().add(new THREE.Vector3(0, 0, 0.35)), press = new THREE.Group(); press.position.copy(PRESS_HOME); hotKit.add(press);   // 누르개 자리: 주전자 자리보다 조금 위(안쪽)
-{ const pSteel = new THREE.MeshStandardMaterial({ color: 0x5f5b67, roughness: 0.58, metalness: 0.12 }), pWood = new THREE.MeshStandardMaterial({ color: 0x7a4628, roughness: 0.7 }); pSteel.userData.keep = pWood.userData.keep = true;   // 불판보다 살짝 밝은 주철색, 반사·발광 없이 차분하게. 에셋처럼: 은색 둥근 판 + 은색 목 + 세운 나무 손잡이
+{ const pSteel = new THREE.MeshStandardMaterial({ color: 0x9a97a3, roughness: 0.58, metalness: 0.12 }), pWood = new THREE.MeshStandardMaterial({ color: 0x7a4628, roughness: 0.7 }); pSteel.userData.keep = pWood.userData.keep = true;   // 불판보다 살짝 밝은 주철색, 반사·발광 없이 차분하게. 에셋처럼: 은색 둥근 판 + 은색 목 + 세운 나무 손잡이
   cartPart(new THREE.CylinderGeometry(0.235, 0.25, 0.05, 40), pSteel, 0, 0.025, 0, press);                     // 누르는 둥근 판 (두툼하게)
   cartPart(new THREE.CylinderGeometry(0.045, 0.06, 0.07, 20), pSteel, 0, 0.085, 0, press);                     // 은색 목
   cartPart(new THREE.CylinderGeometry(0.055, 0.068, 0.25, 20), pWood, 0, 0.245, 0, press);                     // 나무 손잡이
@@ -921,7 +921,7 @@ function makeBowl(x, m, spoon, z = -1.3) {
   if (spoon) { const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp); hit.userData = { rest: sp }; }   // 설탕 숟가락 (팥 숟가락처럼 끌어서 넣음)
   return hit;
 }
-const doughHit = makeBowl(0, doughM), sugarHit = makeBowl(-1.4, sugarM, true, -0.72);   // 설탕 통: 누르개와 작업판 사이 빈자리
+const doughHit = makeBowl(0, doughM, false, -1.315), sugarHit = makeBowl(-1.4, sugarM, true, -0.72);   // 설탕 통: 누르개와 작업판 사이 빈자리
 const BOARD = new THREE.Vector3(-0.8, 0.045, -1.3);   // 작업판 윗면
 cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.z, hotKit);
 // ---------- 호떡 만들기: 상태는 데이터(c.state)로 두고, 메시는 상태에 맞춰 모양·색만 바꾼다 ----------
@@ -1031,7 +1031,7 @@ function updateCakes(dt, k) {
     }
     if (menu !== 'fish' && onGrill(c) && c.state !== 'grilling' && c.state !== 'burst') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
     if (c.state === 'burned' && menu !== 'fish' && (c.burnT = (c.burnT || 0) + dt) > 1.6) { removeCake(c); say('숯덩이 호떡은 버렸어요', 1.4); continue; }   // 실패한 호떡은 잠깐 보여준 뒤 자동으로 버림
-    setBake(c.g.userData.top, Math.max(c.d[0], c.d[1] * 0.7)); setBake(c.g.userData.bot, Math.max(c.d[1], c.d[0] * 0.7));   // 윗면도 아랫면 열기로 따라 익어 타 가는 게 보이게
+    setBake(c.g.userData.top, Math.max(c.d[0], c.d[1] * 0.7)); setBake(c.g.userData.bot, Math.max(c.d[1], c.d[0] * 0.7)); c.g.userData.top.material.userData.u.uUnder.value = c.d[1]; c.g.userData.bot.material.userData.u.uUnder.value = c.d[0];   // 윗면도 아랫면 열기로 따라 익어 타 가는 게 보이게
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
     if (c.state === 'grilling' && c.press > 0) { const t = Math.min(1, c.press); sx += (1.2 - sx) * t; sy += (1.15 - sy) * t; }   // 납작해지는 한계: 가로 1.3배, 두께 1.15까지만
@@ -1314,13 +1314,14 @@ const hotSkin = (() => {   // 에셋 시트의 반죽 그림(펼친 반죽 · �
   return t;
 })();
 function hotMat() {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }), u = { uBake: { value: 0 }, uSkin: { value: hotSkin } };
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }), u = { uBake: { value: 0 }, uSkin: { value: hotSkin }, uUnder: { value: 0 } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uBake = u.uBake; sh.uniforms.uSkin = u.uSkin;
+    sh.uniforms.uBake = u.uBake; sh.uniforms.uSkin = u.uSkin; sh.uniforms.uUnder = u.uUnder;
     sh.vertexShader = 'varying vec3 vHP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHP = position;');
     sh.fragmentShader = `varying vec3 vHP;
 uniform float uBake;
+uniform float uUnder;
 uniform sampler2D uSkin;
 vec3 hotTile(float k, vec2 q) { return texture2D(uSkin, vec2((k + q.x) * 0.25, q.y)).rgb; }
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1343,10 +1344,12 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       sk = mix(sk, vec3(0.88, 0.6, 0.3), 0.65 * (1.0 - smoothstep(0.1, 0.5, uBake)));   // 굽기 전 반죽은 따뜻한 누런 크림색
       col = mix(col, sk, 0.85 * (1.0 - smoothstep(1.4, 1.6, uBake)));
       col = mix(col, vec3(0.045, 0.022, 0.01), 0.9 * smoothstep(1.15, 1.6, uBake));   // 탈수록 점점 까맣게
+      float rim = 1.0 - smoothstep(0.35, 0.75, vHP.y / 0.19);   // 아랫면이 타면 위에서 보이는 가장자리에 갈색 → 까만 띠
+      col = mix(col, mix(vec3(0.32, 0.15, 0.05), vec3(0.03, 0.015, 0.008), smoothstep(1.2, 1.55, uUnder)), rim * smoothstep(0.9, 1.3, uUnder));
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(0.95, 0.42, 0.7 * c * smoothstep(0.5, 1.0, uBake));   // 반죽은 무광, 구워지면 기름 윤기   // 구워지면 기름 윤기`);
   };
-  m.customProgramCacheKey = () => 'hotCrust4';
+  m.customProgramCacheKey = () => 'hotCrust6';
   return m;
 }
 doughHit.parent.children[1].material = hotMat();   // 반죽 통 반죽도 작업판 반죽과 같은 재질·조명 (볼록하게 솟은 반죽)
