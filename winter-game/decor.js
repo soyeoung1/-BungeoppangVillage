@@ -214,7 +214,7 @@ export async function buildDecor(v, ctx) {
     }
     // 한 쌍씩 작은 전나무 + 눈더미 (통과 가능한 작은 소품)
     [[-6.4, 30.6, 'tree-snow-a'], [6.6, 30.0, 'tree-snow-c'], [-6.2, 26.9, 'tree-snow-b'], [6.4, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]
-      .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.2, 1.6), sway: 0.02 }); drift(x, z + 0.6, 2.6); });
+      .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.2, 1.6) * 2, sway: 0.02 }); drift(x, z + 0.6, 2.6); });
     prop('present-a-cube', -1.7, 31, { s: 2 }); prop('present-b-round', -2.6, 30.2, { s: 1.8 }); snowballs(2.6, 29.2, 3); snowballs(-2.9, 24.4, 2);
     for (const x of [-3.2, 3.2]) prop('snow-pile', x, 25.0 + (x > 0 ? 0.8 : -0.4), { s: 2.4 });
   }
@@ -295,8 +295,8 @@ export async function buildDecor(v, ctx) {
     const rot = h.phi;
     let [x, z] = toWorld(h, -2.4, h.d / 2 + 1.0); prop(rnd(['present-a-cube', 'present-b-rectangle', 'present-a-round']), x, z, { s: 2.0, rot });
     [x, z] = toWorld(h, 2.55, h.d / 2 + 0.9); prop(rnd(['present-b-cube', 'present-a-rectangle']), x, z, { s: 1.9, rot }); prop('present-b-round', x + 0.85, z + 0.45, { s: 1.5 });
-    [x, z] = toWorld(h, h.w / 2 - 0.3, h.d / 2 + 1.6); prop(rnd(['tree-snow-a', 'tree-snow-c']), x, z, { s: 1.5, sway: 0.02 }); drift(x, z + 0.4, 1.6);
-    [x, z] = toWorld(h, -h.w / 2 + 0.3, h.d / 2 + 1.6); prop(rnd(['tree-snow-b', 'tree-snow-a']), x, z, { s: 1.35, sway: 0.02 }); drift(x, z + 0.4, 1.6);
+    [x, z] = toWorld(h, h.w / 2 - 0.3, h.d / 2 + 1.6); prop(rnd(['tree-snow-a', 'tree-snow-c']), x, z, { s: 3.0, sway: 0.02 }); drift(x, z + 0.4, 1.6);
+    [x, z] = toWorld(h, -h.w / 2 + 0.3, h.d / 2 + 1.6); prop(rnd(['tree-snow-b', 'tree-snow-a']), x, z, { s: 2.7, sway: 0.02 }); drift(x, z + 0.4, 1.6);
     [x, z] = toWorld(h, 0, h.d / 2 + 2.15); prop('floor-stone', x, z, { s: 1.9, rot, fixed: true, y: 0.045, out: false });
     [x, z] = toWorld(h, 0.0, h.d / 2 + 0.14); { const w = prop('wreath-decorated', x, z, { s: 1.25, y: h.base + 2.05, rot, fixed: true, out: false }); }
     [x, z] = toWorld(h, 1.7, h.d / 2 + 1.2); prop(rnd(['candy-cane-red', 'candy-cane-green']), x, z, { s: 2.0, rot: rot + 0.4 });
@@ -319,7 +319,7 @@ export async function buildDecor(v, ctx) {
         if (!ok(x, z)) continue; placed.push([x, z]);
         const k = rng();
         if (k < 0.3) { prop(rnd(['present-a-cube', 'present-b-cube', 'present-a-rectangle']), x, z, { s: 2.0 }); prop(rnd(['present-b-round', 'present-a-round']), x + 0.85, z + 0.3, { s: 1.7 }); snowballs(x, z + 0.8, 2, 0.5); }
-        else if (k < 0.62) { prop(rnd(['tree-snow-a', 'tree-snow-b', 'tree-snow-c']), x, z, { s: R(1.3, 1.9), sway: 0.02 }); drift(x, z + 0.5, 1.8); }
+        else if (k < 0.62) { prop(rnd(['tree-snow-a', 'tree-snow-b', 'tree-snow-c']), x, z, { s: R(1.3, 1.9) * 2, sway: 0.02 }); drift(x, z + 0.5, 1.8); }
         else if (k < 0.8) { for (let j = 0; j < 3; j++) prop(rnd(['candy-cane-red', 'candy-cane-green']), x + j * 0.35, z + R(-0.2, 0.2), { s: R(1.8, 2.3) }); snowballs(x, z + 0.7, 3, 0.6); }
         else { snowballs(x, z, 4 + Math.floor(rng() * 2), 0.9); drift(x + 0.6, z, 2.2); if (rng() < 0.5) prop('snow-pile', x - 0.8, z + 0.5, { s: 2.2 }); }
       }
