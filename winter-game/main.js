@@ -1682,17 +1682,17 @@ for (const id in NPC_QUESTS) {
   document.body.append(d); markers[id] = d;
 }
 const _bp = new THREE.Vector3();
-function project(obj, up, el, show) {
+function project(obj, up, el, show, px = 0) {
   obj.getWorldPosition(_bp); _bp.y += up; _bp.project(camera);
   if (_bp.z > 1) { el.style.display = 'none'; return; }
-  el.style.display = show; el.style.left = (_bp.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = Math.max(70, (-_bp.y * 0.5 + 0.5) * innerHeight) + 'px';
+  el.style.display = show; el.style.left = (_bp.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = Math.max(70, (-_bp.y * 0.5 + 0.5) * innerHeight - px) + 'px';
 }
 const _nb = new THREE.Box3();
 const npcTop = n => n.userData.top ??= (n.getWorldPosition(_bp), _nb.setFromObject(n).max.y - _bp.y);   // NPC 머리 꼭대기 높이 (처음 한 번만 잼)
 function updateBubble() {
   for (const n of NPC_LIST) {
     const id = n.userData.id, el = markers[id];
-    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n) + 0.5, el, 'block'); const src = quests.includes(id) ? 'assets/ui/quest_active.png' : 'assets/ui/quest_open.png'; if (!el.firstChild.src.endsWith(src)) el.firstChild.src = src; } else el.style.display = 'none';   // 받은 주문은 '…' 말풍선
+    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n), el, 'block', 50); const src = quests.includes(id) ? 'assets/ui/quest_active.png' : 'assets/ui/quest_open.png'; if (!el.firstChild.src.endsWith(src)) el.firstChild.src = src; } else el.style.display = 'none';   // 머리 꼭대기에서 화면으로 50px 위, 받은 주문은 '…' 말풍선
   }
 }
 const questBox = $('quest-list');
