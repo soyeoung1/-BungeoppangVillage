@@ -825,7 +825,7 @@ const lidGeoC=lidGeo.clone().translate(-0.39,0,0),lidMat=mat(0x2a292e),lids=[],c
 const fp16=outline.map(p=>new THREE.Vector2(p.x,p.y));
 const frameShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.18,p.y*1.18)));frameShape.holes.push(new THREE.Path(fp16));
 const lidRingShape=new THREE.Shape(fp16.map(p=>new THREE.Vector2(p.x*1.12,p.y*1.12)));lidRingShape.holes.push(new THREE.Path(fp16.map(p=>new THREE.Vector2(p.x*0.98,p.y*0.98))));
-const lidRing=new THREE.ExtrudeGeometry(lidRingShape,{depth:0.03,bevelEnabled:false,curveSegments:16});lidRing.rotateX(-Math.PI/2);   // 뚜껑 테두리 (가운데는 볼록한 붕어빵 껍데기)
+const lidRing=new THREE.ExtrudeGeometry(lidRingShape,{depth:0.018,bevelEnabled:true,bevelThickness:0.008,bevelSize:0.008,bevelSegments:4,curveSegments:24});lidRing.translate(0,0,0.008);lidRing.rotateX(-Math.PI/2);   // 뚜껑 테두리 (가운데는 볼록한 붕어빵 껍데기)
 const frameGeo=new THREE.ExtrudeGeometry(frameShape,{depth:0.02,bevelEnabled:false,curveSegments:16});frameGeo.rotateX(-Math.PI/2);   // 검은 주철 테두리
 const floorGeo=new THREE.ShapeGeometry(new THREE.Shape(fp16));floorGeo.rotateX(-Math.PI/2);                                           // 틀 바닥
 const scaleArc=new THREE.TorusGeometry(0.034,0.0055,4,8,Math.PI);scaleArc.rotateX(-Math.PI/2);
@@ -1215,8 +1215,8 @@ function makeFish() {
 { const dg = buildFishHalf(), P = dg.attributes.position, I = dg.index.array, keep = [];   // 붕어빵 실루엣 밖 격자(네모)는 버림
   for (let k = 0; k < I.length; k += 3) if (P.getY(I[k]) > 0 && P.getY(I[k + 1]) > 0 && P.getY(I[k + 2]) > 0) keep.push(I[k], I[k + 1], I[k + 2]);
   dg.setIndex(keep);
-  const shell = lidMat.clone(); shell.side = THREE.DoubleSide; shell.userData.keep = true;   // 양면: 위는 봉긋, 뚜껑을 열면 안쪽이 붕어빵 모양으로 파여 보임
-  for (const lm of [...lids]) { const d = new THREE.Mesh(dg, shell); d.scale.set(1.02, 1.0, 1.02); d.position.set(0, 0.0, 0.235); d.castShadow = true; d.userData.slot = lm.userData.slot; lm.add(d); lids.push(d); } }
+  const shell = new THREE.MeshStandardMaterial({ color: 0x45424c, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }); shell.userData.keep = true;   // 테두리와 같은 재질, 윤기로 볼록한 양감이 보이게   // 양면: 위는 봉긋, 뚜껑을 열면 안쪽이 붕어빵 모양으로 파여 보임
+  for (const lm of [...lids]) { lm.material = shell; const d = new THREE.Mesh(dg, shell); d.scale.set(1.02, 1.5, 1.02); d.position.set(0, 0.0, 0.235); d.castShadow = true; d.userData.slot = lm.userData.slot; lm.add(d); lids.push(d); } }
 
 // 호떡: 위/아래 반쪽을 따로 익힌다 (top=처음 불판에 닿는 면, d[0] / bot=뒤집은 뒤 닿는 면, d[1])
 const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
