@@ -193,9 +193,6 @@ export async function buildDecor(v, ctx) {
     // 언덕 계단 양옆 등불 + 썰매(언덕 서쪽 아래)
     for (const x of [-1.8, 1.8]) { prop('lantern', x, -16.1, { s: 2.2, fixed: true }); glow(scene, x, 1.0, -16.1, 1.2, 0.38); }
     if (ok(-6.4, -15.6)) { prop('sled-long', -6.4, -15.6, { s: 1.8, rot: 0.4, collide: 0.5 }); prop('present-a-cube', -6.5, -15.5, { s: 1.4, y: 0.5 }); }
-    // 입구 문: 사탕지팡이 한 쌍 + 화환
-    prop('candy-cane-red', -3.6, 31.6, { s: 3.2, fixed: true, rot: 0.3 }); prop('candy-cane-green', 3.6, 31.6, { s: 3.2, fixed: true, rot: -0.3 });
-    prop('wreath', -2.3, 31.2, { s: 1.4, y: 0.9, fixed: true, rot: 0, out: false }); prop('wreath', 2.3, 31.2, { s: 1.4, y: 0.9, fixed: true, rot: 0, out: false });
   }
 
   // ───────── 개울 다리 (0,24) + 스폰(0,29) 첫인상: 양옆 작은 나무·눈더미·등불 ─────────

@@ -196,10 +196,11 @@ int pVar(float k) { float h = pHash(k); return h < 0.4 ? 0 : h < 0.8 ? 1 : 2; }
 `
       + sh.fragmentShader.replace('#include <map_fragment>', `{
         float a = clamp(vMapUv.x / uW, 0.0, 1.0), b = vMapUv.y / uW * 0.95, k = floor(b), f = fract(b), fm = mod(k, 2.0) < 1.0 ? f : 1.0 - f;
-        vec2 gx = dFdx(vec2(a * 450.0 / 1536.0, b * 465.0 / 1024.0)), gy = dFdy(vec2(a * 450.0 / 1536.0, b * 465.0 / 1024.0));
+        vec2 gx = dFdx(vec2(a * 342.0 / 1536.0, b * 465.0 / 1024.0)), gy = dFdy(vec2(a * 342.0 / 1536.0, b * 465.0 / 1024.0));
         int v0 = pVar(k), v1 = pVar(f > 0.5 ? k + 1.0 : k - 1.0);
-        vec2 t0 = vec2((38.0 + float(v0) * 505.5 + a * 450.0) / 1536.0, 1.0 - (30.0 + fm * 465.0) / 1024.0);
-        vec2 t1 = vec2((38.0 + float(v1) * 505.5 + a * 450.0) / 1536.0, t0.y);
+        float ax = 0.12 + a * 0.76;   // 칸 가장자리 눈 띠를 덜 써서 돌바닥 면이 넓게 (눈은 길 바깥쪽으로)
+        vec2 t0 = vec2((38.0 + float(v0) * 505.5 + ax * 450.0) / 1536.0, 1.0 - (30.0 + fm * 465.0) / 1024.0);
+        vec2 t1 = vec2((38.0 + float(v1) * 505.5 + ax * 450.0) / 1536.0, t0.y);
         float w = 0.5 * smoothstep(0.7, 1.0, abs(f - 0.5) * 2.0);   // 구간 경계에서 이웃 칸과 반씩 섞임
         diffuseColor *= mix(textureGrad(map, t0, gx, gy), textureGrad(map, t1, gx, gy), w);
       }`);
@@ -279,12 +280,12 @@ function ribbonGeo(sm, wd, tile = 2.6) {
 const pathEdgeOf = (fade = 0.2) => {
   const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), img = x.createImageData(W, H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const v = j / H * Math.PI * 2, u = Math.abs((i + 0.5) / W * 2 - 1), e = 0.8 + 0.05 * Math.sin(v * 2 + (i < W / 2 ? 0 : 2));
+    const v = j / H * Math.PI * 2, u = Math.abs((i + 0.5) / W * 2 - 1), e = 0.93 + 0.04 * Math.sin(v * 2 + (i < W / 2 ? 0 : 2));
     const a = Math.min(1, Math.max(0, (e - u) / fade)), k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = a * 255; img.data[k + 3] = 255;
   }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t;
 };
-const pathEdge = pathEdgeOf(0.22);   // 텍스처 가장자리 눈이 바깥 눈밭으로 부드럽게 이어지게
+const pathEdge = pathEdgeOf(0.12);   // 텍스처 가장자리 눈이 바깥 눈밭으로 부드럽게 이어지게
 const pathMats = {};                                       // 폭별로 재질 1개씩만 (같은 폭의 길은 재질 공유)
 function pathRibbon(pts, wd = 1.8) {
   const sm = catmull(pts, 12); PATHS.push({ pts: sm, wd }); sm.forEach(p => ROADPTS.push(p));
@@ -2202,7 +2203,7 @@ $('c-yes').onclick = giveUp; $('c-no').onclick = () => { confirmEl.hidden = true
 const resetEl = $('reset');
 function openReset() { if (ui) return; ui = 'reset'; veil.hidden = false; detailEl.hidden = confirmEl.hidden = true; resetEl.hidden = false; for (const k in keys) keys[k] = false; }
 function closeReset() { resetEl.hidden = veil.hidden = true; ui = null; }
-$('r-yes').onclick = () => { saveReady = false; resetSave(); try { sessionStorage.removeItem('started'); } catch (e) { } location.reload(); };
+$('r-yes').onclick = () => { saveReady = false; resetSave(); try { localStorage.removeItem('bungeo-started'); } catch (e) { } location.reload(); };
 $('r-no').onclick = closeReset;
 veil.addEventListener('mousedown', e => { if (e.target === veil && confirmEl.hidden) closeDetail(); });
 
@@ -2560,6 +2561,6 @@ function tick() {
 }
 tick();
 ui = 'title';   // 처음엔 타이틀 화면: '게임 시작'을 눌러야 움직이고 안내가 뜬다
-const startGame = () => { $('title').hidden = true; ui = null; try { sessionStorage.setItem('started', '1'); } catch (e) { } if (phase !== 'COOKING_TUTORIAL') say('E를 눌러 NPC에게 말을 걸어보자', 5); };   // 튜토리얼 중엔 위 민수 안내창만
+const startGame = () => { $('title').hidden = true; ui = null; try { localStorage.setItem('bungeo-started', '1'); } catch (e) { } if (phase !== 'COOKING_TUTORIAL') say('E를 눌러 NPC에게 말을 걸어보자', 5); };   // 튜토리얼 중엔 위 민수 안내창만
 $('ti-start').onclick = () => { sfx.click(); startGame(); };
-try { if (sessionStorage.getItem('started')) startGame(); } catch (e) { }   // 한 번 시작한 뒤 새로고침하면 타이틀 건너뜀 (Esc 초기화하면 다시 나옴)
+try { if (localStorage.getItem('bungeo-started')) startGame(); } catch (e) { }   // 타이틀은 완전 초기화(Esc) 뒤 첫 시작에만. 새로고침·창을 다시 열어도 바로 게임
