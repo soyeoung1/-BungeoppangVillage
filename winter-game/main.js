@@ -1887,6 +1887,7 @@ function openDetail(id) {
   $('d-have').textContent = progText(q); $('d-state').textContent = ok ? '전달 가능' : '제작 중';
   $('d-title').textContent = q.name.split(' ').pop() + '의 부탁'; $('d-pay').textContent = q.reward.toLocaleString('ko-KR') + '원';
   veil.hidden = detailEl.hidden = false; confirmEl.hidden = true;
+  const ln = $('d-line'); ln.style.fontSize = ''; for (let k = 0; k < 8 && ln.scrollHeight > ln.clientHeight + 1; k++) ln.style.fontSize = parseFloat(getComputedStyle(ln).fontSize) * 0.92 + 'px';   // 긴 대사는 잘리지 않게 글자를 조금씩 줄임
 }
 function closeDetail() { veil.hidden = true; detailEl.hidden = confirmEl.hidden = resetEl.hidden = true; ui = null; detailId = null; }   // 바깥 클릭으로 초기화 창을 닫을 때도
 function giveUp() {   // 포기: 목록에서 제거 → NPC 머리 위 !가 바로 다시 뜸. 만든 붕어빵·돈은 그대로, 보상 없음
