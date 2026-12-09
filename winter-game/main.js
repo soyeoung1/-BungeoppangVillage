@@ -2497,4 +2497,4 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
-say('WASD로 다리를 건너 마을로 들어가 보세요', 5);
+say('WASD로 앞으로 이동해 울고 있는 양에게 가 보자', 5);
