@@ -58,10 +58,11 @@ canvas{display:block}
 .d-rows{left:calc(81.3*var(--u));top:calc(379.2*var(--u));width:calc(537*var(--u))}
 .d-row{display:flex;justify-content:space-between;align-items:center;height:calc(52*var(--u));background:url(assets/ui/divider.png) bottom center/100% calc(7*var(--u)) no-repeat;font-size:calc(30*var(--u))}
 #d-giveup{left:calc(249.3*var(--u));top:calc(555.2*var(--u));width:calc(194*var(--u));height:calc(76*var(--u));white-space:nowrap;border:0;background:url(assets/ui/button_red.png) center/100% 100% no-repeat;color:#fff7e0;font:700 calc(30*var(--u)) var(--serif);text-shadow:0 1px 2px #5a1a14;cursor:inherit}
-#confirm{width:min(330px,92vw);text-align:center;padding:30px 36px 34px;border-style:solid;border-width:34px 40px 36px;border-image:url(assets/ui/panel_horizontal_plain.png) 82 115 fill/34px 40px 36px stretch}
-#confirm p{margin:6px 0 12px;font:700 15px var(--serif)}#confirm div{display:flex;gap:10px;justify-content:center}
-button.btn,#c-yes,#c-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110px;aspect-ratio:220/102;background:center/100% 100% no-repeat;cursor:inherit}
-#c-yes{background-image:url(assets/ui/button_red.png);color:#fff7e0}#c-no,#t-b{background-image:url(assets/ui/button_cream.png);color:#684026}#t-a{background-image:url(assets/ui/button_green.png);color:#fff7e0}
+#confirm,#reset{width:min(330px,92vw);text-align:center;padding:30px 36px 34px;border-style:solid;border-width:34px 40px 36px;border-image:url(assets/ui/panel_horizontal_plain.png) 82 115 fill/34px 40px 36px stretch}
+#confirm p,#reset p{margin:6px 0 12px;font:700 15px var(--serif)}#confirm div,#reset div{display:flex;gap:10px;justify-content:center}
+#reset{font-family:"NPS","Malgun Gothic",sans-serif}
+button.btn,#c-yes,#c-no,#r-yes,#r-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110px;aspect-ratio:220/102;background:center/100% 100% no-repeat;cursor:inherit}
+#c-yes,#r-yes{background-image:url(assets/ui/button_red.png);color:#fff7e0}#c-no,#r-no,#t-b{background-image:url(assets/ui/button_cream.png);color:#684026}#t-a{background-image:url(assets/ui/button_green.png);color:#fff7e0}
 #talk{position:fixed;left:0;right:0;bottom:calc(27.7*var(--u));z-index:30;display:flex;justify-content:center;pointer-events:none}
 .t-box{position:relative;pointer-events:auto;width:calc(1458.3*var(--u));height:calc(293.4*var(--u));color:#684026;background:url(assets/ui/dialogue_panel_v2.webp) calc(-1.5*var(--u)) calc(-78.9*var(--u))/calc(1457.9*var(--u)) calc(480.1*var(--u)) no-repeat}
 #t-name{position:absolute;left:calc(157.7*var(--u));top:calc(-57.3*var(--u));display:grid;place-items:center;width:calc(334.6*var(--u));height:calc(127*var(--u));padding-top:calc(24*var(--u));background:url(assets/ui/name_tag.png) center/100% 100% no-repeat;color:#fff2d4;font:700 calc(40*var(--u)) var(--serif)}
@@ -118,6 +119,7 @@ button.btn,#c-yes,#c-no,#t-a,#t-b{font:700 15px var(--serif);border:0;width:110p
     <button id="d-giveup">퀘스트 포기</button>
   </section>
   <section id="confirm" class="pop" hidden><p>정말 이 퀘스트를 포기하시겠습니까?</p><div><button id="c-yes">확인</button><button id="c-no">취소</button></div></section>
+  <section id="reset" class="pop" hidden><p>처음부터 다시 시작할까요?</p><div><button id="r-yes">네</button><button id="r-no">아니요</button></div></section>
 </div>
 <div id="talk" hidden><div class="t-box"><span id="t-name"></span><img id="t-img" alt=""><p id="t-line"></p><div class="t-btns"><button id="t-a"></button><button id="t-b"></button></div></div></div>
 <div id="shop" hidden><div id="shop-stage">

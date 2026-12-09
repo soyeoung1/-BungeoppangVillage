@@ -1609,13 +1609,9 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k] = true;
   sfx.init();
   if (k === 'm') { say(sfx.toggleMute() ? '소리 끔 (M)' : '소리 켬 (M)', 1.2); return; }
-  if (e.key === 'F9') {   // 시연용: 저장을 지우고 처음 상태로 다시 시작 (학생이 바뀔 때)
-    e.preventDefault(); keys[k] = false;
-    if (confirm('처음부터 다시 할까요?\n돈·레시피·진행 상황이 모두 초기화돼요.')) { saveReady = false; resetSave(); location.reload(); }
-    return;
-  }
-  if (ui) { if (k === 'escape') { if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
+  if (ui) { if (k === 'escape') { if (ui === 'reset') closeReset(); else if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
   if (mode === 'third' && k === 'e') interact();
+  if (mode === 'third' && k === 'escape') openReset();   // 기본 화면에서 Esc: 처음부터 다시 시작할지 묻기 (시연용 초기화)
   if (mode === 'first') {
     if (k === 'escape') exitFirst();
     if (k === 'tab') { e.preventDefault(); menuBtn.onclick(); }
@@ -1721,7 +1717,7 @@ function openDetail(id) {
   $('d-title').textContent = q.name.split(' ').pop() + '의 부탁'; $('d-pay').textContent = q.reward.toLocaleString('ko-KR') + '원';
   veil.hidden = detailEl.hidden = false; confirmEl.hidden = true;
 }
-function closeDetail() { veil.hidden = true; detailEl.hidden = confirmEl.hidden = true; ui = null; detailId = null; }
+function closeDetail() { veil.hidden = true; detailEl.hidden = confirmEl.hidden = resetEl.hidden = true; ui = null; detailId = null; }   // 바깥 클릭으로 초기화 창을 닫을 때도
 function giveUp() {   // 포기: 목록에서 제거 → NPC 머리 위 !가 바로 다시 뜸. 만든 붕어빵·돈은 그대로, 보상 없음
   const i = quests.indexOf(detailId); if (i < 0) return;
   quests.splice(i, 1); delete questCool[detailId]; delete NPC_QUESTS[detailId].flavor; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
@@ -1797,6 +1793,12 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
 function endTalk() { talk = null; ui = null; player.visible = true; talkEl.hidden = true; }
 $('d-close').onclick = closeDetail; $('d-giveup').onclick = () => { confirmEl.hidden = false; };
 $('c-yes').onclick = giveUp; $('c-no').onclick = () => { confirmEl.hidden = true; };
+// 처음부터 다시 시작: 저장을 지우고 새로고침 (돈·레시피·진행 상황 모두 기본값)
+const resetEl = $('reset');
+function openReset() { if (ui) return; ui = 'reset'; veil.hidden = false; detailEl.hidden = confirmEl.hidden = true; resetEl.hidden = false; for (const k in keys) keys[k] = false; }
+function closeReset() { resetEl.hidden = veil.hidden = true; ui = null; }
+$('r-yes').onclick = () => { saveReady = false; resetSave(); location.reload(); };
+$('r-no').onclick = closeReset;
 veil.addEventListener('mousedown', e => { if (e.target === veil && confirmEl.hidden) closeDetail(); });
 
 // ---------- 레시피북 상점 팝업 (이미지는 assets/ui 그대로, 패널·버튼은 CSS border-image 9-slice) ----------
