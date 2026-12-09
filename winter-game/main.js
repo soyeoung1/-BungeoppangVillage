@@ -2084,7 +2084,7 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
   if (id === 'kid') {   // 민수: 진행 단계마다 다른 이야기
     if (phase === 'PROLOGUE') talkPages(PROLOGUE, (A, B) => { A.textContent = '같이 가자'; A.disabled = false; A.onclick = () => { endTalk(); startFollow(); }; B.textContent = '다음에'; B.onclick = endTalk; });
     else if (phase === 'FOLLOW_MINSU') only(FOLLOW_CHAT[chatI++ % FOLLOW_CHAT.length]);
-    else if (phase === 'COOKING_TUTORIAL' && kidArrive) { kidArrive = false; talkPages(ARRIVE, last('알겠어', () => say('포차 앞에서 E를 눌러 안으로 들어가요', 4))); }
+    else if (phase === 'COOKING_TUTORIAL' && kidArrive) { kidArrive = false; talkPages(ARRIVE, last('알겠어', null)); }
     else if (phase === 'COOKING_TUTORIAL' && tutStep >= TUT_DONE) talkPages(st.thanks, last('천만에', finishTutorial));
     else if (phase === 'COOKING_TUTORIAL') only('포차 앞에서 E를 누르면 안으로 들어가요. 들어가면 제가 하나씩 알려 줄게요!');
     else if (phase === 'ENDING') talkPages(ENDING, last('같이 보자', startEnding));
