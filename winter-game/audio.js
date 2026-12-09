@@ -37,17 +37,31 @@ function noiseBurst(dur, vol, hpf = 800) {
   s.connect(f); f.connect(g); g.connect(master); s.start();
 }
 
-// 오르골 크리스마스 캐롤 배경음 (저작권 만료 곡: Jingle Bells, We Wish You a Merry Christmas)
-const NOTE = { G4: 392, A4: 440, B4: 494, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047 };
+// 피아노 크리스마스 캐롤 배경음 (저작권 만료 곡만: Jingle Bells, We Wish You a Merry Christmas, Silent Night, Deck the Halls)
+const NOTE = { C4: 262, D4: 294, E4: 330, F4: 349, G4: 392, A4: 440, B4: 494, C5: 523, D5: 587, E5: 659, F5: 698, Fs5: 740, G5: 784, A5: 880, B5: 988, C6: 1047 };
 const ROOT = { C: 131, D: 147, F: 175, G: 196 };
 const SONGS = [
-  { beat: 0.3, bpb: 4, pickup: 0, bass: 'C C C C F C D G C C C C F C G C',
-    mel: 'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 ' +
+  { beat: 0.33, bpb: 4, pickup: 0, bass: 'C C C F F G G C C C C F F G G G C C C C F C D G C C C C F C G C',
+    mel: 'G4:1 E5:1 D5:1 C5:1 G4:3 G4:.5 G4:.5 G4:1 E5:1 D5:1 C5:1 A4:4 A4:1 F5:1 E5:1 D5:1 B4:4 G5:1 G5:1 F5:1 D5:1 E5:4 ' +
+         'G4:1 E5:1 D5:1 C5:1 G4:4 G4:1 E5:1 D5:1 C5:1 A4:3 A4:1 A4:1 F5:1 E5:1 D5:1 G5:1 G5:1 G5:1 G5:1 A5:1 G5:1 F5:1 D5:1 C5:2 G5:2 ' +
+         'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 ' +
          'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4' },
   { beat: 0.36, bpb: 3, pickup: 1, bass: 'C F D G C F G C',
     mel: 'G4:1 C5:1 C5:.5 D5:.5 C5:.5 B4:.5 A4:1 A4:1 A4:1 D5:1 D5:.5 E5:.5 D5:.5 C5:.5 B4:1 G4:1 G4:1 ' +
          'E5:1 E5:.5 F5:.5 E5:.5 D5:.5 C5:1 A4:1 G4:.5 G4:.5 A4:1 D5:1 B4:1 C5:3' },
+  { beat: 0.24, bpb: 6, pickup: 0, bass: 'C C G C F C F C G C C C',
+    mel: 'G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 ' +
+         'A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 ' +
+         'D5:2 D5:1 F5:1.5 D5:.5 B4:1 C5:3 E5:3 C5:1.5 G4:.5 E4:1 G4:1.5 F4:.5 D4:1 C4:6' },
+  { beat: 0.3, bpb: 4, pickup: 0, bass: 'C C G C C C G C G C G G C C G C',
+    mel: 'G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2 ' +
+         'G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2 ' +
+         'D5:1.5 E5:.5 F5:1 D5:1 E5:1.5 F5:.5 G5:1 D5:1 E5:.5 Fs5:.5 G5:1 A5:.5 B5:.5 C6:1 B5:1 A5:1 G5:2 ' +
+         'G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 A5:.5 A5:.5 A5:.5 A5:.5 G5:1.5 F5:.5 E5:1 D5:1 C5:2' },
 ];
+{ const w = SONGS[1]; w.mel = w.mel.replace(/C5:3$/, 'C5:2 ') + w.mel; w.bass += ' ' + w.bass; } // 짧은 곡은 두 번
+// 피아노 느낌: 삼각파 + 한 옥타브 위 사인파, 빠르게 울리고 천천히 사라짐
+const piano = (f, dur, vol, delay) => { tone(f, dur, 'triangle', vol, delay); tone(f * 2, dur * 0.6, 'sine', vol * 0.35, delay); };
 let musicOn = false;
 function startMusic() {
   if (musicOn) return; musicOn = true;
@@ -55,8 +69,8 @@ function startMusic() {
   const play = () => {
     const s = SONGS[si++ % SONGS.length], t0 = next;
     let t = t0;
-    for (const n of s.mel.split(' ')) { const [k, b] = n.split(':'); if (!muted) tone(NOTE[k], Math.max(0.5, b * s.beat * 1.6), 'sine', 0.05, t - ctx.currentTime); t += b * s.beat; }
-    s.bass.split(' ').forEach((r, i) => { if (!muted) tone(ROOT[r] * 2, s.bpb * s.beat * 1.2, 'triangle', 0.045, t0 + (s.pickup + i * s.bpb) * s.beat - ctx.currentTime); });
+    for (const n of s.mel.split(' ')) { const [k, b] = n.split(':'); if (!muted) piano(NOTE[k], Math.max(0.6, b * s.beat * 1.8), 0.05, t - ctx.currentTime); t += b * s.beat; }
+    s.bass.split(' ').forEach((r, i) => { if (!muted) piano(ROOT[r] * 2, s.bpb * s.beat * 1.2, 0.04, t0 + (s.pickup + i * s.bpb) * s.beat - ctx.currentTime); });
     next = t + s.beat * 4;
     setTimeout(play, (next - ctx.currentTime - 1) * 1000);
   };
