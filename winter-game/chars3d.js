@@ -37,7 +37,8 @@ export async function loadChars({ THREE, toonGrad }) {
   const clayMat = (src, o = {}) => {
     const key = o.key || src;
     if (!CLAYM.has(key)) {
-      const m = new THREE.MeshStandardMaterial({ color: o.color ?? src.color.clone(), map: o.map === undefined ? src.map : o.map, roughness: 0.85, metalness: 0 });
+      const m = new THREE.MeshStandardMaterial({ map: o.map === undefined ? src.map : o.map, roughness: 0.85, metalness: 0 });
+      m.color = o.color ?? src.color;   // 원래 재질과 색을 공유 (게임 중 바뀌는 색도 그대로 반영)
       const U = { uBaseY: o.base || { value: 0 }, uH: o.h || { value: 3 } };
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, CU, U);

@@ -847,7 +847,17 @@ cartPart(new THREE.BoxGeometry(0.1, 0.035, 0.07), kDark, 0, 0.545, 0, pitcher); 
 const spoutTip = new THREE.Object3D(); spoutTip.position.set(0.5, 0.38, 0); pitcher.add(spoutTip);
 const pitcherHit = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.7), hitMat); pitcherHit.position.set(0.1, 0.3, 0); pitcher.add(pitcherHit);
 // 팥 통 + 숟가락: 통을 누른 채 드래그하면 숟가락이 팥을 퍼서 따라온다
-const steelM = steel, pasteM = mat(0x7a1f2b);
+// 알갱이 재질(팥소·설탕): 바탕색 위에 작은 알갱이 점을 찍은 텍스처 + 울퉁불퉁한 표면. 점토 재질로 바꾸지 않음(keep)
+function grainMat(base, specks, n, rough) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < n; i++) { x.fillStyle = specks[i % specks.length]; x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 0.8 + Math.random() * 2.2, 0, Math.PI * 2); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: rough, metalness: 0 }); m.userData.keep = true; return m;
+}
+const lumpy = (g, amt, f = 9) => { const p = g.attributes.position, v = new THREE.Vector3();   // 위치 기반 잡음이라 이음새가 벌어지지 않음
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + amt * (Math.sin(v.x * f * 7.1 + v.z * f * 3.3) * Math.cos(v.z * f * 6.7 - v.y * f * 4.1) + 0.5 * Math.sin((v.x + v.z) * f * 13.7)); if (v.y > 1e-4) v.y *= k; v.x *= 1 + (k - 1) * 0.4; v.z *= 1 + (k - 1) * 0.4; p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g; };
+const steelM = steel, pasteM = grainMat('#5c1a1e', ['#7d2a26', '#43101a', '#8e3a2e', '#2e0a10'], 900, 0.32);   // 촉촉한 팥소 (알갱이 + 윤기)
 function makeSpoon(withPaste, pm = pasteM) {
   const g = new THREE.Group();
   cartPart(new THREE.CylinderGeometry(0.014, 0.014, 0.42, 8), steelM, 0, 0, -0.23, g).rotation.x = Math.PI / 2;
@@ -857,7 +867,7 @@ function makeSpoon(withPaste, pm = pasteM) {
 }
 const beanBowl = new THREE.Group(); beanBowl.position.set(0, 0, -1.3); beanBowl.scale.setScalar(0.8); fishKit.add(beanBowl);   // 소스통 크기 80%
 cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, beanBowl);
-const mound = cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
+const mound = cartPart(lumpy(new THREE.SphereGeometry(0.29, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0.12), pasteM, 0, 0.14, 0, beanBowl); mound.scale.y = 0.4;
 const restSpoon = makeSpoon(false); restSpoon.position.set(0.1, 0.22, 0.02); restSpoon.rotation.set(0, 0.5, 0.12); beanBowl.add(restSpoon);
 const spoonPasteM = mat(0x7a1f2b), activeSpoon = makeSpoon(true, spoonPasteM); activeSpoon.visible = false; fishKit.add(activeSpoon);
 const trayHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); trayHit.position.set(0, 0.14, 0); beanBowl.add(trayHit);
@@ -883,13 +893,16 @@ cartPart(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 10), kDark, 0, 0.19, 0, 
 cartPart(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 14), woodM, 0, 0.38, 0, press).rotation.z = Math.PI / 2;  // 나무 손잡이
 const pressHit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), hitMat); pressHit.position.set(0, 0.25, 0); press.add(pressHit);
 // 반죽 통(가운데) · 설탕 통(왼쪽) · 작업판(오른쪽): 반죽 통을 끌면 반죽 덩어리가 따라온다
-function makeBowl(x, col) {
+const sugarM = grainMat('#a8672c', ['#d89a52', '#7a4116', '#f2d3a0', '#c07b38', '#5e300e'], 1400, 0.55);   // 흑설탕 알갱이
+function makeBowl(x, m, spoon) {
   const g = new THREE.Group(); g.position.set(x, 0, -1.3); g.scale.setScalar(0.8); hotKit.add(g);   // 소스통 크기 80%
   cartPart(new THREE.CylinderGeometry(0.31, 0.28, 0.16, 28), steel, 0, 0.08, 0, g);
-  cartPart(new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(col), 0, 0.14, 0, g).scale.y = 0.4;
-  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); g.add(hit); return hit;
+  cartPart(spoon ? lumpy(new THREE.SphereGeometry(0.29, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0.05, 6) : new THREE.SphereGeometry(0.29, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0.14, 0, g).scale.y = 0.4;
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), hitMat); hit.position.set(0, 0.14, 0); g.add(hit);
+  if (spoon) { const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp); hit.userData = { rest: sp }; }   // 설탕 숟가락 (팥 숟가락처럼 끌어서 넣음)
+  return hit;
 }
-const doughHit = makeBowl(0, 0xf1dca0), sugarHit = makeBowl(0.72, 0x8a4b1c);
+const doughHit = makeBowl(0, mat(0xf1dca0)), sugarHit = makeBowl(0.72, sugarM, true);
 const BOARD = new THREE.Vector3(-0.8, 0.045, -1.3);   // 작업판 윗면
 cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.z, hotKit);
 // ---------- 호떡 만들기: 상태는 데이터(c.state)로 두고, 메시는 상태에 맞춰 모양·색만 바꾼다 ----------
@@ -900,10 +913,10 @@ const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned'], onGrill = 
 const GREEN = { bake: [0.8, 1.25], press: [0.55, 0.85] };   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
 const cakes = []; let dragCake = null, pressOn = null, pressDrag = false;
-const sugarM = mat(0x8a4b1c), ringGeo = new THREE.RingGeometry(0.3, 0.345, 40); ringGeo.rotateX(-Math.PI / 2);
+const sugarPile = lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18), ringGeo = new THREE.RingGeometry(0.3, 0.345, 40);   // 반죽 위 소복한 설탕 더미 ringGeo.rotateX(-Math.PI / 2);
 function setCake(c, st) { c.state = st; c.pop = 1; c.sugar.visible = st === 'dough_filled'; }
 function newCake() {
-  const g = makeHotteok(), sugar = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), sugarM); sugar.scale.y = 0.5; sugar.visible = false; g.add(sugar);
+  const g = makeHotteok(), sugar = new THREE.Mesh(sugarPile, sugarM); sugar.scale.y = 0.6; sugar.visible = false; g.add(sugar);
   g.traverse(o => { o.userData.noOutline = true; });
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false })); ring.visible = false; ring.userData.noOutline = true; turn.add(ring);
   const c = { state: 'dough_raw', g, hit: g, sugar, ring, d: [0, 0], side: 0, press: 0, pop: 0, flipT: 1, sugarT: 0, back: false, sx: 0.5, sy: 1 };
@@ -921,11 +934,16 @@ function addSugar() {     // 2) 작업판의 펴진 반죽에만 설탕
   else if (c.state !== 'dough_flat') say(c.state === 'dough_filled' ? '설탕은 넣었어요. 반죽을 클릭해 닫아요' : '닫힌 반죽을 철판으로 끌어요', 1.6);
   else { setCake(c, 'dough_filled'); c.sugarT = 1; sfx.bean(); say('반죽을 클릭해 동그랗게 닫아요', 1.6); }
 }
+function dropSugar() {   // 설탕 숟가락을 작업판 반죽 위에서 놓으면 설탕이 들어간다
+  spoonDrag = false; activeSpoon.visible = false; sugarHit.userData.rest.visible = true;
+  mold.worldToLocal(activeSpoon.getWorldPosition(tmpV));
+  if (Math.hypot(tmpV.x - BOARD.x, tmpV.z - BOARD.z) < 0.4) addSugar(); else say('설탕 숟가락을 작업판의 반죽 위에서 놓아요', 1.5);
+}
 function dropCake(c) {
   dragCake = null; { const p = cursorOnPlane(0.35); if (p) { c.g.parent.worldToLocal(tmpV.copy(p)); c.g.position.x = tmpV.x; c.g.position.z = tmpV.z; c.g.updateMatrixWorld(true); } }   // 놓은 순간의 마우스 위치로
   if (c.state === 'dough_raw') {   // 작업판이면 퍼지고, 아니면 통으로 돌아간다
     mold.worldToLocal(c.g.getWorldPosition(tmpV));
-    if (Math.hypot(tmpV.x - BOARD.x, tmpV.z - BOARD.z) < 0.45) { c.g.position.set(BOARD.x, c.g.position.y, BOARD.z); setCake(c, 'dough_flat'); sfx.bean(); say('설탕 통을 클릭해 설탕을 넣어요', 1.6); }
+    if (Math.hypot(tmpV.x - BOARD.x, tmpV.z - BOARD.z) < 0.45) { c.g.position.set(BOARD.x, c.g.position.y, BOARD.z); setCake(c, 'dough_flat'); sfx.bean(); say('설탕 숟가락을 끌어 반죽 위에 놓아요', 1.6); }
     else { c.back = true; say('반죽은 작업판(나무판)에 놓아요', 1.5); }
   } else if (c.state === 'dough_closed') {   // 4) 철판 빈자리면 굽기 시작
     turn.worldToLocal(c.g.getWorldPosition(tmpV));
@@ -942,7 +960,7 @@ function releasePress() {   // 5) 누르개를 뗀 순간의 누름 정도로 �
 }
 function clickCake(c) {
   const st = c.state;
-  if (st === 'dough_flat') say('설탕이 없으면 닫을 수 없어요. 설탕 통을 클릭해요', 1.6);
+  if (st === 'dough_flat') say('설탕이 없으면 닫을 수 없어요. 설탕 숟가락을 끌어 와요', 1.6);
   else if (st === 'dough_filled') { setCake(c, 'dough_closed'); sfx.flip(); say('닫힌 반죽을 철판으로 끌어 올려요', 1.6); }   // 3) 설탕이 있어야 닫힌다
   else if (st === 'dough_closed') say('닫힌 반죽을 철판으로 끌어 올려요', 1.4);
   else if (st === 'grilling') say('누르개로 먼저 꾹 눌러요', 1.4);
@@ -1005,7 +1023,7 @@ function hotMouseDown(e) {   // 호떡 모드 클릭: 호떡 · 누르개 · 반
   down = { hot: true, kind: hoverSlot ? 'cake' : t ? (t.object === pressHit ? 'press' : t.object === doughHit ? 'dough' : 'sugar') : 'plate', x: e.clientX, y: e.clientY, moved: false, slot: hoverSlot };
   if (down.kind === 'press') pressDrag = true;
   if (down.kind === 'dough') startDough();
-  if (down.kind === 'sugar') addSugar();
+  if (down.kind === 'sugar') { const pm = activeSpoon.children[2]; activeSpoon.userData.m0 ??= pm.material; pm.material = sugarM; spoonDrag = true; activeSpoon.visible = true; sugarHit.userData.rest.visible = false; }   // 설탕 숟가락을 끌어 반죽 위에서 놓음
   return true;
 }
 
@@ -1164,10 +1182,14 @@ function makeFish() {
 // 호떡: 위/아래 반쪽을 따로 익힌다 (top=처음 불판에 닿는 면, d[0] / bot=뒤집은 뒤 닿는 면, d[1])
 const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 const hotDough = new THREE.CylinderGeometry(0.17, 0.17, 0.032, 24); hotDough.translate(0, 0.016, 0);
-function makeHotteok() {
+function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (호떡마다 다르게)
   const g = new THREE.Group(), m = () => new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 });
-  const a = new THREE.Mesh(hotGeo, m()), b = new THREE.Mesh(hotGeo, m());
-  a.scale.y = b.scale.y = 0.22; a.rotation.x = Math.PI; a.castShadow = b.castShadow = true; g.add(a, b);
+  const geo = hotGeo.clone(), p = geo.attributes.position, A = [0.07, 0.05, 0.035, 0.02].map(v => v * (0.6 + Math.random() * 0.8));
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), th = Math.atan2(z, x), r = 1 + A[0] * Math.cos(2 * th) + A[1] * Math.cos(3 * th) + A[2] * Math.cos(5 * th) + A[3] * Math.cos(7 * th); p.setX(i, x * r); p.setZ(i, z * r); }   // cos만 써서 z 대칭 → 뒤집은 아래쪽과 테두리가 딱 맞음
+  geo.computeVertexNormals();
+  const inner = new THREE.Group(); inner.rotation.y = Math.random() * Math.PI * 2; g.add(inner);
+  const a = new THREE.Mesh(geo, m()), b = new THREE.Mesh(geo, m());
+  a.scale.y = b.scale.y = 0.22; a.rotation.x = Math.PI; a.castShadow = b.castShadow = true; inner.add(a, b);
   g.userData = { top: a, bot: b, tail: b, tail2: a };
   return g;
 }
@@ -1300,7 +1322,7 @@ addOutlines(scene);
   scene.traverse(o => { if (o.isMesh && o.material?.name === 'light') lamps.push(bb.setFromObject(o).getCenter(new THREE.Vector3())); });   // banner_lamp 등불 위치
   CH.setLamps(lamps);
   const WOOD = new THREE.Color(0xc8956a), soft = new Map(), roundGeo = g => { if (!soft.has(g)) { const c = g.clone(); for (const k of ['normal', 'uv']) if (c.attributes[k]) c.deleteAttribute(k); const m = mergeVertices(c, 1e-3); m.computeVertexNormals(); soft.set(g, m); } return soft.get(g); };
-  const ok = m => m && (m.isMeshToonMaterial || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) && !m.transparent && !m.alphaMap && !m.vertexColors
+  const ok = m => m && !m.userData.keep && (m.isMeshToonMaterial || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) && !m.transparent && !m.alphaMap && !m.vertexColors
     && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !(m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) && m.name !== 'light';
   const kind = o => {
     const n = o.name || '', m = o.material, mm = Array.isArray(m) ? m[0] : m;
@@ -1579,14 +1601,14 @@ renderer.domElement.addEventListener('mousedown', e => {
   const t = ray.intersectObjects([pitcherHit, trayHit, ...SAUCE_HITS], false)[0];
   down = { kind: t ? (t.object === pitcherHit ? 'kettle' : 'spoon') : 'plate', x: e.clientX, y: e.clientY, moved: false, slot: hoverSlot };
   if (down.kind === 'kettle') kettleDrag = true;
-  if (down.kind === 'spoon') { spoonFrom = t.object.userData; spoonPasteM.color.setHex(SAUCE_COLOR[spoonFrom.flavor]); spoonDrag = true; activeSpoon.visible = true; spoonFrom.rest.visible = false; }
+  if (down.kind === 'spoon') { spoonFrom = t.object.userData; spoonPasteM.color.setHex(SAUCE_COLOR[spoonFrom.flavor]); { const pm = activeSpoon.children[2]; activeSpoon.userData.m0 ??= pm.material; pm.material = spoonFrom.flavor === 'red' ? pasteM : activeSpoon.userData.m0; } spoonDrag = true; activeSpoon.visible = true; spoonFrom.rest.visible = false; }
 });
 addEventListener('mouseup', e => {
   dragging = false;
   if (!down) return;
   const d = down; down = null;
   mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
-  if (d.hot) { if (d.kind === 'press') releasePress(); else if (dragCake) dropCake(dragCake); else if (d.kind === 'cake' && !d.moved) clickCake(d.slot); return; }   // 호떡 모드
+  if (d.hot) { if (d.kind === 'sugar') dropSugar(); else if (d.kind === 'press') releasePress(); else if (dragCake) dropCake(dragCake); else if (d.kind === 'cake' && !d.moved) clickCake(d.slot); return; }   // 호떡 모드
   if (d.kind === 'kettle') kettleDrag = false;
   else if (d.kind === 'lid') {
     if (!d.moved) { const s = d.slot; s.open = !s.open; if (!s.open && (s.state === 'ready' || s.state === 'cooking')) sfx.start(); else sfx.click(); if (s.open && s.state === 'ready' && s.d[0] > 0.04) { const v = s.d[0]; setSlotState(s, 'cooking'); s.d = [v, v]; } }   // 뚜껑을 열면 붕어빵이 드러난다
