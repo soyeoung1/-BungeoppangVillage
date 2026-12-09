@@ -1299,7 +1299,7 @@ function setSlotState(s, st) {
     }
     g.position.set(s.x, st === 'ready' ? 0.165 : 0.155, s.z); g.rotation.y = s.rot; fishTurn.add(g); s.group = g;
   } else if (st === 'cooking') {
-    const f = s.kind === 'hotteok' ? makeHotteok() : makeFish(); f.position.set(s.x, s.kind === 'hotteok' ? 0.2 : 0.17, s.z); f.rotation.y = s.rot;   // 붕어빵은 틀에 붙도록 낮게 fishTurn.add(f);
+    const f = s.kind === 'hotteok' ? makeHotteok() : makeFish(); f.position.set(s.x, s.kind === 'hotteok' ? 0.2 : 0.17, s.z); f.rotation.y = s.rot; fishTurn.add(f);   // 붕어빵은 틀에 붙도록 낮게
     s.group = f;   // 뚜껑을 열어 드러난 붕어빵 (익은 정도 s.d는 유지)
   }
 }
