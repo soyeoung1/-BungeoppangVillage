@@ -10,7 +10,7 @@ import { buildDecor } from './decor.js';
 import { makeWinterProp } from './winter-art.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { load as loadSave, save as writeSave } from './save.js';
+import { load as loadSave, save as writeSave, reset as resetSave } from './save.js';
 import { sfx } from './audio.js';
 
 await Promise.all([document.fonts.load('400 20px NPS'), document.fonts.load('700 20px NPS'), document.fonts.load('800 20px NPS')]);   // 캔버스 글씨(간판 등)를 그리기 전에 글꼴 준비
@@ -1609,6 +1609,11 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k] = true;
   sfx.init();
   if (k === 'm') { say(sfx.toggleMute() ? '소리 끔 (M)' : '소리 켬 (M)', 1.2); return; }
+  if (e.key === 'F9') {   // 시연용: 저장을 지우고 처음 상태로 다시 시작 (학생이 바뀔 때)
+    e.preventDefault(); keys[k] = false;
+    if (confirm('처음부터 다시 할까요?\n돈·레시피·진행 상황이 모두 초기화돼요.')) { saveReady = false; resetSave(); location.reload(); }
+    return;
+  }
   if (ui) { if (k === 'escape') { if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
   if (mode === 'third' && k === 'e') interact();
   if (mode === 'first') {
