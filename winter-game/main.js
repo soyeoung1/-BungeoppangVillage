@@ -823,7 +823,7 @@ centers.forEach(([cx,rz],k)=>{
  for(const b of [-0.17,0.17])cartPart(new THREE.BoxGeometry(sideHinge?0.1:0.07,0.06,sideHinge?0.07:0.1),castIron,hx*(ext+0.01)+(sideHinge?b:0),0.185,hz*(ext+0.01)+(sideHinge?0:b),unit);
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=2.0;
 });
-const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.032,bevelEnabled:false});batterShape.rotateX(-Math.PI/2);
+const batterShape=new THREE.ExtrudeGeometry(fishSilhouette,{depth:0.012,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.03,bevelOffset:-0.03,bevelSegments:6,curveSegments:24});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
 const batterMaterial=mat(0xf4e3a1),beanBaseMat=mat(0xe2bd72);
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
 function makePourMat(){
@@ -988,13 +988,13 @@ function updateCakes(dt, k) {
   for (const c of [...cakes]) {
     if (c !== pressOn && c.state === 'grilling') c.press = Math.max(0, c.press - dt * 2);   // 덜 누르고 떼면 다시 부푼다
     // 굽기: 철판에 닿은 면(c.side)만 익는다
-    const cooking = onGrill(c) && c.state !== 'burned' && c.state !== 'grilling';   // 누르개로 눌러 납작해진 뒤부터 익는다
+    const cooking = menu !== 'fish' && onGrill(c) && c.state !== 'burned' && c.state !== 'grilling';   // 붕어빵 화면에선 일시정지   // 누르개로 눌러 납작해진 뒤부터 익는다
     if (cooking) {
       const was = c.d[c.side]; c.d[c.side] += dt / BAKE_T;
       if (was < 1 && c.d[c.side] >= 1) { sparkle(c); if (c.state === 'flipped') setCake(c, 'cooked'); }
       if (c.d[c.side] >= 1.6) { setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 탔어요', 1.5); }
     }
-    if (onGrill(c) && c.state !== 'grilling' && menu !== 'fish') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
+    if (menu !== 'fish' && onGrill(c) && c.state !== 'grilling') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
     setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
@@ -1008,7 +1008,7 @@ function updateCakes(dt, k) {
     else c.g.position.y = (onGrill(c) ? GRILL_Y : BOARD.y) + half + hop;
     c.sugarT = Math.max(0, c.sugarT - dt * 3); c.sugar.position.y = 0.04 + c.sugarT * 0.5;   // 설탕이 톡 떨어진다
     // 타이밍 고리: 굽는 면(누르는 중엔 누름 정도)이 초록 구간이면 초록
-    c.ring.visible = cooking && menu !== 'fish';   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
+    c.ring.visible = cooking;   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
     if (c.ring.visible) {
       const pr = false, v = c.d[c.side], [lo, hi] = GREEN.bake;
       c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75));
