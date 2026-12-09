@@ -1009,7 +1009,7 @@ function updateCakes(dt, k) {
     else c.g.position.y = (onGrill(c) ? GRILL_Y : BOARD.y) + half + hop;
     c.sugarT = Math.max(0, c.sugarT - dt * 3); c.sugar.position.y = 0.04 + c.sugarT * 0.5;   // 설탕이 톡 떨어진다
     // 타이밍 고리: 굽는 면(누르는 중엔 누름 정도)이 초록 구간이면 초록
-    c.ring.visible = cooking;   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
+    c.ring.visible = cooking && menu !== 'fish';   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
     if (c.ring.visible) {
       const pr = false, v = c.d[c.side], [lo, hi] = GREEN.bake;
       c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75));
