@@ -1031,7 +1031,7 @@ function updateCakes(dt, k) {
     }
     if (menu !== 'fish' && onGrill(c) && c.state !== 'grilling' && c.state !== 'burst') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
     if (c.state === 'burned' && menu !== 'fish' && (c.burnT = (c.burnT || 0) + dt) > 1.6) { removeCake(c); say('숯덩이 호떡은 버렸어요', 1.4); continue; }   // 실패한 호떡은 잠깐 보여준 뒤 자동으로 버림
-    setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
+    setBake(c.g.userData.top, Math.max(c.d[0], c.d[1] * 0.7)); setBake(c.g.userData.bot, Math.max(c.d[1], c.d[0] * 0.7));   // 윗면도 아랫면 열기로 따라 익어 타 가는 게 보이게
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
     if (c.state === 'grilling' && c.press > 0) { const t = Math.min(1, c.press); sx += (1.2 - sx) * t; sy += (1.15 - sy) * t; }   // 납작해지는 한계: 가로 1.3배, 두께 1.15까지만
@@ -1266,19 +1266,19 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       vec3 sk = mix(texture2D(uSkin, su + vec2(0.0, 0.5)).rgb, texture2D(uSkin, su + vec2(0.5, 0.5)).rgb, smoothstep(0.15, 0.55, uBake));
       sk = mix(sk, texture2D(uSkin, su).rgb, smoothstep(0.55, 0.95, uBake));
       sk = mix(sk, texture2D(uSkin, su + vec2(0.5, 0.0)).rgb, smoothstep(1.1, 1.5, uBake));
-      col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix * (1.0 - smoothstep(0.3, 0.9, uBake) * (1.0 - burn)));   // 덜 익었을 땐 단계별 그림 오버레이
+      col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix * (1.0 - smoothstep(0.3, 0.9, uBake)));   // 덜 익었을 땐 단계별 그림 오버레이
       vec3 top = texture2D(uTop, vec2(1.0 - vAlphaMapUv.y, vAlphaMapUv.x)).rgb;   // 위에서 본 사진 (꼬리=위, 등지느러미=왼쪽)
-      col = mix(col, mix(top, cBurn, burn * 0.7), smoothstep(0.3, 0.9, uBake));   // 익을수록 사진 색으로
+      col = mix(col, top * mix(vec3(1.0), vec3(0.6, 0.4, 0.27), burn), smoothstep(0.3, 0.9, uBake));   // 익을수록 사진 색으로, 타면 어두워지기보다 색조가 적갈색으로 바뀜
       col *= 1.0 - 0.5 * uDark;   // 틀 바닥에 닿은 아래쪽 반은 어둡게
       col *= 1.0 + 0.18 * (1.0 - smoothstep(0.0, 0.45, distance(vAlphaMapUv, vec2(0.45, 0.5))));   // 가운데가 조명 받은 듯 밝게
       col = mix(col, vec3(0.644, 0.262, 0.065), 0.45 * smoothstep(0.35, 0.75, vCrust) * smoothstep(0.3, 0.9, uBake) * (1.0 - burn));   // 그늘은 바깥 가장자리에만, 어둡지 않은 따뜻한 황갈색
-      col = mix(col, cChar, gPatch * 0.85);
+      col = mix(col, cChar, gPatch * 0.5);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor += 0.15 * gPatch;   // 탄 곳은 더 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(mix(outgoingLight * 1.1, diffuseColor.rgb * 1.05, 0.7), diffuseColor.rgb * 0.8);   // 조명 그늘은 약하게: 머리·입까지 밝게   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust13';
+  m.customProgramCacheKey = () => 'fishCrust14';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
