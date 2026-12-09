@@ -771,6 +771,16 @@ for(const x of [-1.15,1.15]){
 const MOLD_Y=1.08, mold=new THREE.Group();
 mold.position.set(STALL.x,MOLD_Y,STALL.z);scene.add(mold);
 const slots=[],hitMat=new THREE.MeshBasicMaterial({visible:false});
+// 붕어빵 굽기 바: 꼬리 위에 꼬리 폭만큼. 표시가 왼→오로 움직이고 초록 칸에서 꺼내면 맛있고, 빨간 칸으로 넘어가면 탄다
+const BAR_L=0.3,BAR_MAX=1.6,BAR_G=[0.8,1.25];
+function makeBakeBar(){
+ const g=new THREE.Group();g.position.set(0.27,0.3,0);g.visible=false;
+ const seg=(z0,z1,w,col,y,o=1)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,(z1-z0)*BAR_L),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:o,depthTest:false,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(0,y,-BAR_L/2+(z0+z1)/2*BAR_L);m.renderOrder=20;m.userData.noOutline=true;g.add(m);return m;};
+ seg(-0.05,1.05,0.1,0x2a2026,0,0.8);   // 어두운 테두리
+ seg(0,BAR_G[0]/BAR_MAX,0.07,0xfff1c0,0.001);seg(BAR_G[0]/BAR_MAX,BAR_G[1]/BAR_MAX,0.07,0x4fd65a,0.001);seg(BAR_G[1]/BAR_MAX,1,0.07,0xe8503a,0.001);
+ g.userData.mk=seg(-0.05,0.05,0.14,0xff9a1f,0.002);   // 움직이는 주황 표시
+ return g;
+}
 const iron=mat(0x35323a), cavity=mat(0x1c1a1f), detail=mat(0x4a4650);
 const turn=new THREE.Group();mold.add(turn);   // 드래그로 돌아가는 불판
 const fishTurn=new THREE.Group(),fishKit=new THREE.Group();turn.add(fishTurn);mold.add(fishKit);   // 붕어빵 도구 묶음 (Tab으로 호떡 도구와 바꿔 보임)
@@ -815,6 +825,7 @@ centers.forEach(([cx,rz],k)=>{
  const hit=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.11,0.46),hitMat);hit.position.set(0,0.20,0);unit.add(hit);
  const slot={x:cx,z:rz,rot:slotRot[k],state:'empty',d:[0,0],down:0,flip:0,flipT:1,group:null,hit,batter:null};
  hit.userData.slot=slot;slots.push(slot);
+ slot.bar=makeBakeBar();unit.add(slot.bar);   // 꼬리 위 굽기 바
  // 뚜껑은 모두 몸통 옆 가장자리(로컬 -z)에 경첩을 달아 왼쪽으로 젖혀진다 (같은 회전 방향이라 서로 부딪히지 않음)
  const sideHinge=true,hx=0,hz=-1,ext=0.235;
  const lid=new THREE.Group();lid.position.set(hx*ext,0.2,hz*ext);unit.add(lid);
@@ -2121,6 +2132,7 @@ function tick() {
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.95) emitSmoke(s, dt);
+    if (s.bar) { const on = mode === 'first' && s.kind !== 'hotteok' && !s.carry && (s.state === 'ready' || s.state === 'cooking') && s.d[0] > 0; s.bar.visible = on; if (on) s.bar.userData.mk.position.z = -BAR_L / 2 + BAR_L * Math.min(1, s.d[0] / BAR_MAX); }
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
   sfx.sizzle(mode === 'first' && (menu === 'fish' ? anyBake : cakes.some(c => onGrill(c) && c.state !== 'burned')) ? 1 : 0);
