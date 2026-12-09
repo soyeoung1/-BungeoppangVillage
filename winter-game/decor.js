@@ -215,7 +215,7 @@ export async function buildDecor(v, ctx) {
     // 한 쌍씩 작은 전나무 + 눈더미 (통과 가능한 작은 소품)
     [[-6.4, 30.6, 'tree-snow-a'], [6.6, 30.0, 'tree-snow-c'], [-6.2, 26.9, 'tree-snow-b'], [6.4, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]
       .forEach(([x, z, k]) => { prop(k, x, z, { s: R(1.2, 1.6) * 2, sway: 0.02 }); drift(x, z + 0.6, 2.6); });
-    prop('present-a-cube', -1.7, 31, { s: 2 }); prop('present-b-round', -2.6, 30.2, { s: 1.8 }); snowballs(2.6, 29.2, 3); snowballs(-2.9, 24.4, 2);
+    R(0, 1); R(0, 1); R(0, 1); R(0, 1); R(0, 1); R(0, 1); snowballs(2.6, 29.2, 3);   // 눈더미에 묻혀 보이던 선물 상자 2개 뺌 (난수 순서는 그대로) snowballs(-2.9, 24.4, 2);
     for (const x of [-3.2, 3.2]) prop('snow-pile', x, 25.0 + (x > 0 ? 0.8 : -0.4), { s: 2.4 });
   }
 

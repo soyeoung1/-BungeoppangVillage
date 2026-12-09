@@ -174,9 +174,9 @@ export async function buildVillage(ctx) {
     const x = cx + R(-3.4, 3.4), z = cz + R(-3.4, 3.4), r = Math.hypot(x, z); if (r > 33.5 || !free(x, z)) continue; k++;
     (r < 26 ? trees.near : trees.mid).push({ x, z, s: R(1.15, 1.8) * 3.6, r, kind: TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)] });
   }
-  for (let i = 0, n = 0; i < 600 && n < 3; i++) {                  // 외톨이 큰 나무 (마을 안쪽 r<20은 시야를 가리지 않게 작게)
+  for (let i = 0, n = 0; i < 600 && n < 3; i++) {                  // 외톨이 큰 나무
     const a = rng() * Math.PI * 2, r = R(15, 32), x = Math.cos(a) * r, z = Math.sin(a) * r; if (!free(x, z, 3.6, 7)) continue; n++;
-    trees.near.push({ x, z, s: R(1.1, 1.6) * 3.6 * (r < 20 ? 0.55 : 1), r, kind: TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)] });
+    const t = { x, z, s: R(1.1, 1.6) * 3.6, r, kind: TREE_KINDS[Math.floor(rng() * TREE_KINDS.length)] }; if (r >= 20) trees.near.push(t);   // 다리 앞(r<20) 나무는 빼서 작은 전나무와 겹치지 않게 (난수 순서는 그대로)
   }
   for (const t of trees.near) {                                    // 가까운 나무: 개별 모델 (충돌 + 바람에 흔들림)
     if (has(t.kind)) prop(t.kind, t.x, t.z, { s: t.s, collide: 0.28, sway: 0.016 }); else fallbackTree(t.x, t.z, t.s * 0.5);
