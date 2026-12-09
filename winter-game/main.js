@@ -2601,5 +2601,5 @@ function tick() {
 tick();
 ui = 'title';   // 처음엔 타이틀 화면: '게임 시작'을 눌러야 움직이고 안내가 뜬다
 const startGame = () => { $('title').hidden = true; ui = null; try { localStorage.setItem('bungeo-started', '1'); } catch (e) { } if (phase !== 'COOKING_TUTORIAL') say('E를 눌러 NPC에게 말을 걸어보자', 5); };   // 튜토리얼 중엔 위 민수 안내창만
-$('ti-start').onclick = () => { sfx.click(); startGame(); };
+$('ti-start').onclick = () => { const T = $('title'); if (T.classList.contains('out')) return; sfx.click(); $('ti-start').classList.add('press'); setTimeout(() => T.classList.add('out'), 140); setTimeout(() => { startGame(); T.classList.remove('out'); }, 860); };   // 눌림 → 페이드아웃 → 게임
 try { if (localStorage.getItem('bungeo-started')) startGame(); } catch (e) { }   // 타이틀은 완전 초기화(Esc) 뒤 첫 시작에만. 새로고침·창을 다시 열어도 바로 게임

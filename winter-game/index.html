@@ -76,8 +76,31 @@ button.btn,#c-yes,#c-no,#r-yes,#r-no,#t-a,#t-b{font:700 15px var(--serif);border
 #t-a,#t-b{box-sizing:border-box;width:auto;min-width:calc(128*var(--u));height:calc(48*var(--u));aspect-ratio:auto;margin:0;padding:0 12px calc(4*var(--u));display:grid;place-items:center;white-space:nowrap;font:700 20px/1 var(--serif);text-shadow:none;-webkit-text-stroke:0}#t-a,#t-b{background:url(assets/ui/button_green.png) center/100% 100% no-repeat border-box;border:0 solid transparent;border-width:0 calc(46*var(--u));border-image:url(assets/ui/button_green.png) 0 100 fill/0 calc(46*var(--u)) stretch;padding:0 0 calc(4*var(--u))}#t-b{border-image-source:url(assets/ui/button_cream.png);background-image:url(assets/ui/button_cream.png)}   /* 조각 이음새 틈으로 대화창 배경이 비치지 않게 같은 버튼 그림을 밑에 깔아 둠 */   /* 글자가 길어져도 둥근 양 끝은 그대로, 가운데만 늘어나게 */
 .t-btns{margin-bottom:10px}
 #title{position:fixed;inset:0;z-index:100;overflow:hidden;background:#2b2350}#title[hidden]{display:none}
-#title .ti-art{position:absolute;left:50%;top:50%;width:max(100vw,100vh*1678/1023);aspect-ratio:1678/1023;transform:translate(-50%,-50%);background:url(assets/ui/title.webp) center/100% 100% no-repeat}
-#title button{position:absolute;left:31.8%;top:43.4%;width:34.5%;height:15%;border:0;border-radius:40px;background:transparent;cursor:inherit;transition:transform .15s,filter .15s}#title button:hover{transform:scale(1.04);filter:brightness(1.08) drop-shadow(0 0 12px #ffe7a8)}
+/* 타이틀: 배경(화면 가득) + 16:9 무대(로고·버튼·캐릭터·포차는 어떤 해상도에서도 다 보임) + 앞 눈더미·내리는 눈·별빛 */
+#title{opacity:1;transition:opacity .7s ease}#title.out{opacity:0;pointer-events:none}
+#title .ti-bg{position:absolute;inset:0;background:url(assets/title/bg.webp) center/cover no-repeat;animation:tiFade 1.4s ease both}
+#title .ti-stage{position:absolute;inset:0;--w:min(100vw,100vh*16/9);--h:calc(var(--w)*9/16);--off:calc((100vh - var(--h))*.35)}   /* --w·--h: 16:9 기준 크기. 캐릭터·포차는 화면 아래, 로고·버튼은 남는 공간의 위쪽으로 → 어떤 비율에서도 잘리지 않음 */
+#title .ti-stage img{position:absolute;display:block;height:auto;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#title .ti-logo{left:calc(50% - var(--w)*.235);top:calc(var(--off) + var(--h)*.03);width:calc(var(--w)*.47);filter:drop-shadow(0 .6vmin 1.4vmin rgba(28,12,60,.5)) drop-shadow(0 0 2.4vmin rgba(255,214,150,.28));animation:tiRise 1.1s .9s cubic-bezier(.2,.8,.25,1) both}
+#title .ti-stall{right:calc(50% - var(--w)*.49);bottom:calc(var(--h)*.06);width:calc(var(--w)*.3);filter:drop-shadow(0 1vmin 1.2vmin rgba(30,14,60,.45));animation:tiRise 1.1s 1.7s ease both}
+#title .ti-stall-glow{position:absolute;right:calc(50% - var(--w)*.56);bottom:0;width:calc(var(--w)*.42);height:calc(var(--h)*.26);border-radius:50%;background:radial-gradient(closest-side,rgba(255,170,90,.42),rgba(255,150,80,.16) 55%,transparent);mix-blend-mode:screen;animation:tiFade 1.2s 1.9s both,tiGlow 3.6s 3.1s ease-in-out infinite}
+#title .ti-chars{position:absolute;left:calc(50% - var(--w)*.4);bottom:calc(var(--h)*-.07);width:calc(var(--w)*.8);aspect-ratio:1942/465;animation:tiRise 1.1s 1.6s ease both}
+#title .ti-chars img{inset:0;width:100%;transform-origin:50% 100%;filter:drop-shadow(0 1vmin 1.2vmin rgba(40,18,80,.38)) saturate(.96);animation:tiBreathe 4.2s 2.8s ease-in-out infinite}
+#title .ti-drift{position:absolute;left:0;right:0;bottom:calc(var(--h)*-.02);height:calc(var(--h)*.14);pointer-events:none;animation:tiFade 1.2s .3s both;   /* 높이가 다른 눈 언덕을 겹쳐 울퉁불퉁하고 부드러운 앞 눈더미 */
+  background:radial-gradient(13% 62% at 4% 100%,#efe8fb 45%,rgba(239,232,251,0) 72%),radial-gradient(12% 48% at 16% 100%,#f2edfc 45%,rgba(242,237,252,0) 72%),radial-gradient(14% 70% at 28% 100%,#eee7fa 45%,rgba(238,231,250,0) 72%),radial-gradient(12% 44% at 40% 100%,#f3eefc 45%,rgba(243,238,252,0) 72%),radial-gradient(13% 58% at 51% 100%,#efe8fb 45%,rgba(239,232,251,0) 72%),radial-gradient(12% 46% at 62% 100%,#f2edfc 45%,rgba(242,237,252,0) 72%),radial-gradient(14% 66% at 74% 100%,#eee7fa 45%,rgba(238,231,250,0) 72%),radial-gradient(12% 50% at 86% 100%,#f3eefc 45%,rgba(243,238,252,0) 72%),radial-gradient(13% 64% at 97% 100%,#efe8fb 45%,rgba(239,232,251,0) 72%),linear-gradient(to top,#eee8fa 18%,rgba(238,232,250,0) 40%)}
+#title button#ti-start{position:absolute;left:calc(50% - var(--w)*.17);top:calc(var(--off) + var(--h)*.42 + 10px);width:calc(var(--w)*.34);aspect-ratio:875/252;padding:0;border:0;background:none;cursor:inherit;border-radius:3vmin;transition:transform .18s ease,filter .18s ease;animation:tiPop .8s 2.5s cubic-bezier(.2,.9,.3,1.3) both,tiShine 2.8s 3.4s ease-in-out infinite}
+#title button#ti-start img{position:static;width:100%}
+#title button#ti-start:hover{transform:scale(1.05);filter:brightness(1.08) drop-shadow(0 0 1.6vmin rgba(255,226,160,.7))}
+#title button#ti-start:active,#title button#ti-start.press{transform:scale(.95);filter:brightness(.97)}
+#title .ti-snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:tiFade 1.5s .6s both}
+#title .ti-star{position:absolute;width:.5vmin;height:.5vmin;border-radius:50%;background:#fff6d6;box-shadow:0 0 1vmin .3vmin rgba(255,240,190,.8);animation:tiTwinkle 3s ease-in-out infinite}
+@keyframes tiFade{from{opacity:0}to{opacity:1}}
+@keyframes tiRise{from{opacity:0;transform:translateY(5%)}to{opacity:1;transform:none}}
+@keyframes tiPop{from{opacity:0;transform:translateY(12%) scale(.92)}to{opacity:1;transform:none}}
+@keyframes tiShine{0%,100%{filter:drop-shadow(0 0 0 rgba(255,226,160,0))}50%{filter:drop-shadow(0 0 1.4vmin rgba(255,226,160,.55))}}
+@keyframes tiGlow{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes tiBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.004,1.012)}}
+@keyframes tiTwinkle{0%,100%{opacity:.15}50%{opacity:.9}}
 #t-a:disabled{filter:grayscale(1) brightness(1.1);opacity:.7}
 /* 레시피북 상점: 기준 1448x1086, --s로 통째 스케일. 패널·버튼은 border-image 9-slice (border-width 0 + image-width로 그려 내용은 박스 전체 기준 정렬) */
 #shop{--shop-bg:none;--shop-font:"ShopFont","NPS","Malgun Gothic",sans-serif;position:fixed;inset:0;z-index:32;background:var(--shop-bg) center/cover no-repeat;font-family:var(--shop-font);user-select:none}
@@ -144,7 +167,35 @@ button.btn,#c-yes,#c-no,#r-yes,#r-no,#t-a,#t-b{font:700 15px var(--serif);border
   <button id="sh-close">닫기</button>
 </div></div>
 <div id="msg"></div>
-<div id="title"><div class="ti-art"><button id="ti-start" aria-label="게임 시작"></button></div></div>
+<div id="title"><div class="ti-bg"></div><canvas class="ti-snow"></canvas>
+  <div class="ti-stage">
+    <div class="ti-stall-glow"></div><img class="ti-stall" src="assets/title/stall.webp" alt="원조 붕어빵 포차">
+    <div class="ti-chars"><img src="assets/title/chars.webp" alt=""></div><div class="ti-drift"></div>
+    <img class="ti-logo" src="assets/title/logo.webp" alt="붕어빵 굽는 양">
+    <button id="ti-start" aria-label="게임 시작"><img src="assets/title/start.webp" alt="게임 시작"></button>
+  </div></div>
+<script>
+(() => {   // 타이틀 눈·별빛: 타이틀이 보일 때만 돌고, 숨겨지면 멈춤
+  const T = document.getElementById('title'), cv = T.querySelector('.ti-snow'), x = cv.getContext('2d'), stage = T.querySelector('.ti-stage');
+  for (let i = 0; i < 14; i++) { const s = document.createElement('i'); s.className = 'ti-star'; s.style.left = (4 + Math.random() * 92) + '%'; s.style.top = (2 + Math.random() * 38) + '%'; s.style.animationDelay = (-Math.random() * 3) + 's'; s.style.animationDuration = (2.4 + Math.random() * 2.4) + 's'; stage.prepend(s); }
+  let W = 0, H = 0, flakes = [];
+  const size = () => { const d = Math.min(devicePixelRatio, 1.5); W = cv.width = innerWidth * d; H = cv.height = innerHeight * d; };
+  const mk = top => { const z = Math.random(); return { x: Math.random() * W, y: top ? -10 : Math.random() * H, r: (0.8 + z * 2.6) * W / 1600, v: (0.25 + z * 0.75) * H / 900, ph: Math.random() * 7, a: 0.45 + z * 0.5 }; };
+  size(); addEventListener('resize', size); for (let i = 0; i < 160; i++) flakes.push(mk(false));
+  let last = performance.now();
+  const tick = now => {
+    if (T.hidden) return;   // 게임 시작 후에는 완전히 멈춤
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; x.clearRect(0, 0, W, H);
+    for (const f of flakes) {
+      f.y += f.v * 60 * dt; f.ph += dt; f.x += Math.sin(f.ph * 0.8) * 0.4 * W / 1600;
+      if (f.y > H + 10) Object.assign(f, mk(true));
+      x.globalAlpha = f.a; x.fillStyle = '#fff'; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 7); x.fill();
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})();
+</script>
 <script>try { if (localStorage.getItem('bungeo-started')) document.getElementById('title').hidden = true; } catch (e) { }</script>
 <div id="tut" hidden><div class="t-box"><span class="tut-name">민수</span><img class="tut-img" src="assets/npc/minsu.png" alt=""><p class="tut-line"></p></div></div>
 <button id="menu-btn" hidden style="position:fixed;right:24px;bottom:24px;z-index:12;display:flex;align-items:center;gap:8px;white-space:nowrap;padding:21px 24px 9px 24px;border:0 solid transparent;border-image:url(assets/ui/quest_panel.png) 74 90 fill/34px 40px 36px/6px 7px 10px 6px stretch;background:none;color:#6B3F1E;font:800 18px 'NPS','Malgun Gothic',sans-serif;cursor:inherit"></button>
