@@ -1449,8 +1449,8 @@ function setSlotState(s, st) {
     if (st === 'ready') { b.material = b.material.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
       const bm = batterStd(); bm.color.setHex(s.kind === 'hotteok' ? 0x8a4b1c : SAUCE_COLOR[s.flavor || 'red']); bm.emissive.setHex(0x000000);   // 소스도 반죽과 같은 윤기 재질
-      const red = s.kind !== 'hotteok' && (s.flavor || 'red') === 'red', bean = new THREE.Mesh(red ? beanBlob : beanBall, bm);
-      if (red) bean.scale.set(1.9, 0.26, 1.3); else bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, red ? 0.038 : 0.04, 0); g.add(bean);   // 팥만 반죽 위에 납작하게 퍼진 모양
+      const flat = s.kind !== 'hotteok', bean = new THREE.Mesh(flat ? beanBlob : beanBall, bm);
+      if (flat) bean.scale.set(1.9, 0.26, 1.3); else bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, flat ? 0.038 : 0.04, 0); g.add(bean);   // 붕어빵 소스는 모든 맛이 반죽 위에 납작하게 퍼진 모양
     }
     g.position.set(s.x, st === 'ready' ? 0.165 : 0.155, s.z); g.rotation.y = s.rot; fishTurn.add(g); s.group = g;
   } else if (st === 'cooking') {
