@@ -807,8 +807,8 @@ centers.forEach(([cx,rz],k)=>{
  for(const b of [-0.17,0.17])cartPart(new THREE.BoxGeometry(sideHinge?0.1:0.07,0.06,sideHinge?0.07:0.1),castIron,hx*(ext+0.01)+(sideHinge?b:0),0.185,hz*(ext+0.01)+(sideHinge?0:b),unit);
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=LID_OPEN;
 });
-const batterSil=(()=>{let p=fishSilhouette.getPoints(40);p.pop();for(let k=0;k<2;k++)p=p.flatMap((a,i)=>{const b=p[(i+1)%p.length];return[a.clone().lerp(b,0.25),a.clone().lerp(b,0.75)];});return new THREE.Shape(p);})();   // 꼬리·지느러미 뾰족한 끝을 둥글게 다듬은 반죽 윤곽
-const batterShape=new THREE.ExtrudeGeometry(batterSil,{depth:0.004,bevelEnabled:true,bevelThickness:0.03,bevelSize:0.012,bevelOffset:0,bevelSegments:10,curveSegments:32});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
+const batterSil=(()=>{let p=fishSilhouette.getPoints(40);p.pop();for(let k=0;k<3;k++)p=p.flatMap((a,i)=>{const b=p[(i+1)%p.length];return[a.clone().lerp(b,0.25),a.clone().lerp(b,0.75)];});return new THREE.Shape(p);})();   // 꼬리·지느러미 뾰족한 끝을 둥글게 다듬은 반죽 윤곽
+const batterShape=new THREE.ExtrudeGeometry(batterSil,{depth:0.004,bevelEnabled:true,bevelThickness:0.03,bevelSize:0.026,bevelOffset:-0.026,bevelSegments:10,curveSegments:32});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
 const batterStd=()=>{const m=new THREE.MeshPhysicalMaterial({color:0xf2cf78,emissive:0x2a1a06,roughness:0.5,metalness:0,clearcoat:0.35,clearcoatRoughness:0.38,sheen:0.2,sheenColor:new THREE.Color(0xfff0c8)});m.userData.keep=true;return m;},batterMaterial=batterStd();
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
 function makePourMat(){
@@ -1277,7 +1277,7 @@ function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (�
   return g;
 }
 
-const beanBlob = fixNormals(lumpy(new THREE.SphereGeometry(0.09, 32, 16), 0.14, 5));
+const beanBall = new THREE.SphereGeometry(0.09, 24, 16), beanBlob = fixNormals(lumpy(new THREE.SphereGeometry(0.09, 32, 16), 0.14, 5));
 function setSlotState(s, st) {
   s.state = st;
   if (st === 'empty') { s.d = [0, 0]; s.flavor = null; s.side = 0; }
@@ -1290,8 +1290,8 @@ function setSlotState(s, st) {
     if (st === 'ready') { b.material = batterMaterial.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
       const bm = batterStd(); bm.color.setHex(s.kind === 'hotteok' ? 0x8a4b1c : SAUCE_COLOR[s.flavor || 'red']); bm.emissive.setHex(0x000000);   // 소스도 반죽과 같은 윤기 재질
-      const bean = new THREE.Mesh(beanBlob, bm);
-      bean.scale.set(1.9, 0.26, 1.3); bean.position.set(-0.02, 0.038, 0); g.add(bean);   // 반죽 위에 납작하게 퍼진 소스
+      const red = s.kind !== 'hotteok' && (s.flavor || 'red') === 'red', bean = new THREE.Mesh(red ? beanBlob : beanBall, bm);
+      if (red) bean.scale.set(1.9, 0.26, 1.3); else bean.scale.set(1.4, 0.5, 0.9); bean.position.set(-0.02, red ? 0.038 : 0.04, 0); g.add(bean);   // 팥만 반죽 위에 납작하게 퍼진 모양
     }
     g.position.set(s.x, st === 'ready' ? 0.165 : 0.155, s.z); g.rotation.y = s.rot; fishTurn.add(g); s.group = g;
   } else if (st === 'cooking') {
