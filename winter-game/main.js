@@ -1495,7 +1495,7 @@ function updateWalkers(dt) {
     const p = w.o.position; w.moving = false;
     if (mode === 'first') continue;
     const pd = player.position.distanceTo(p); w.watch = w.watch ? pd < 3.6 : pd < 3;   // 멈춤 3 / 다시 걷기 3.6 (경계에서 반복 전환 방지)
-    if (ui || w.watch) {                                                         // 멈춰서 플레이어 쪽 보기 (대화 중엔 그대로)
+    if ((ui && ui !== 'cine') || w.watch) {                                                       // 멈춰서 플레이어 쪽 보기 (대화 중엔 그대로)
       if (!ui) { const a = Math.atan2(player.position.x - p.x, player.position.z - p.z), d = Math.atan2(Math.sin(a - w.o.rotation.y), Math.cos(a - w.o.rotation.y)); w.o.rotation.y += d * Math.min(1, dt * 6); }
       continue;
     }
@@ -1528,7 +1528,7 @@ function updateWalkers(dt) {
     const da = Math.atan2(Math.sin(dir - w.o.rotation.y), Math.cos(dir - w.o.rotation.y)); w.o.rotation.y += da * Math.min(1, dt * 8);
   }
 }
-const walking = o => WALKERS.find(w => w.o === o)?.moving || false;
+const walking = o => o === customer ? kidMoving : WALKERS.find(w => w.o === o)?.moving || false;
 
 addOutlines(scene);
 
@@ -1705,11 +1705,61 @@ const STORY = {
       '고마워요, 새 주인님. 이제 저 노점은 당신 거예요. 할아버지도 분명 하늘에서 웃고 계실 거예요.'],
     idle: '봄이 와도, 오늘의 따뜻함은 꼭 기억할게요.' },
 };
-let storyStep = saved.story || 0;                       // 지금 '!'가 뜬 이야기 순서 (저장본에서 이어서)
-const storyDone = () => storyStep >= STORY_ORDER.length;
-const isChapter = id => !storyDone() && STORY_ORDER[storyStep] === id;
-const questOpen = id => storyDone() ? !(questCool[id] > 0) : isChapter(id);   // 머리 위 '!' (받을 수 있는 주문)
-const REPEAT = {}; for (const id in NPC_QUESTS) REPEAT[id] = { ...NPC_QUESTS[id], hot: 0 };   // 이야기 끝난 뒤의 반복 주문 (호떡 추가 없음)
+// ---------- 전체 진행: 프롤로그(민수) → 민수 따라 포차로 → 굽기 튜토리얼 → 메인 퀘스트(한 명씩) → 엔딩 → 완료 ----------
+// 주민 퀘스트 상태: LOCKED(잠김, 표시 없음) / AVAILABLE('!') / DIALOGUE(이야기 듣는 중) / IN_PROGRESS('…') / COMPLETED(표시 없음)
+const PHASES = ['PROLOGUE', 'FOLLOW_MINSU', 'COOKING_TUTORIAL', 'MAIN_QUESTS', 'ENDING', 'COMPLETED'];
+const Q_STATES = ['LOCKED', 'AVAILABLE', 'DIALOGUE', 'IN_PROGRESS', 'COMPLETED'];
+const MAIN_ORDER = STORY_ORDER.slice(1);   // 민수(튜토리얼) 다음 차례: 복순 할머니 → 우체부 → 은하 → 다람이 → 포포
+let storyStep = saved.story || 0;          // 끝낸 이야기 수 + 1 (예전 저장본 호환)
+let phase = PHASES.includes(saved.prog) ? saved.prog : storyStep >= STORY_ORDER.length ? 'COMPLETED' : storyStep > 0 ? 'MAIN_QUESTS' : 'PROLOGUE';   // 예전 저장본은 이야기 순서로 추정
+const qState = {};
+for (const [i, id] of MAIN_ORDER.entries()) { const s = saved.qs?.[id]; qState[id] = Q_STATES.includes(s) ? (s === 'DIALOGUE' ? 'AVAILABLE' : s) : i + 1 < storyStep ? 'COMPLETED' : 'LOCKED'; }
+if (phase === 'ENDING' || phase === 'COMPLETED') for (const id of MAIN_ORDER) qState[id] = 'COMPLETED';
+else if (phase !== 'MAIN_QUESTS') for (const id of MAIN_ORDER) qState[id] = 'LOCKED';
+function unlockNext() {   // 순서대로 다음 한 명만 '!' (이미 열렸거나 진행 중이면 그대로). 남은 사람이 없으면 undefined
+  storyStep = 1 + MAIN_ORDER.filter(id => qState[id] === 'COMPLETED').length;
+  const id = MAIN_ORDER.find(i => qState[i] !== 'COMPLETED');
+  if (id && qState[id] === 'LOCKED') qState[id] = 'AVAILABLE';
+  return id;
+}
+if (phase === 'MAIN_QUESTS') { for (const [i, id] of MAIN_ORDER.entries()) if (qState[id] !== 'COMPLETED' && MAIN_ORDER.slice(0, i).some(p => qState[p] !== 'COMPLETED')) qState[id] = 'LOCKED'; if (!unlockNext()) phase = 'ENDING'; }   // 저장본이 꼬여도 한 명만 열리게
+const storyDone = () => phase === 'COMPLETED';
+const isChapter = id => ['AVAILABLE', 'DIALOGUE', 'IN_PROGRESS'].includes(qState[id]);
+let tutStep = 0, tutBase = { fish: 0, hot: 0 }, cine = null, kidArrived = false, kidArrive = false, chatI = 0;
+const tutOut = { fish: 0, hot: 0 };   // 꺼낸 붕어빵·호떡 수 (튜토리얼 '꺼내기' 확인용)
+const questOpen = id => id === 'kid' ? phase === 'PROLOGUE' || phase === 'ENDING' || (phase === 'COOKING_TUTORIAL' && tutStep >= TUT_DONE && mode === 'third') : qState[id] === 'AVAILABLE';   // 머리 위 '!'
+// 민수 대사 (프롤로그·따라가기·도착·엔딩)
+const PROLOGUE = ['어, 안녕하세요! 처음 보는 얼굴이네요. 저는 민수예요.',
+  '저기 광장 한가운데 빨간 붕어빵 포차 보이죠? 저희 할아버지가 하시던 포차예요.',
+  '그런데 할아버지가 얼마 전부터 많이 편찮으셔서… 포차 문을 닫으셨어요.',
+  '저 혼자서는 도저히 못 하겠어요. 반죽도 붓고, 굽고, 손님도 맞아야 하는데….',
+  '혹시… 저 좀 도와주실 수 있어요? 할아버지 포차에 다시 불을 켜고 싶어요!',
+  '정말요? 그럼 같이 포차로 가 봐요! 제가 앞장설게요, 따라오세요!'];
+const FOLLOW_CHAT = ['할아버지는 매일 아침 이 길로 포차에 가셨어요.', '포차가 문을 닫은 뒤로 광장이 너무 조용해졌어요.', '거의 다 왔어요! 광장 한가운데 빨간 지붕 보이죠?'];
+const ARRIVE = ['여기가 할아버지 포차예요! 불은 꺼져 있지만, 도구는 다 그대로 있어요.', '포차 앞에서 E를 누르면 안으로 들어갈 수 있어요. 들어가면 제가 하나씩 알려 줄게요!'];
+const ENDING = ['다들 포차 붕어빵 덕분에 웃고 있어요. 우리… 정말 해냈어요!',
+  '아까 병원에 계신 할아버지께 전화로 말씀드렸어요. 포차에 다시 불이 켜졌다고요.',
+  '할아버지가 얼른 나아서 꼭 붕어빵 맛 보러 오시겠대요!',
+  '고마워요. 이제 이 포차는 우리가 같이 지키는 거예요. 마을 한번 같이 둘러봐요!'];
+// 굽기 튜토리얼: 실제로 그 동작을 해야 다음 단계로 (붕어빵 0~5 → Tab 6 → 호떡 7~13 → 끝 14)
+const TUT = ['오른쪽 주전자를 마우스로 끌어서 빈 틀 위에 대고 있으면 반죽이 부어져요.',
+  '잘했어요! 이번엔 팥 통의 숟가락을 끌어서 반죽 위에 놓아요.',
+  '팥 위로 주전자를 한 번 더 끌어 와서 반죽을 부어 덮어요.',
+  '틀 뚜껑을 클릭해서 닫아요. 뚜껑이 닫혀 있어야 구워져요.',
+  '틀 위 막대 표시가 노란 칸에 오면 뚜껑을 다시 클릭해서 열어요.',
+  '다 구운 붕어빵을 우클릭하거나, 끌어서 진열대에 놓아 꺼내요.',
+  '붕어빵 완성! 이번엔 Tab 키나 오른쪽 아래 버튼으로 호떡 굽기로 바꿔요.',
+  '반죽 통을 끌어서 나무 작업판 위에 놓아요.',
+  '설탕 숟가락을 끌어서 반죽 위에 놓아요.',
+  '반죽을 클릭해서 동그랗게 오므려요.',
+  '오므린 반죽을 끌어서 철판 위에 올려요.',
+  '누르개를 끌어 호떡 위에 대고 꾹! 고리 표시가 노란 칸에 오면 손을 떼요. 너무 오래 누르면 터져요.',
+  '고리 표시가 다시 노란 칸에 오면 호떡을 클릭해서 뒤집어요.',
+  '반대쪽도 노란 칸에 오면 호떡을 클릭해서 꺼내요.',
+  '최고예요! 이제 Esc를 눌러 포차 밖으로 나와요.'];
+const TUT_DONE = TUT.length - 1;
+const FISH_LV = s => ({ batter: 1, bean: 2, ready: s.open ? 3 : 4, cooking: s.open ? 5 : 4 })[s.state] || 0;
+const CAKE_LV = c => ({ dough_flat: 1, dough_filled: 2, dough_closed: 3, grilling: 4, pressed: 5, flipped: 6, cooked: 6 })[c.state] || 0;
 for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, hot: STORY[id].hot || 0, reward: STORY[id].reward, line: `“${STORY[id].wait}”` });
 // 붕어빵 + 호떡 함께 주문 (q.hot = 함께 필요한 호떡 개수)
 const hotHave = () => (bagOn ? bagF : trayF).filter(f => f === 'hotteok').length;
@@ -1758,7 +1808,8 @@ function updateHUD() {
     questBox.append(card);
   }
   bubble.lastChild.textContent = quests.includes('kid') && NPC_QUESTS.kid.n > 1 ? 'x' + NPC_QUESTS.kid.n : '';
-  persist();
+  $('order').style.display = phase === 'COOKING_TUTORIAL' ? 'none' : '';   // 튜토리얼 중엔 퀘스트 창 숨김
+  updateTut(); persist();
 }
 let msgT = 0;
 const guideBar = new Image(); guideBar.src = 'assets/ui/guide_bar.png';
@@ -1766,7 +1817,12 @@ const KEY_IMG = { W: 'w', A: 'a', S: 's', D: 'd', E: 'e', X: 'x', Esc: 'esc' }; 
 function say(t, sec = 2) {
   const m = $('msg');
   if (!m.firstChild) m.innerHTML = '<img class="g-snow l" src="assets/ui/snow_l.png" alt=""><img class="g-snow r" src="assets/ui/snow_r.png" alt=""><span class="g-txt"></span>';
-  const box = m.lastChild; box.replaceChildren();
+  keyText(m.lastChild, t);
+  m.style.display = 'block'; msgT = sec;
+  if (!guideBar.complete) { m.style.visibility = 'hidden'; guideBar.decode().catch(() => {}).finally(() => m.style.visibility = ''); }   // 판 그림이 오기 전엔 글자만 뜨지 않게
+}
+function keyText(box, t) {   // 글자 속 키 이름은 키캡 그림으로
+  box.replaceChildren();
   let line = document.createElement('span'); box.append(line);
   for (const part of t.split(/(WASD|Esc|(?<![A-Za-z])[WASDEX](?![A-Za-z]))/)) {
     if (!part) continue;
@@ -1775,8 +1831,22 @@ function say(t, sec = 2) {
     for (const k of keys) { const i = document.createElement('img'); i.className = 'g-key'; i.src = `assets/ui/key_${KEY_IMG[k]}.png`; i.alt = k; box.append(i); }
     line = document.createElement('span'); box.append(line);
   }
-  m.style.display = 'block'; msgT = sec;
-  if (!guideBar.complete) { m.style.visibility = 'hidden'; guideBar.decode().catch(() => {}).finally(() => m.style.visibility = ''); }   // 판 그림이 오기 전엔 글자만 뜨지 않게
+}
+// 굽기 튜토리얼 안내: 화면 위 가운데 민수의 말 (안내 바 그림 재사용)
+const tutEl = $('tut');
+function updateTut() {
+  tutEl.hidden = phase !== 'COOKING_TUTORIAL'; if (tutEl.hidden) return;
+  const t = mode !== 'first' ? (tutStep >= TUT_DONE ? '고마워요! 저한테 와서 E를 눌러 말을 걸어 줘요.' : '포차 앞에서 E를 눌러 안으로 들어가요.')
+    : tutStep < 6 && menu === 'hotteok' ? 'Tab 키를 눌러 붕어빵 굽기로 돌아가요.' : tutStep > 6 && tutStep < TUT_DONE && menu === 'fish' ? 'Tab 키를 눌러 호떡 굽기로 바꿔요.' : TUT[tutStep];
+  if (tutEl.dataset.t !== t) { tutEl.dataset.t = t; keyText(tutEl.querySelector('.tut-line'), t); }
+}
+function tutTick() {   // 실제로 한 동작을 보고 다음 단계로. 망쳐서 틀·반죽이 비면 그 요리 처음 단계로
+  if (phase !== 'COOKING_TUTORIAL' || mode !== 'first' || tutStep >= TUT_DONE) return;
+  const fl = Math.max(0, ...slots.map(FISH_LV)), cl = Math.max(0, ...cakes.map(CAKE_LV));
+  const done = tutStep < 5 ? fl > tutStep : tutStep === 5 ? tutOut.fish > tutBase.fish : tutStep === 6 ? menu === 'hotteok' : tutStep < 13 ? cl >= tutStep - 6 : tutOut.hot > tutBase.hot;
+  if (done) { tutStep++; tutBase = { ...tutOut }; if (tutStep === TUT_DONE) sfx.done(); else sfx.click(); }
+  else if (tutStep >= 1 && tutStep <= 5 && fl === 0) { tutStep = 0; say('괜찮아요, 처음부터 다시 해 봐요', 2); }
+  else if (tutStep >= 8 && tutStep <= 13 && cl === 0) { tutStep = 7; say('괜찮아요, 반죽부터 다시 해 봐요', 2); }
 }
 function setHelp() {}   // 하단 조작 안내 바는 제거함
 
@@ -1786,7 +1856,7 @@ function enterFirst() {
   camera.position.copy(FP_POS); camera.lookAt(FP_LOOK); camera.updateMatrixWorld(true);
   dragging = false;
   mode = 'first'; player.visible = false; warm.intensity = 15; setHelp(); $('msg').style.display = 'none';
-  menuBtn.hidden = false;
+  menuBtn.hidden = false; updateTut();
 }
 // 1인칭 메뉴 전환 버튼 (Tab 키도 가능): 새로 붓는 틀부터 적용
 const menuBtn = $('menu-btn');
@@ -1799,7 +1869,8 @@ function exitFirst() {
     1 + Math.sin(pitch)*camDist,returnSpot.z + Math.cos(yaw)*Math.cos(pitch)*camDist);
   camera.lookAt(returnSpot.x,1.2,returnSpot.z);
   mode = 'third'; player.visible = true; warm.intensity = 14; hoverSlot = null; setHelp();
-  menuBtn.hidden = true;
+  menuBtn.hidden = true; updateTut();
+  if (phase === 'COOKING_TUTORIAL' && tutStep >= TUT_DONE) startTalk(customer);   // 튜토리얼을 마치고 나오면 민수가 고마워한다
 }
 
 // ---------- 입력 ----------
@@ -1807,7 +1878,7 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys[k] = true;
   sfx.init();
   if (k === 'm') { say(sfx.toggleMute() ? '소리 끔 (M)' : '소리 켬 (M)', 1.2); return; }
-  if (ui) { if (k === 'escape') { if (ui === 'reset') closeReset(); else if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
+  if (ui) { if (ui === 'cine') return; if (k === 'escape') { if (ui === 'reset') closeReset(); else if (ui === 'shop') closeShop(); else if (ui === 'talk') endTalk(); else if (!confirmEl.hidden) confirmEl.hidden = true; else closeDetail(); } return; }
   if (mode === 'third' && k === 'e') interact();
   if (mode === 'third' && k === 'escape') openReset();   // 기본 화면에서 Esc: 처음부터 다시 시작할지 묻기 (시연용 초기화)
   if (mode === 'first') {
@@ -1927,17 +1998,18 @@ function openDetail(id) {
 function closeDetail() { veil.hidden = true; detailEl.hidden = confirmEl.hidden = resetEl.hidden = true; ui = null; detailId = null; }   // 바깥 클릭으로 초기화 창을 닫을 때도
 function giveUp() {   // 포기: 목록에서 제거 → NPC 머리 위 !가 바로 다시 뜸. 만든 붕어빵·돈은 그대로, 보상 없음
   const i = quests.indexOf(detailId); if (i < 0) return;
-  quests.splice(i, 1); delete questCool[detailId]; delete NPC_QUESTS[detailId].flavor; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
+  quests.splice(i, 1); delete questCool[detailId]; delete NPC_QUESTS[detailId].flavor; if (qState[detailId] === 'IN_PROGRESS') qState[detailId] = 'AVAILABLE'; closeDetail(); updateHUD(); say('주문을 포기했어요', 2);
 }
 function acceptQuest(id) {
-  if (quests.includes(id)) return; quests.push(id);
+  if (quests.length || !['AVAILABLE', 'DIALOGUE'].includes(qState[id])) return;   // 한 번에 한 명만, 같은 부탁을 두 번 받지 않게
+  qState[id] = 'IN_PROGRESS'; quests.push(id);
   const f = NPC_QUESTS[id].flavor, r = SHOP_RECIPES.find(r => r.id === f);
   sfx.quest();
   say(r && !ownedRecipes.has(f) ? `붕어빵 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : f === 'hotteok' ? '노점에서 Tab(또는 아래 버튼)으로 호떡 굽기로 바꿀 수 있어요' : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) || f === 'hotteok' ? 4 : 2.5); updateHUD();
 }
 function deliver(id) {
   const q = NPC_QUESTS[id], i = quests.indexOf(id);
-  if (i < 0 || !ready(q)) return false;   // 중복 보상 방지
+  if (i < 0 || qState[id] !== 'IN_PROGRESS' || !ready(q)) return false;   // 중복 보상 방지
   const used = [], name = needText(q).replace(/ \d+개/g, '');   // 주문한 맛만 골라서 건넨다
   const [SQ, SF] = bagOn ? [bagQ, bagF] : [tray, trayF];
   for (let k = SQ.length - 1; k >= 0 && used.length < q.n; k--) if (SF[k] === fl(q)) { used.push(SQ[k]); SQ.splice(k, 1); SF.splice(k, 1); if (SQ === tray) trayB.splice(k, 1); }
@@ -1947,14 +2019,14 @@ function deliver(id) {
   money += pay; doneCount++; sfx.coin(); sfx.done();
   const word = avg > 0.85 ? '완벽해요! 🌟' : avg > 0.55 ? '맛있네요 😊' : avg > 0.25 ? '음… 조금 아쉬워요' : '이건 좀 실패작 같아요… 😢';
   say(`${q.name.split(' ').pop()}에게 ${name}을 건넸어요. ${word}  +${pay.toLocaleString('ko-KR')}원`, 3);
-  quests.splice(i, 1); questCool[id] = 25;
+  quests.splice(i, 1); qState[id] = 'COMPLETED';
   NPC_LIST.find(o => o.userData.id === id)?.userData.setExpr?.('happy');   // 퀘스트 완료 → 기쁜 표정
-  if (isChapter(id)) { Object.assign(NPC_QUESTS[id], REPEAT[id]); storyStep++; }   // 이야기 한 장 끝 → 다음 사람에게 '!'
+  if (!unlockNext()) phase = 'ENDING';   // 다음 사람에게 '!' / 마지막이면 엔딩 (민수에게 '!')
   updateHUD(); return true;
 }
 function announceNext() {
-  if (storyDone()) say('모든 이야기를 마쳤어요! 이제 마을 사람들이 언제든 붕어빵을 주문해요', 4);
-  else say(`${NPC_QUESTS[STORY_ORDER[storyStep]].name} 머리 위에 !가 떴어요`, 3);
+  if (phase === 'ENDING') say('민수 머리 위에 !가 떴어요. 민수에게 가 보세요', 4);
+  else { const id = MAIN_ORDER.find(i => qState[i] === 'AVAILABLE'); if (id) say(`${NPC_QUESTS[id].name} 머리 위에 !가 떴어요`, 3); }
 }
 function talkPages(lines, last) {   // 대사를 한 장씩 넘기고, 마지막 장에서 last(A, B)로 버튼을 정한다
   let i = 0; const A = $('t-a'), B = $('t-b');
@@ -1981,24 +2053,74 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
   $('t-img').src = portrait(id);
   ui = 'talk'; player.visible = false; sfx.talk();
   $('t-name').textContent = q.dName || q.name; $('t-line').textContent = q.dLine || q.line;
-  const A = $('t-a'), B = $('t-b'), ok = ready(q), st = STORY[id], chapter = isChapter(id);
-  A.style.display = ''; B.onclick = endTalk; talkEl.hidden = false;
-  if (!acc && !('flavor' in q)) { q.flavor = id === 'kid' && chapter ? null : pickFlavor(); if (q.hot && q.flavor === 'hotteok') q.flavor = null; }   // 이번 주문의 맛 (호떡을 따로 시키는 주문이면 붕어빵 쪽은 붕어빵으로)
-  const fLine = !acc && q.flavor ? `그런데… 이번엔 ${fishName(q)}이 먹고 싶어요!${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 붕어빵 상점에서 레시피북을 판다던데요?'}` : null;
-  const offer = (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; };
-  if (acc) {
-    A.textContent = ok ? '건네주기' : `건네주기 (${progText(q)})`; B.textContent = '닫기'; A.disabled = !ok;
-    A.onclick = () => {
-      if (!deliver(id)) return endTalk();
-      if (chapter) talkPages(st.thanks, (A, B) => { const fin = () => { endTalk(); announceNext(); }; A.textContent = '고마워요'; A.disabled = false; A.onclick = fin; B.textContent = '닫기'; B.onclick = fin; });
-      else endTalk();
-    };
+  const A = $('t-a'), B = $('t-b'), ok = ready(q), st = STORY[id], s = qState[id];
+  A.style.display = ''; B.onclick = endTalk; talkEl.hidden = false; talkAfter = null;
+  const only = line => { $('t-line').textContent = line; A.style.display = 'none'; B.textContent = '닫기'; };   // 한 장짜리 인사
+  const last = (label, after) => (A, B) => { talkAfter = after; A.textContent = label; A.disabled = false; A.onclick = endTalk; B.textContent = '닫기'; B.onclick = endTalk; };   // 마지막 장: 어느 버튼(또는 Esc)으로 닫아도 after 실행
+  if (id === 'kid') {   // 민수: 진행 단계마다 다른 이야기
+    if (phase === 'PROLOGUE') talkPages(PROLOGUE, (A, B) => { A.textContent = '같이 가자'; A.disabled = false; A.onclick = () => { endTalk(); startFollow(); }; B.textContent = '다음에'; B.onclick = endTalk; });
+    else if (phase === 'FOLLOW_MINSU') only(FOLLOW_CHAT[chatI++ % FOLLOW_CHAT.length]);
+    else if (phase === 'COOKING_TUTORIAL' && kidArrive) { kidArrive = false; talkPages(ARRIVE, last('알겠어', () => say('포차 앞에서 E를 눌러 안으로 들어가요', 4))); }
+    else if (phase === 'COOKING_TUTORIAL' && tutStep >= TUT_DONE) talkPages(st.thanks, last('천만에', finishTutorial));
+    else if (phase === 'COOKING_TUTORIAL') only('포차 앞에서 E를 누르면 안으로 들어가요. 들어가면 제가 하나씩 알려 줄게요!');
+    else if (phase === 'ENDING') talkPages(ENDING, last('같이 보자', startEnding));
+    else { const nx = MAIN_ORDER.find(i => qState[i] === 'AVAILABLE' || qState[i] === 'IN_PROGRESS'); only(st.idle + (nx ? ` 참, ${NPC_QUESTS[nx].name}도 한번 찾아가 봐요!` : '')); }
+    return;
   }
-  else if (chapter) talkPages(fLine ? [...st.intro, fLine] : st.intro, offer);                       // 이야기 시작 (민수는 튜토리얼)
-  else if (storyDone() && questOpen(id)) { if (fLine) $('t-line').textContent = fLine; offer(A, B); }                // 이야기가 끝난 뒤 반복 주문
-  else { $('t-line').textContent = STORY_ORDER.indexOf(id) < storyStep ? st.idle : st.locked; A.style.display = 'none'; B.textContent = '닫기'; }   // 차례가 아니면 인사만
+  if (s === 'AVAILABLE' && !acc) {   // 이야기 → 부탁(음식·개수) → 수락
+    qState[id] = 'DIALOGUE';
+    if (!('flavor' in q)) { q.flavor = pickFlavor(); if (q.hot && q.flavor === 'hotteok') q.flavor = null; }   // 이번 주문의 맛 (호떡을 따로 시키는 주문이면 붕어빵 쪽은 붕어빵으로)
+    const fLine = q.flavor ? `그런데… 이번엔 ${fishName(q)}이 먹고 싶어요!${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 붕어빵 상점에서 레시피북을 판다던데요?'}` : null;
+    talkPages(fLine ? [...st.intro, fLine] : st.intro, (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; });
+  } else if (s === 'IN_PROGRESS' && acc) {   // 전달 → 완료 대사 + 답례 → 다음 사람 '!'
+    A.textContent = ok ? '건네주기' : `건네주기 (${progText(q)})`; B.textContent = '닫기'; A.disabled = !ok;
+    A.onclick = () => { if (!deliver(id)) return endTalk(); talkPages(st.thanks, last('고마워요', announceNext)); };
+  } else only(s === 'COMPLETED' ? st.idle : st.locked);   // 잠김: 인사만 / 완료: 마을 일상 대화
 }
-function endTalk() { talk = null; ui = null; player.visible = true; talkEl.hidden = true; }
+let talkAfter = null;   // 대화를 닫은 뒤 이어서 할 일 (다음 안내·튜토리얼 끝·엔딩)
+function endTalk() {
+  talk = null; ui = null; player.visible = true; talkEl.hidden = true;
+  for (const id of MAIN_ORDER) if (qState[id] === 'DIALOGUE') qState[id] = 'AVAILABLE';   // 수락하지 않고 닫으면 다시 '!'
+  const f = talkAfter; talkAfter = null; f?.();
+}
+// ---------- 민수: 우체통 앞 → 포차까지 길 따라 걷기 (플레이어가 뒤처지면 기다림) ----------
+const KID_PATH = [[0.5, 18.6], [0.5, 3.6], [1.8, 2.3]].map(([x, z]) => new THREE.Vector3(x, 0, z)), KID_STALL = KID_PATH[KID_PATH.length - 1];
+let kidWalk = null, kidMoving = false;
+function kidGo(path, done) { kidWalk = { path, i: 0, done }; }
+function startFollow() {
+  if (phase !== 'PROLOGUE' || kidWalk) return;   // 두 번 시작하지 않게
+  phase = 'FOLLOW_MINSU'; updateHUD(); say('민수를 따라 포차로 가요', 3);
+  kidGo(KID_PATH, () => { kidArrived = true; });
+}
+function updateKid(dt) {
+  kidMoving = false;
+  const p = customer.position, face = (x, z) => { const a = Math.atan2(x - p.x, z - p.z); customer.rotation.y += Math.atan2(Math.sin(a - customer.rotation.y), Math.cos(a - customer.rotation.y)) * Math.min(1, dt * 6); };
+  if (ui || mode !== 'third') return;
+  if (!kidWalk) { if (phase === 'FOLLOW_MINSU' || phase === 'COOKING_TUTORIAL') face(player.position.x, player.position.z); return; }   // 포차 앞에서는 플레이어 쪽을 봄
+  const to = kidWalk.path[kidWalk.i], end = kidWalk.path[kidWalk.path.length - 1];
+  if (phase === 'FOLLOW_MINSU' && player.position.distanceTo(p) > 6 && player.position.distanceTo(end) > p.distanceTo(end)) { face(player.position.x, player.position.z); return; }   // 뒤처지면 돌아보며 기다림
+  const dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz);
+  if (d < 0.05) { if (++kidWalk.i >= kidWalk.path.length) { const f = kidWalk.done; kidWalk = null; f?.(); } return; }
+  const st = Math.min(d, 2.3 * dt); p.x += dx / d * st; p.z += dz / d * st; kidMoving = true; face(to.x, to.z);
+}
+function finishTutorial() {   // 튜토리얼 끝: 민수가 첫 붕어빵을 맛보고 답례 → 복순 할머니부터 메인 퀘스트
+  if (phase !== 'COOKING_TUTORIAL') return;   // 답례 두 번 방지
+  phase = 'MAIN_QUESTS';
+  const k = trayF.lastIndexOf('red'); if (k >= 0) { tray.splice(k, 1); trayF.splice(k, 1); trayB.splice(k, 1); renderShelf(); }   // 민수가 첫 붕어빵을 한 입
+  money += STORY.kid.reward; sfx.coin(); customer.userData.setExpr?.('happy');
+  unlockNext(); updateHUD();
+  say(`민수가 답례로 ${won(STORY.kid.reward)}을 줬어요. ${NPC_QUESTS[MAIN_ORDER[0]].name} 머리 위에 !가 떴어요`, 4);
+  kidGo([KID_PATH[1], KID_PATH[0], CUST_POS], () => { customer.rotation.y = CUST_ROT; });   // 우체통 앞 원래 자리로
+}
+function startEnding() {   // 엔딩: 다시 불이 켜진 포차와 마을을 천천히 둘러본 뒤 완료
+  if (phase !== 'ENDING' || cine) return;
+  cine = { t: 0, a0: yaw }; ui = 'cine'; sfx.done();
+  say('붕어빵 포차에 다시 불이 켜졌어요. 마을이 다시 따뜻해졌어요!', 7);
+}
+function endCine() {
+  cine = null; ui = null; phase = 'COMPLETED'; updateHUD();
+  say('모든 이야기를 마쳤어요! 이제 마을 사람들과 즐겁게 지내요', 5);
+}
 $('d-close').onclick = closeDetail; $('d-giveup').onclick = () => { confirmEl.hidden = false; };
 $('c-yes').onclick = giveUp; $('c-no').onclick = () => { confirmEl.hidden = true; };
 // 처음부터 다시 시작: 저장을 지우고 새로고침 (돈·레시피·진행 상황 모두 기본값)
@@ -2103,7 +2225,7 @@ function buyRecipe(id) {
 function persist() {
   if (!saveReady) return;
   const qf = {}; for (const id of quests) if (NPC_QUESTS[id].flavor !== undefined) qf[id] = NPC_QUESTS[id].flavor;
-  writeSave({ ...saved, money, tray, trayF, trayB, bagQ, bagF, quests, qf, story: storyStep, done: doneCount, recipesOwned: [...ownedRecipes], items: [...ownedItems] });
+  writeSave({ ...saved, money, tray, trayF, trayB, bagQ, bagF, quests, qf, story: storyStep, prog: phase, qs: Object.fromEntries(MAIN_ORDER.map(id => [id, qState[id] === 'DIALOGUE' ? 'AVAILABLE' : qState[id]])), done: doneCount, recipesOwned: [...ownedRecipes], items: [...ownedItems] });
 }
 (function restoreSave() {
   for (const id of saved.recipesOwned || []) if (SHOP_RECIPES.some(r => r.id === id) && !ownedRecipes.has(id)) { ownedRecipes.add(id); addSauce(id); }
@@ -2113,8 +2235,10 @@ function persist() {
     if (id === 'bag') { bagOn = true; for (const o of village.stallFront || []) if (o) o.visible = false; bagStall.visible = true; }
   }
   if (bagOn && Array.isArray(saved.bagQ) && saved.bagF?.length === saved.bagQ.length) { bagQ.push(...saved.bagQ); bagF.push(...saved.bagF); }
-  for (const id of STORY_ORDER.slice(0, storyStep)) Object.assign(NPC_QUESTS[id], REPEAT[id]);   // 끝난 이야기는 반복 주문으로
-  for (const id of saved.quests || []) if (NPC_QUESTS[id] && !quests.includes(id)) { quests.push(id); if (saved.qf && id in saved.qf) NPC_QUESTS[id].flavor = saved.qf[id]; }
+  for (const id of saved.quests || []) if (!quests.length && (qState[id] === 'IN_PROGRESS' || (!saved.qs && qState[id] === 'AVAILABLE'))) { quests.push(id); qState[id] = 'IN_PROGRESS'; if (saved.qf && id in saved.qf) NPC_QUESTS[id].flavor = saved.qf[id]; }   // 받은 부탁은 진행 중인 한 명만
+  for (const id of MAIN_ORDER) if (qState[id] === 'IN_PROGRESS' && !quests.includes(id)) qState[id] = 'AVAILABLE';
+  if (phase === 'FOLLOW_MINSU') kidGo(KID_PATH, () => { kidArrived = true; });   // 따라가던 중이면 처음 자리에서 다시 안내
+  if (phase === 'COOKING_TUTORIAL') customer.position.copy(KID_STALL);   // 튜토리얼은 포차 앞에서 처음 단계부터
   saveReady = true; renderShelf(); updateHUD();
 })();
 function openShop() {
@@ -2223,7 +2347,7 @@ function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어�
   if (!c || (c.state !== 'cooked' && c.state !== 'burned')) return;
   const q = c.state === 'burned' ? 0 : (quality(c.d[0]) + quality(c.d[1])) / 2 * (c.pressOk ? 1 : 0.85), f = 'hotteok';
   if (q <= 0.25) { removeCake(c); sfx.burnt(); say('실패한 호떡은 버렸어요', 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
-  tray.push(q); trayF.push(f); trayB.push([c.d[0], c.d[1]]);
+  tray.push(q); trayF.push(f); trayB.push([c.d[0], c.d[1]]); tutOut.hot++;
   removeCake(c);
   const raw = s.kind === 'hotteok' ? (s.d[0] + s.d[1]) / 2 < 1.0 : s.d[0] < FISH_PEAK;   // 덜 익은 쪽인지 탄 쪽인지
   if (q > 0.25 || raw) sfx.take(); else sfx.burnt();
@@ -2237,7 +2361,7 @@ function takeOut(s) {
   if (s.state !== 'cooking') return;
   const q = slotQ(s);
   const f = s.kind === 'hotteok' ? 'hotteok' : s.flavor || 'red';
-  tray.push(q); trayF.push(f); trayB.push([s.d[0], s.d[1]]);
+  tray.push(q); trayF.push(f); trayB.push([s.d[0], s.d[1]]); if (f !== 'hotteok') tutOut.fish++;
   setSlotState(s, 'empty');
   if (q > 0.25) sfx.take(); else sfx.burnt();
   const word = q > 0.85 ? '👍 완벽!' : q > 0.55 ? '괜찮아요' : q > 0.25 ? '설익었거나 탔어요' : '숯덩이…';
@@ -2270,6 +2394,11 @@ function tick() {
   p.needsUpdate = true;
 
   if (talk) { camera.position.copy(talk.pos); camera.lookAt(talk.look); }
+  else if (cine) {   // 엔딩: 포차를 중심으로 마을을 천천히 한 바퀴
+    cine.t += dt; const a = cine.a0 + cine.t * 0.3;
+    camera.position.set(STALL.x + Math.sin(a) * 17, 7.5, STALL.z + Math.cos(a) * 17); camera.lookAt(STALL.x, 1.4, STALL.z);
+    if (cine.t > 9) endCine();
+  }
   else if (mode === 'third') {
     let mx = 0, mz = 0;
     if (keys['w'] || keys['arrowup']) mz -= 1; if (keys['s'] || keys['arrowdown']) mz += 1;
@@ -2334,9 +2463,9 @@ function tick() {
   if (mode === 'third') warm.intensity = 14;
   updateFirstPerson(dt);
   { const carry = bagOn && bagQ.length > 0; bagHand.visible = carry && mode === 'third'; bagStall.visible = bagOn && !(carry && mode === 'third'); }   // 담으면 들고 나간다
-  { const dk = player.position.distanceTo(customer.position);   // 부탁을 받기 전까지는 민수 근처로 올 때마다 민수가 먼저 말을 건다
-    if (dk > 2.4) kidGreeted = false;
-    else if (dk < 1.5 && mode === 'third' && !ui && !kidGreeted && isChapter('kid') && !quests.includes('kid')) { kidGreeted = true; startTalk(customer); } }
+  updateKid(dt); tutTick(); if (phase === 'COOKING_TUTORIAL') updateTut();
+  if (kidArrived && phase === 'FOLLOW_MINSU' && mode === 'third' && !ui && player.position.distanceTo(customer.position) < 4) {   // 포차에 같이 도착 → 민수가 들어가는 법을 알려 줌
+    kidArrived = false; phase = 'COOKING_TUTORIAL'; tutStep = 0; kidArrive = true; updateHUD(); startTalk(customer); }
 
   village.update(dt, clock.elapsedTime, player, moving);
   player.userData.update(dt, clock.elapsedTime, moving); updateWalkers(dt); for (const n of NPC_LIST) n.userData.update(dt, clock.elapsedTime, walking(n));
