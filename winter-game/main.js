@@ -1186,8 +1186,35 @@ function makeFish() {
 // 호떡: 위/아래 반쪽을 따로 익힌다 (top=처음 불판에 닿는 면, d[0] / bot=뒤집은 뒤 닿는 면, d[1])
 const hotGeo = new THREE.SphereGeometry(0.19, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 const hotDough = new THREE.CylinderGeometry(0.17, 0.17, 0.032, 24); hotDough.translate(0, 0.016, 0);
+// 호떡 재질: 철판에 닿은 가운데부터 노릇하게, 가장자리는 하얀 반죽, 얼룩덜룩한 갈색 반점 + 기름 윤기
+function hotMat() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }), u = { uBake: { value: 0 } };
+  m.userData.u = u;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uBake = u.uBake;
+    sh.vertexShader = 'varying vec3 vHP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHP = position;');
+    sh.fragmentShader = `varying vec3 vHP;
+uniform float uBake;
+float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float c = smoothstep(0.25, 0.95, vHP.y / 0.19);                 // 0 가장자리 → 1 철판에 닿는 가운데
+      float n = vn(vHP.xz * 38.0) * 0.6 + vn(vHP.xz * 95.0) * 0.4;
+      float b = uBake * (0.55 + 0.6 * c) + (n - 0.5) * 0.45 * c;
+      vec3 col = mix(vec3(0.95, 0.9, 0.76), vec3(0.94, 0.76, 0.46), smoothstep(0.15, 0.65, b));
+      col = mix(col, vec3(0.78, 0.5, 0.22), smoothstep(0.6, 1.05, b));
+      col = mix(col, vec3(0.52, 0.3, 0.12), 0.65 * smoothstep(0.62, 0.95, n) * smoothstep(0.75, 1.1, b));   // 진한 반점
+      float burn = clamp((uBake - 1.1) / 0.5, 0.0, 1.0);
+      col = mix(col, vec3(0.08, 0.05, 0.04), burn * (0.45 + 0.55 * c));
+      diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, 0.42, 0.7 * c * smoothstep(0.5, 1.0, uBake));   // 구워지면 기름 윤기`);
+  };
+  m.customProgramCacheKey = () => 'hotCrust1';
+  return m;
+}
 function makeHotteok() {   // 반죽처럼 살짝 찌그러진 둥근 모양 (호떡마다 다르게)
-  const g = new THREE.Group(), m = () => new THREE.MeshStandardMaterial({ color: 0xf5e6a0, roughness: 0.6 });
+  const g = new THREE.Group(), m = hotMat;
   const geo = hotGeo.clone(), p = geo.attributes.position, A = [0.03, 0.012, 0.012, 0.006].map(v => v * (0.6 + Math.random() * 0.8));
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), th = Math.atan2(z, x), r = 1 + A[0] * Math.cos(2 * th) + A[1] * Math.cos(3 * th) + A[2] * Math.cos(5 * th) + A[3] * Math.cos(7 * th); p.setX(i, x * r); p.setZ(i, z * r); }   // cos만 써서 z 대칭 → 뒤집은 아래쪽과 테두리가 딱 맞음
   geo.computeVertexNormals();
