@@ -807,12 +807,11 @@ centers.forEach(([cx,rz],k)=>{
  for(const b of [-0.17,0.17])cartPart(new THREE.BoxGeometry(sideHinge?0.1:0.07,0.06,sideHinge?0.07:0.1),castIron,hx*(ext+0.01)+(sideHinge?b:0),0.185,hz*(ext+0.01)+(sideHinge?0:b),unit);
  slot.lid=lid;slot.open=true;slot.hAxis=new THREE.Vector3(hz,0,-hx);slot.ang=LID_OPEN;
 });
-const batterSil=(()=>{let p=fishSilhouette.getPoints(40);p.pop();for(let k=0;k<3;k++)p=p.flatMap((a,i)=>{const b=p[(i+1)%p.length];return[a.clone().lerp(b,0.25),a.clone().lerp(b,0.75)];});return new THREE.Shape(p);})();   // 꼬리·지느러미 뾰족한 끝을 둥글게 다듬은 반죽 윤곽
-const batterShape=new THREE.ExtrudeGeometry(batterSil,{depth:0.004,bevelEnabled:true,bevelThickness:0.03,bevelSize:0.026,bevelOffset:-0.026,bevelSegments:10,curveSegments:32});batterShape.rotateX(-Math.PI/2);batterShape.translate(0,0.008,0);   // 반죽 가장자리를 둥글게
-const batterStd=()=>{const m=new THREE.MeshPhysicalMaterial({color:0xf2cf78,emissive:0x2a1a06,roughness:0.5,metalness:0,clearcoat:0.35,clearcoatRoughness:0.38,sheen:0.2,sheenColor:new THREE.Color(0xfff0c8)});m.userData.keep=true;return m;},batterMaterial=batterStd();
+const batterShape=buildFishHalf(true);batterShape.scale(1,0.6,1);batterShape.translate(0,-0.004,0);   // 반죽: 붕어빵과 같은 윤곽에서 가장자리부터 둥글게 부푼 높이맵 (꼬리 끝도 얇게 자연스럽게)
+const batterStd=fish=>{const m=new THREE.MeshPhysicalMaterial({color:0xf2cf78,emissive:0x2a1a06,roughness:0.5,metalness:0,clearcoat:0.35,clearcoatRoughness:0.38,sheen:0.2,sheenColor:new THREE.Color(0xfff0c8)});if(fish){m.alphaMap=batterShape.userData.mask;m.alphaTest=0.5;}m.userData.keep=true;return m;},batterMaterial=batterStd(true),hotBatterMat=batterStd();
 // 붓는 중인 반죽: 물고기 모양 메시를 쓰되, 붓는 지점(uC)에서 반지름 uR 밖은 버려서 액체처럼 퍼져 차오르게 한다
-function makePourMat(){
- const m=batterStd(),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
+function makePourMat(fish){
+ const m=batterStd(fish),u={uC:{value:new THREE.Vector2()},uR:{value:0},uT:{value:0}};m.userData.u=u;
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
   sh.vertexShader='varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLP=position;');
   sh.fragmentShader='varying vec3 vLP;uniform vec2 uC;uniform float uR;uniform float uT;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nvec2 dP=vLP.xz-uC;float an=atan(dP.y,dP.x);if(length(dP)+0.018*sin(an*6.0+uT*5.0)+0.012*sin(an*11.0-uT*7.0)>uR)discard;');};
@@ -1108,7 +1107,7 @@ function cookColor(d) {
 // ---------- 붕어빵 3D: 통통하게 부푼 반쪽(높이맵 메시) 두 장을 위아래로 맞붙인다. 머리는 -x, 등은 +y(모양 좌표)
 // 높이 = 가장자리에서 둥글게 솟는 몸통 + 얕은 양각(눈·입술·아가미·비늘·지느러미 결). 'crust' 값(가장자리·양각일수록 큼)으로 구움색 그라데이션
 const FISH_COL = { batter: new THREE.Color(0xf7e8c4), light: new THREE.Color(0xf6c76c), gold: new THREE.Color(0xf3a22f), caramel: new THREE.Color(0xe08726), edge: new THREE.Color(0xbc6420), burnt: new THREE.Color(0x7a3a1a), char: new THREE.Color(0x24150d) };   // 레퍼런스: 크림 → 밝은 황금 → 황금빛 오렌지 → 진갈색 + 탄 자국
-function buildFishHalf() {
+function buildFishHalf(plain) {   // plain: 비늘·눈 같은 양각 없이 매끈한 반죽 모양
   const out = fishSilhouette.getPoints(40), box = new THREE.Box2().setFromPoints(out), pad = 0.004;
   const minX = box.min.x - pad, minY = box.min.y - pad, W = box.max.x - box.min.x + pad * 2, H = box.max.y - box.min.y + pad * 2, NX = 128, NY = Math.round(NX * H / W);
   const inside = (x, y) => { let c = false; for (let i = 0, j = out.length - 1; i < out.length; j = i++) { const a = out[i], b = out[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
@@ -1133,6 +1132,7 @@ function buildFishHalf() {
     if (y > 0.15) { rel += 0.0018 * Math.max(0, Math.cos((x - y * 0.5) * 95)) * ss(0.15, 0.19, y); }                          // 등지느러미 결
     const pf = Math.hypot((x - 0.0 - (y + 0.07) * 0.4) / 0.07, (y + 0.07) / 0.03);                                           // 배 옆 작은 지느러미
     rel += 0.006 * Math.max(0, 1 - pf * pf) + 0.0012 * Math.max(0, Math.cos((x * 3 + y) * 60)) * Math.max(0, 1 - pf * pf);
+    if (plain) rel = 0;
     const h = inn ? 0.003 + body + dome * ss(0, 0.05, d) + rel * ss(0, 0.02, d) : 0;
     const n = Math.sin(x * 173.1 + y * 91.7) * Math.sin(x * 61.3 - y * 147.9);                  // 불규칙한 구움 얼룩
     pos.push(x, h, -y); uv.push((x - minX) / W, (y - minY) / H);
@@ -1285,9 +1285,9 @@ function setSlotState(s, st) {
   if (s.group) { fishTurn.remove(s.group); s.group = null; }
   if (st === 'batter' || st === 'bean' || st === 'ready') {
     const g = new THREE.Group();
-    const b = new THREE.Mesh(s.kind === 'hotteok' ? hotDough : batterShape, batterMaterial);
+    const b = new THREE.Mesh(s.kind === 'hotteok' ? hotDough : batterShape, s.kind === 'hotteok' ? hotBatterMat : batterMaterial);
     const bw = s.kind === 'hotteok' ? 0.92 : 1; b.scale.set(bw, st === 'ready' ? 1.15 : 1, bw); g.add(b);   // 붕어빵 반죽은 틀을 빈틈없이 채운다
-    if (st === 'ready') { b.material = batterMaterial.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
+    if (st === 'ready') { b.material = b.material.clone(); s.d = [0, 0]; }   // 덮은 반죽: 뚜껑 닫고 구우면 색이 변한다
     if (st === 'bean') {
       const bm = batterStd(); bm.color.setHex(s.kind === 'hotteok' ? 0x8a4b1c : SAUCE_COLOR[s.flavor || 'red']); bm.emissive.setHex(0x000000);   // 소스도 반죽과 같은 윤기 재질
       const red = s.kind !== 'hotteok' && (s.flavor || 'red') === 'red', bean = new THREE.Mesh(red ? beanBlob : beanBall, bm);
@@ -2049,7 +2049,7 @@ function updateFirstPerson(dt) {
       pouring = true; best.fill = Math.min(1, (best.fill || 0) + dt * 0.9);
       if (!best.pour) {
         if (!second) best.kind = menu; sfx.pour();   // 첫 반죽을 부을 때 지금 메뉴(붕어빵/호떡)로 정해진다
-        const g = new THREE.Group(), pm = makePourMat(), bm = new THREE.Mesh(best.kind === 'hotteok' ? hotDough : batterShape, pm); { const bw = best.kind === 'hotteok' ? 0.92 : 1; bm.scale.set(bw, second ? 1.15 : 1, bw); } g.add(bm); g.position.set(best.x, second ? 0.165 : 0.155, best.z); g.rotation.y = best.rot; fishTurn.add(g); best.pour = g; best.pourU = pm.userData.u;
+        const g = new THREE.Group(), pm = makePourMat(best.kind !== 'hotteok'), bm = new THREE.Mesh(best.kind === 'hotteok' ? hotDough : batterShape, pm); { const bw = best.kind === 'hotteok' ? 0.92 : 1; bm.scale.set(bw, second ? 1.15 : 1, bw); } g.add(bm); g.position.set(best.x, second ? 0.165 : 0.155, best.z); g.rotation.y = best.rot; fishTurn.add(g); best.pour = g; best.pourU = pm.userData.u;
         best.pourU.uC.value.set(-0.08, 0);   // 틀 몸통 가운데부터 퍼진다
       }
       best.pourU.uR.value = 0.03 + 0.5 * best.fill; best.pourU.uT.value = clock.elapsedTime;
