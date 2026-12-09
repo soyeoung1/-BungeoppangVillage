@@ -1692,7 +1692,7 @@ const npcTop = n => n.userData.top ??= (n.getWorldPosition(_bp), _nb.setFromObje
 function updateBubble() {
   for (const n of NPC_LIST) {
     const id = n.userData.id, el = markers[id];
-    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n), el, 'block', 50); const src = quests.includes(id) ? 'assets/ui/quest_active.png' : 'assets/ui/quest_open.png'; if (!el.firstChild.src.endsWith(src)) el.firstChild.src = src; } else el.style.display = 'none';   // 머리 꼭대기에서 화면으로 50px 위, 받은 주문은 '…' 말풍선
+    if (mode === 'third' && !ui && (quests.includes(id) || questOpen(id))) { project(n, npcTop(n), el, 'block', 15); const src = quests.includes(id) ? 'assets/ui/quest_active.png' : 'assets/ui/quest_open.png'; if (!el.firstChild.src.endsWith(src)) el.firstChild.src = src; } else el.style.display = 'none';   // 머리 꼭대기에서 화면으로 15px 위, 받은 주문은 '…' 말풍선
   }
 }
 const questBox = $('quest-list');
