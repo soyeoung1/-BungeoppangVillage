@@ -8,7 +8,7 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+port = int(os.environ.get('PORT') or (sys.argv[1] if len(sys.argv) > 1 else 8080))   # 포트가 사용 중이면 실행기가 준 PORT 사용
 NoCache.extensions_map.update({'.js': 'text/javascript', '.webp': 'image/webp', '.glb': 'model/gltf-binary'})
 print(f'붕어빵 마을: http://localhost:{port}')
 http.server.ThreadingHTTPServer(('', port), NoCache).serve_forever()
