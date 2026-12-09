@@ -1177,7 +1177,7 @@ const fishSkin = (() => {
   return t;
 })(), FISH_SKIN_MIX = 0.6;   // 그림을 입히는 정도 (0: 모델 색만, 1: 그림만)
 function fishMat(geo) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.85, sheenColor: new THREE.Color(0xffe2b0), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.38, sheen: 0.2, sheenColor: new THREE.Color(0xfff0c8), alphaMap: geo.userData.mask, alphaTest: 0.5, side: THREE.DoubleSide });
   const u = { uBake: { value: 0 }, cBat: { value: FISH_COL.batter }, cGold: { value: FISH_COL.gold }, cCar: { value: FISH_COL.caramel }, cEdge: { value: FISH_COL.edge }, cBurn: { value: FISH_COL.burnt }, cLight: { value: FISH_COL.light }, cChar: { value: FISH_COL.char }, uSkin: { value: fishSkin }, uSkinMix: { value: FISH_SKIN_MIX } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
@@ -1207,14 +1207,14 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       vec3 sk = mix(texture2D(uSkin, su + vec2(0.0, 0.5)).rgb, texture2D(uSkin, su + vec2(0.5, 0.5)).rgb, smoothstep(0.15, 0.55, uBake));
       sk = mix(sk, texture2D(uSkin, su).rgb, smoothstep(0.55, 0.95, uBake));
       sk = mix(sk, texture2D(uSkin, su + vec2(0.5, 0.0)).rgb, smoothstep(1.1, 1.5, uBake));
-      col = mix(col, sk, uSkinMix);
+      col = mix(col, mix(2.0 * col * sk, 1.0 - 2.0 * (1.0 - col) * (1.0 - sk), step(0.5, col)), uSkinMix);   // 그림은 반죽 색 위에 오버레이로 씌운다
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, 0.4, gGold) + 0.2 * gPatch;   // 잘 구우면 윤기, 탄 곳은 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(outgoingLight * 1.1, diffuseColor.rgb * vec3(0.16, 0.11, 0.07));   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust6';
+  m.customProgramCacheKey = () => 'fishCrust7';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
