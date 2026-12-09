@@ -1206,10 +1206,10 @@ float fnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       col = mix(col, cChar, gPatch * 0.85);
       gGold = smoothstep(0.55, 1.0, b) * (1.0 - burn);
       diffuseColor.rgb = col;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor, 0.4, gGold) + 0.2 * gPatch;   // 잘 구우면 윤기, 탄 곳은 푸석`).replace('#include <opaque_fragment>', `outgoingLight = clamp(outgoingLight * 1.2, diffuseColor.rgb * vec3(0.42, 0.27, 0.16), diffuseColor.rgb * 1.45);   // 그늘은 검정 대신 붕어빵보다 진한 갈색, 강한 조명은 은은하게
+      roughnessFactor = mix(roughnessFactor, 0.4, gGold) + 0.2 * gPatch;   // 잘 구우면 윤기, 탄 곳은 푸석`).replace('#include <opaque_fragment>', `outgoingLight = max(outgoingLight * 1.1, diffuseColor.rgb * vec3(0.16, 0.11, 0.07));   // 주변 조명을 그대로 받되, 그늘이 새까맣게 되지는 않게
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'fishCrust5';
+  m.customProgramCacheKey = () => 'fishCrust6';
   return m;
 }
 const setBake = (half, v) => { const u = half.material.userData.u; if (u) u.uBake.value = v; else half.material.color.copy(cookColor(v)); };   // 호떡(일반 재질)은 색으로
