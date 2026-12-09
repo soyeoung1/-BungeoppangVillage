@@ -1719,7 +1719,7 @@ const progText = q => `${Math.min(have(q), q.n)}/${q.n}${q.hot ? ` · 호떡 ${M
 const fishIcon = 'assets/ui/bungeoppang.png';   // 붕어빵 아이콘 (UI 에셋)
 // 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
 const bubble = document.createElement('div');
-bubble.style.cssText = 'position:fixed;display:none;align-items:center;gap:4px;padding:4px 12px 4px 8px;background:var(--ui-bg);border:var(--ui-bw) solid var(--ui-line);border-radius:var(--ui-r-pill);box-shadow:var(--ui-shadow);transform:translate(-50%,-100%);pointer-events:none;font:800 var(--fs-xl) "NPS","Malgun Gothic",sans-serif;color:var(--ui-ink);z-index:10';
+bubble.style.cssText = 'position:fixed;display:none;align-items:center;gap:4px;padding:6px 14px 6px 10px;background:#fff;border-radius:22px;box-shadow:0 3px 10px #0006;transform:translate(-50%,-100%);pointer-events:none;font:bold 24px "NPS","Malgun Gothic",sans-serif;color:#5a3210;z-index:10';
 bubble.innerHTML = `<img src="${fishIcon}" width="52" height="39"><span></span>`;
 document.body.append(bubble);
 const markers = {};
@@ -1761,20 +1761,22 @@ function updateHUD() {
   persist();
 }
 let msgT = 0;
+const guideBar = new Image(); guideBar.src = 'assets/ui/guide_bar.png';
 const KEY_IMG = { W: 'w', A: 'a', S: 's', D: 'd', E: 'e', X: 'x', Esc: 'esc' };   // 안내창 글자 속 키 → 키캡 그림
 function say(t, sec = 2) {
   const m = $('msg');
-  if (!m.firstChild) m.innerHTML = '<span class="g-txt"></span>';
+  if (!m.firstChild) m.innerHTML = '<img class="g-snow l" src="assets/ui/snow_l.png" alt=""><img class="g-snow r" src="assets/ui/snow_r.png" alt=""><span class="g-txt"></span>';
   const box = m.lastChild; box.replaceChildren();
   let line = document.createElement('span'); box.append(line);
   for (const part of t.split(/(WASD|Esc|(?<![A-Za-z])[WASDEX](?![A-Za-z]))/)) {
     if (!part) continue;
     const keys = part === 'WASD' ? [...part] : KEY_IMG[part] ? [part] : null;
     if (!keys) { line.append(part); continue; }
-    for (const k of keys) { const i = document.createElement('kbd'); i.className = 'g-key'; i.textContent = k; box.append(i); }   // 키캡은 공통 디자인 토큰으로 그린 CSS 키캡
+    for (const k of keys) { const i = document.createElement('img'); i.className = 'g-key'; i.src = `assets/ui/key_${KEY_IMG[k]}.png`; i.alt = k; box.append(i); }
     line = document.createElement('span'); box.append(line);
   }
   m.style.display = 'block'; msgT = sec;
+  if (!guideBar.complete) { m.style.visibility = 'hidden'; guideBar.decode().catch(() => {}).finally(() => m.style.visibility = ''); }   // 판 그림이 오기 전엔 글자만 뜨지 않게
 }
 function setHelp() {}   // 하단 조작 안내 바는 제거함
 
