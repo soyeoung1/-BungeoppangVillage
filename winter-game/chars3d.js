@@ -29,7 +29,8 @@ export async function loadChars({ THREE, toonGrad }) {
   const dup = o => { const c = skClone(o); c.animations = o.animations; return c; };
 
   // ---------- 점토 장난감 질감 (주인공 + 다리 구간 소품): 무광 Standard + 카메라 기준 주광 + 가로등 빛·반사광 + 눈 되비침 + 바닥 같은 푸른 보랏빛 그늘 + AO
-  const CLAY = { key: 0.42, lamp: 0.4, lampR: 5.5, rim: 0.5, bounce: 0.18, shade: 0.55, ao: 0.55, low: 0.7, hero: 0.85, props: 0.85, edge: 0.65, edgeT: 0.026 };   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 아래쪽 밝기(대비) · 주인공/소품 밝기 · 외곽선 진하기
+  const CLAY = { key: 0.42, lamp: 0.4, lampR: 5.5, rim: 0.5, bounce: 0.18, shade: 0.55, ao: 0.55, low: 0.7, hero: 0.85, props: 0.85, edge: 0.65, edgeT: 0.026,
+    cEdge: 0.18, cEdgeT: 0.012, cAo: 0.78, cLow: 0.56, cRim: 0.55, cRimP: 5.0 };   // 캐릭터 전용: 아주 옅은 외곽선 · 진한 AO · 아래쪽 더 어둡게 · 가로등 쪽 얇은 림   // 주광 · 가로등 빛 세기/거리 · 가로등 반사광 · 아래 푸른 반사 · 그늘 바닥 밝기 · AO 세기 · 아래쪽 밝기(대비) · 주인공/소품 밝기 · 외곽선 진하기
   const CU = { uLamps: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) }, uLampN: { value: 0 } };
   const f3 = v => v.toFixed(3);
   const CLAYM = new Map();
@@ -57,21 +58,25 @@ export async function loadChars({ THREE, toonGrad }) {
               lw += a * clamp(nd * 0.6 + 0.4, 0.0, 1.0); rimA += a * max(nd, 0.0); }
             c += alb * vec3(1.0, 0.62, 0.3) * lw * ${f3(CLAY.lamp)};                                   // 가로등 가까이: 따뜻한 주황빛
             c = max(c, alb * vec3(0.55, 0.52, 0.72) * ${f3(CLAY.shade)});                              // 그늘 바닥: 바닥과 같은 푸른 보랏빛
-            float lit = clamp(mix(${f3(CLAY.low)}, 1.0, smoothstep(0.05, 0.95, vHY)) * (1.0 - ${f3(CLAY.ao)} * vAO), 0.0, 1.0);
+            float lit = clamp(mix(${f3(o.char ? CLAY.cLow : CLAY.low)}, 1.0, smoothstep(0.05, 0.95, vHY)) * (1.0 - ${f3(o.char ? CLAY.cAo : CLAY.ao)} * vAO), 0.0, 1.0);
             c *= mix(vec3(0.7, 0.64, 0.84), vec3(1.0), lit);
-            c += alb * vec3(0.6, 0.66, 1.0) * clamp(-wn.y, 0.0, 1.0) * ${f3(CLAY.bounce)};
-            c += vec3(1.0, 0.55, 0.22) * pow(1.0 - clamp(dot(wn, V), 0.0, 1.0), 2.5) * min(rimA, 1.0) * ${f3(CLAY.rim)};   // 가로등 쪽 가장자리만
+            c += alb * vec3(0.6, 0.66, 1.0) * clamp(-wn.y, 0.0, 1.0) * ${f3(CLAY.bounce)};${o.char ? `
+            float facing = clamp(key * 0.9 + lw, 0.0, 1.0);
+            c *= mix(vec3(0.74, 0.74, 0.96), vec3(1.0), smoothstep(0.0, 0.65, facing));            // 빛 반대쪽: 차가운 보라/푸른 그늘
+            c += alb * vec3(0.32, 0.38, 0.62) * clamp(wn.y * 0.5 + 0.5, 0.0, 1.0) * 0.07;          // 위쪽: 겨울 밤하늘 반사
+            c += alb * vec3(1.0, 0.6, 0.3) * lw * clamp(0.5 - wn.y * 0.5, 0.0, 1.0) * 0.12;        // 아래쪽: 가로등 빛이 눈바닥에 튄 따뜻한 반사` : ''}
+            c += vec3(1.0, 0.55, 0.22) * pow(1.0 - clamp(dot(wn, V), 0.0, 1.0), ${f3(o.char ? CLAY.cRimP : 2.5)}) * min(rimA, 1.0) * ${f3(o.char ? CLAY.cRim : CLAY.rim)};   // 가로등 쪽 가장자리만
             outgoingLight = c * ${f3(o.bright ?? CLAY.props)}; }
           #include <opaque_fragment>`);
       };
-      m.customProgramCacheKey = () => 'clay' + (o.bright ?? CLAY.props); m.userData.clay = true;
+      m.customProgramCacheKey = () => 'clay' + (o.bright ?? CLAY.props) + (o.char ? 'c' : ''); m.userData.clay = true;
       CLAYM.set(key, m);
     }
     return CLAYM.get(key);
   };
   // 부드러운 외곽선: 뒷면 껍질을 두께 t만큼 부풀리고, 바깥 가장자리로 갈수록 투명하게(번지듯) 사라짐. scaled: t를 월드 두께로
-  const edgeMat = (t, scaled) => {
-    const m = new THREE.MeshBasicMaterial({ color: 0x6a4a58, side: THREE.BackSide, transparent: true, opacity: CLAY.edge, depthWrite: false });
+  const edgeMat = (t, scaled, op = CLAY.edge) => {
+    const m = new THREE.MeshBasicMaterial({ color: 0x6a4a58, side: THREE.BackSide, transparent: true, opacity: op, depthWrite: false });
     m.onBeforeCompile = sh => {
       sh.uniforms.uT = { value: t };
       sh.vertexShader = 'uniform float uT;\nvarying vec3 vEN, vEV;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * ' + (scaled ? 'uT / length(modelMatrix[0].xyz);' : 'uT;'))
@@ -103,7 +108,7 @@ export async function loadChars({ THREE, toonGrad }) {
     const parts = []; root.traverse(o => { if (o.isMesh && CLAY_GEO.includes(o.name)) { o.geometry = o.geometry.clone(); parts.push(o); } });   // NPC와 공유하지 않게 복제
     bakeAO(parts);
     const U = { base: { value: 0 }, h: { value: height } }, wp = new THREE.Vector3();
-    wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material, { ...U, bright: CLAY.hero }); });
+    wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material, { ...U, bright: CLAY.hero, char: true }); });
     root.getObjectByName('base_body').onBeforeRender = () => { U.base.value = wrap.getWorldPosition(wp).y; };   // 발 높이 (위→아래 음영 기준)
   }
 
@@ -120,8 +125,8 @@ export async function loadChars({ THREE, toonGrad }) {
     root.updateMatrixWorld(true);
     const list = []; root.traverse(o => { if (o.isMesh && !o.userData.isOutline && o.name !== 'face' && !o.userData.faceFx && (o.material?.isMeshToonMaterial || o.material?.userData.clay)) list.push(o); });   // 얼굴 표정(눈·코·입)에는 외곽선 없음
     for (const m of list) {
-      const ws = m.getWorldScale(new THREE.Vector3()), t = (soft ? CLAY.edgeT : 0.015) / (((Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3) || 1);
-      if (soft) { const mat = edgeMat(t); let o; if (m.isSkinnedMesh) { o = new THREE.SkinnedMesh(m.geometry, mat); o.bind(m.skeleton, m.bindMatrix); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); } else { o = new THREE.Mesh(m.geometry, mat); m.add(o); } o.userData.isOutline = o.userData.noOutline = true; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; continue; }
+      const ws = m.getWorldScale(new THREE.Vector3()), t = (soft ? CLAY.cEdgeT : 0.015) / (((Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3) || 1);
+      if (soft) { const mat = edgeMat(t, false, CLAY.cEdge); let o; if (m.isSkinnedMesh) { o = new THREE.SkinnedMesh(m.geometry, mat); o.bind(m.skeleton, m.bindMatrix); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale); m.parent.add(o); } else { o = new THREE.Mesh(m.geometry, mat); m.add(o); } o.userData.isOutline = o.userData.noOutline = true; o.castShadow = o.receiveShadow = false; o.frustumCulled = false; continue; }
       const mat = new THREE.MeshBasicMaterial({ color: 0x6a4a48, side: THREE.BackSide });
       mat.onBeforeCompile = sh => { sh.uniforms.uT = { value: t }; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uT;'); };
       mat.customProgramCacheKey = () => 'charOutline';
@@ -354,7 +359,7 @@ export async function loadChars({ THREE, toonGrad }) {
     const hat = mesh(CYL, soft(0x1c1a22), 0, 1.98, 0); hat.scale.set(0.2, 0.3, 0.2); g.add(hat); const brim = mesh(CYL, soft(0x1c1a22), 0, 1.84, 0); brim.scale.set(0.34, 0.04, 0.34); g.add(brim);
     const band = mesh(CYL, soft(0xb85a4a), 0, 1.88, 0); band.scale.set(0.205, 0.06, 0.205); g.add(band);
     { const U = { base: { value: 0 }, h: { value: 2.1 } }, wp = new THREE.Vector3();   // 점토 재질 + 부드러운 외곽선 (양 캐릭터와 같은 규칙)
-      wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material, { ...U, key: 'snow' + o.material.uuid, bright: CLAY.hero }); });
+      wrap.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) o.material = clayMat(o.material, { ...U, key: 'snow' + o.material.uuid, bright: CLAY.hero, char: true }); });
       g.children[0].onBeforeRender = () => { U.base.value = wrap.getWorldPosition(wp).y; }; charOutline(wrap, true); }
     let ph = Math.random() * 6;
     wrap.userData.update = (dt, t, moving) => { ph += dt * (moving ? 9 : 2); g.scale.y = 1 + Math.sin(ph) * 0.012; g.rotation.z = Math.sin(ph * 0.5) * 0.02; g.position.y = moving ? Math.abs(Math.sin(ph)) * 0.07 : 0; };

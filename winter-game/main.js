@@ -1272,10 +1272,10 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
 // 발밑 둥근 그림자: 가운데가 진하고 가장자리로 흐려지는 원 (캐릭터를 따라 움직임)
 {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#999999'); gr.addColorStop(1, '#000000');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#d8d8d8'); gr.addColorStop(0.7, '#404040'); gr.addColorStop(1, '#000000');   // 주민: 발밑에 작고 진한 접지 그림자
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-  const geo = new THREE.CircleGeometry(0.66, 32); geo.rotateX(-Math.PI / 2);
-  const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const geo = new THREE.CircleGeometry(0.5, 32); geo.rotateX(-Math.PI / 2);
+  const sm = new THREE.MeshBasicMaterial({ color: 0x1a1830, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   // 주인공(점토 질감): 발 가까이는 진하고 바깥으로 넓게 흐려지는 그림자
   const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const x2 = c2.getContext('2d');
   const g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32); g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.4, '#f0f0f0'); g2.addColorStop(0.72, '#707070'); g2.addColorStop(1, '#000000');
@@ -1285,7 +1285,7 @@ for (const [id, [x, z]] of Object.entries(NPC_SPOTS)) {
   for (const ch of [player, ...NPC_LIST]) {
     const noCast = () => ch.traverse(o => { if (o.isMesh) o.castShadow = false; }); noCast();   // 달빛 그림자 대신 원형 그림자만
     const wear = ch.userData.wear; if (wear) ch.userData.wear = id => { wear(id); noCast(); };   // 옷을 입어도 다시 생기지 않게
-    const s = ch === player ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = ch === player ? 3 : 1; ch.add(s); }   // 주인공 그림자는 빛 웅덩이(2) 위에
+    const s = ch === player ? new THREE.Mesh(pgeo, psm) : new THREE.Mesh(geo, sm); s.position.y = 0.04; s.userData.noOutline = true; s.renderOrder = ch === player ? 3 : 1; if (ch.userData.id === 'popo') s.scale.setScalar(1.3); ch.add(s); }   // 주인공 그림자는 빛 웅덩이(2) 위에
 }
 scene.add(player, ...NPC_LIST);
 // 어슬렁 걷기: 주민은 트리 광장 안에서만 자유롭게 돌아다님 (민수는 우체통 앞 고정). 플레이어가 가까이 오거나 대화 중이면 멈춤
