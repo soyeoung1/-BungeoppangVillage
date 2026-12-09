@@ -9,7 +9,7 @@
 @font-face{font-family:"NPS";src:url(assets/fonts/NPSfont_extrabold.ttf),url(assets/fonts/AsiaSindiNaru-M.ttf);font-weight:800;font-display:block}
 :root{--ink:#35231c;--gold:#e7bf77;--edge:#6e4729;--ivory:#fff2ce;--serif:"NPS","NPS","Malgun Gothic",sans-serif}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f2;font-family:"NPS","Malgun Gothic",sans-serif;cursor:image-set(url(assets/ui/pointer_a_2x.png) 1.54x) 7 4,auto}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f2;font-family:"NPS","Malgun Gothic",sans-serif;cursor:image-set(url(assets/ui/pointer_a_2x.png) 1.54x) 4 2,auto}
 canvas{display:block}
 #hud,#help,#msg{position:fixed;z-index:5;pointer-events:none}
 #hud{zoom:1.05;top:4.6px;left:4.76px;display:grid;justify-items:start;gap:0;color:var(--ink)}
@@ -77,7 +77,7 @@ button.btn,#c-yes,#c-no,#r-yes,#r-no,#t-a,#t-b{font:700 15px var(--serif);border
 .t-btns{margin-bottom:10px}
 #title{position:fixed;inset:0;z-index:100;overflow:hidden;background:#2b2350}#title[hidden]{display:none}
 #title .ti-art{position:absolute;left:50%;top:50%;width:max(100vw,100vh*1678/1023);aspect-ratio:1678/1023;transform:translate(-50%,-50%);background:url(assets/ui/title.webp) center/100% 100% no-repeat}
-#title button{position:absolute;left:31.8%;top:43.4%;width:34.5%;height:15%;border:0;border-radius:40px;background:transparent;cursor:pointer;transition:transform .15s,filter .15s}#title button:hover{transform:scale(1.04);filter:brightness(1.08) drop-shadow(0 0 12px #ffe7a8)}
+#title button{position:absolute;left:31.8%;top:43.4%;width:34.5%;height:15%;border:0;border-radius:40px;background:transparent;cursor:image-set(url(assets/ui/hand_point_2x.png) 1.54x) 9 1,pointer;transition:transform .15s,filter .15s}#title button:hover{transform:scale(1.04);filter:brightness(1.08) drop-shadow(0 0 12px #ffe7a8)}
 #t-a:disabled{filter:grayscale(1) brightness(1.1);opacity:.7}
 /* 레시피북 상점: 기준 1448x1086, --s로 통째 스케일. 패널·버튼은 border-image 9-slice (border-width 0 + image-width로 그려 내용은 박스 전체 기준 정렬) */
 #shop{--shop-bg:none;--shop-font:"ShopFont","NPS","Malgun Gothic",sans-serif;position:fixed;inset:0;z-index:32;background:var(--shop-bg) center/cover no-repeat;font-family:var(--shop-font);user-select:none}
@@ -102,7 +102,7 @@ button.btn,#c-yes,#c-no,#r-yes,#r-no,#t-a,#t-b{font:700 15px var(--serif);border
 .sh-price .sh-coin{width:45px;height:45px}
 .sh-buy{left:38.5px;top:424px;width:285px;height:64px;padding-bottom:10px!important;border-image:url(assets/ui/button_red.png) 40 fill/36px stretch!important;color:#fff;font-size:36px!important;font-weight:800;text-shadow:2px 0 #8e1d14,-2px 0 #8e1d14,0 2px #8e1d14,0 -2px #8e1d14,2px 2px #8e1d14,-2px 2px #8e1d14,2px -2px #8e1d14,-2px -2px #8e1d14}
 .sh-card.own{filter:grayscale(1) brightness(.85)}
-.sh-tab{top:228px;width:362px;height:80px;display:flex;align-items:center;justify-content:center;padding-bottom:10px!important;border-image:url(assets/ui/button_cream.png) 40 fill/40px stretch!important;color:#6B3F1E;font-size:44px;font-weight:800;cursor:pointer!important}
+.sh-tab{top:228px;width:362px;height:80px;display:flex;align-items:center;justify-content:center;padding-bottom:10px!important;border-image:url(assets/ui/button_cream.png) 40 fill/40px stretch!important;color:#6B3F1E;font-size:44px;font-weight:800;cursor:image-set(url(assets/ui/hand_point_2x.png) 1.54x) 9 1,pointer!important}
 .sh-tab.on{border-image:url(assets/ui/button_red.png) 40 fill/40px stretch!important;color:#fff;-webkit-text-stroke:8px #9b2a1e;paint-order:stroke fill}
 #sh-close{left:586px;top:876px;width:262px;height:88px;padding-bottom:10px!important;border-image:url(assets/ui/button_cream.png) 40 fill/40px stretch!important;color:#6B3F1E;font-size:40px;font-weight:800}
 </style>
@@ -147,7 +147,7 @@ button.btn,#c-yes,#c-no,#r-yes,#r-no,#t-a,#t-b{font:700 15px var(--serif);border
 <div id="title"><div class="ti-art"><button id="ti-start" aria-label="게임 시작"></button></div></div>
 <script>try { if (localStorage.getItem('bungeo-started')) document.getElementById('title').hidden = true; } catch (e) { }</script>
 <div id="tut" hidden><div class="t-box"><span class="tut-name">민수</span><img class="tut-img" src="assets/npc/minsu.png" alt=""><p class="tut-line"></p></div></div>
-<button id="menu-btn" hidden style="position:fixed;right:24px;bottom:24px;z-index:12;display:flex;align-items:center;gap:8px;padding:18px 28px 12px 26px;border:0 solid transparent;border-image:url(assets/ui/quest_panel.png) 74 90 fill/34px 40px 36px/6px 10px 10px 4px stretch;background:none;color:#6B3F1E;font:800 18px 'NPS','Malgun Gothic',sans-serif;cursor:pointer"></button>
+<button id="menu-btn" hidden style="position:fixed;right:24px;bottom:24px;z-index:12;display:flex;align-items:center;gap:8px;padding:18px 28px 12px 26px;border:0 solid transparent;border-image:url(assets/ui/quest_panel.png) 74 90 fill/34px 40px 36px/6px 10px 10px 4px stretch;background:none;color:#6B3F1E;font:800 18px 'NPS','Malgun Gothic',sans-serif;cursor:image-set(url(assets/ui/hand_point_2x.png) 1.54x) 9 1,pointer"></button>
 <style>#menu-btn[hidden]{display:none!important}#menu-btn img{width:40px;height:30px;object-fit:contain}#menu-btn small{font-size:13px;opacity:.75}</style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}
