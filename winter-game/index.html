@@ -35,6 +35,7 @@ canvas{display:block}
 #order:has(.q-card) .quest-head{padding-bottom:13px;margin-bottom:3px;background:url(assets/ui/divider.png) 5px bottom/calc(100% - 5px) 3px no-repeat}
 #help{background:linear-gradient(110deg,#30261fee,#44352be8);color:var(--ivory);border:1px solid #c5a36e;border-radius:5px;box-shadow:0 2px 6px #21191050}
 #help{left:clamp(10px,1.7vw,24px);bottom:12px;max-width:calc(100vw - 28px);display:flex;gap:4px 13px;flex-wrap:wrap;align-items:center;padding:6px 10px;font-size:12px}
+#reset-tip{position:fixed;z-index:5;pointer-events:none;top:10px;right:12px;display:flex;align-items:center;gap:6px;padding:4px 12px 4px 6px;font:700 14px "NPS","Malgun Gothic",sans-serif;background:linear-gradient(110deg,#30261fee,#44352be8);color:var(--ivory);border:1px solid #c5a36e;border-radius:5px;box-shadow:0 2px 6px #21191050}#reset-tip img{height:28px}
 #help span{white-space:nowrap}kbd{font:700 .92em "NPS","Malgun Gothic",sans-serif;color:#ffdf9b;margin-right:4px}
 #msg{left:50%;bottom:85px;transform:translateX(-50%);max-width:88vw;width:max-content;box-sizing:border-box;min-width:260px;min-height:58px;padding:6px 32px;display:none;color:#fff1d6;font:700 18px "NPS","Malgun Gothic",sans-serif;text-align:center;text-shadow:0 1px 2px #2a1407;border:0 solid transparent;border-image:url(assets/ui/guide_bar.png) 0 72 fill/0 29px stretch;filter:drop-shadow(0 3px 5px #0005)}
 .g-txt{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;min-height:46px;line-height:1.3}.g-key{height:34px;vertical-align:middle}.g-key+.g-key{margin-left:-2px}
@@ -108,6 +109,7 @@ button.btn,#c-yes,#c-no,#r-yes,#r-no,#t-a,#t-b{font:700 15px var(--serif);border
 </head>
 <body>
 <div id="loading">마을 불러오는 중...</div>
+<div id="reset-tip"><img src="assets/ui/key_esc.png" alt="Esc">처음부터 다시 하려면 Esc를 눌러요</div>
 <aside id="hud" aria-label="게임 정보">
   <div id="purse" aria-label="보유 현금"><i class="coin" aria-hidden="true"></i><span id="money">0원</span></div>
   <section id="order" aria-labelledby="quest-heading">
