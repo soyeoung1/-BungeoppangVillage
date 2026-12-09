@@ -587,7 +587,7 @@ function recipeShop(x, z) {
   const bulbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(2.2) });
   for (let i = 0; i < 9; i++) { const bx = -W / 2 + 0.4 + i * (W - 0.8) / 8, by = base + 2.22 - Math.sin(i / 8 * Math.PI) * 0.16; const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), bulbM); b.position.set(bx, by, fz + 1.15); g.add(b); }
   // 큰 간판 (차양 위, 벽 위쪽)
-  const board = part(3.8, 0.95, 0.16, trim, 0, topY + 0.6, fz + 0.75, g, { out: true }); board.material = mat(0xffffff, { map: signTexture('붕어빵 상점') });
+  const board = part(3.8, 0.95, 0.16, trim, 0, topY + 0.6, fz + 0.75, g, { out: true }); board.material = mat(0xffffff, { map: signTexture('양마을 상점') });
   blob(g, 1.95, 0.12, 0.16, 0, topY + 1.1, fz + 0.75); for (const s of [-1, 1]) part(0.12, 0.9, 0.12, dark, s * 1.5, topY + 0.1, fz + 0.7, g);   // 지붕 앞 간판 + 받침
   // 지붕: 가로 방향 박공(집은 앞이 삼각형, 상점은 옆이 삼각형) + 두꺼운 눈
   const rg = new THREE.Group(); rg.rotation.y = Math.PI / 2; g.add(rg);
@@ -1788,7 +1788,7 @@ for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, ho
 const hotHave = () => (bagOn ? bagF : trayF).filter(f => f === 'hotteok').length;
 const ready = q => have(q) >= q.n && hotHave() >= (q.hot || 0);
 const needText = q => `${fishName(q)} ${q.n}개${q.hot ? ` + 호떡 ${q.hot}개` : ''}`;
-const progText = q => `${Math.min(have(q), q.n)}/${q.n}${q.hot ? ` · 호떡 ${Math.min(hotHave(), q.hot)}/${q.hot}` : ''}`;
+const progText = q => `${fishName(q).replace('맛 ', ' ')} ${Math.min(have(q), q.n)}/${q.n}개${q.hot ? `, 호떡 ${Math.min(hotHave(), q.hot)}/${q.hot}개` : ''}`;   // 퀘스트 창: 슈크림 붕어빵 0/2개, 호떡 0/1개
 const fishIcon = 'assets/ui/bungeoppang.png';   // 붕어빵 아이콘 (UI 에셋)
 // 민수(꼬마) 머리 위 주문 말풍선: 아이콘 + 개수(2개 이상이면 x2), NPC 머리 위 '!' = 받을 수 있는 주문
 const bubble = document.createElement('div');
@@ -1826,7 +1826,7 @@ function updateHUD() {
     const q = NPC_QUESTS[id], ok = ready(q), card = document.createElement('div');
     card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => { sfx.click(); openDetail(id); };
     card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>
-      <div class="q-mid"><img src="${snackIcon(q)}" alt=""><div class="q-info"><strong>${needText(q)}</strong><em>${progText(q)}</em></div></div>
+      <div class="q-mid"><img src="${snackIcon(q)}" alt=""><div class="q-info"><strong>${progText(q)}</strong></div></div>
       <div class="q-foot"><span>답례</span><span class="q-pay"><i class="coin"></i>${q.reward.toLocaleString('ko-KR')}원</span></div>`;
     questBox.append(card);
   }
@@ -2028,7 +2028,7 @@ function acceptQuest(id) {
   qState[id] = 'IN_PROGRESS'; quests.push(id);
   const f = NPC_QUESTS[id].flavor, r = SHOP_RECIPES.find(r => r.id === f);
   sfx.quest();
-  say(r && !ownedRecipes.has(f) ? `붕어빵 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : f === 'hotteok' ? '노점에서 Tab(또는 아래 버튼)으로 호떡 굽기로 바꿀 수 있어요' : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) || f === 'hotteok' ? 4 : 2.5); updateHUD();
+  say(r && !ownedRecipes.has(f) ? `양마을 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : f === 'hotteok' ? '노점에서 Tab(또는 아래 버튼)으로 호떡 굽기로 바꿀 수 있어요' : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) || f === 'hotteok' ? 4 : 2.5); updateHUD();
 }
 function deliver(id) {
   const q = NPC_QUESTS[id], i = quests.indexOf(id);
@@ -2093,7 +2093,7 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
   if (s === 'AVAILABLE' && !acc) {   // 이야기 → 부탁(음식·개수) → 수락
     qState[id] = 'DIALOGUE';
     if (!('flavor' in q)) { q.flavor = pickFlavor(); if (q.hot && q.flavor === 'hotteok') q.flavor = null; }   // 이번 주문의 맛 (호떡을 따로 시키는 주문이면 붕어빵 쪽은 붕어빵으로)
-    const fLine = q.flavor ? `그런데… 이번엔 ${fishName(q)}이 먹고 싶어요!${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 붕어빵 상점에서 레시피북을 판다던데요?'}` : null;
+    const fLine = q.flavor ? `그런데… 이번엔 ${fishName(q)}이 먹고 싶어요!${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 양마을 상점에서 레시피북을 판다던데요?'}` : null;
     talkPages(fLine ? [...st.intro, fLine] : st.intro, (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; });
   } else if (s === 'IN_PROGRESS' && acc) {   // 전달 → 완료 대사 + 답례 → 다음 사람 '!'
     A.textContent = ok ? '건네주기' : `건네주기 (${progText(q)})`; B.textContent = '닫기'; A.disabled = !ok;
