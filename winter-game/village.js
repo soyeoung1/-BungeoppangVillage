@@ -158,9 +158,6 @@ export async function buildVillage(ctx) {
     prop('pf:tree-pine-snow', 0.2, -27.6, { s: 4.6, sway: 0.008, collide: 0.2 }); prop('td:snow-detail-rocks-large', -4.2, -19.6, { s: 2.2 });
     // 단 아랫자락 바위 (Platformer rocks)
     for (const [x, z] of [[-7.4, -18.6], [7.0, -19.4], [-21.5, 9.5], [20.8, 11.2], [-9.5, 21.2], [9.8, 21.8]]) prop('pf:rocks', x, z, { s: R(2.2, 3.0), collide: 0.3 });
-    // 노점 양옆 나무통 (Platformer barrel)
-    for (const sx of [-1, 1]) prop('pf:barrel', sx * 3.0, ctx.STALL.z - 0.9, { s: 2.0, collide: 0.3, fixed: true });
-    prop('pf:crate', -3.1, ctx.STALL.z - 2.0, { s: 1.6, rot: 0.3, fixed: true });
   }
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 

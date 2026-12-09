@@ -721,6 +721,13 @@ for(const x of [-1.25,1.25]) stallPlane(lightsTex,2.5,2.5*162/587,x,2.55,1.4,{gl
 // 양쪽 빨간 등 (앞 기둥)
 const lanternTex=stallTex('03_lantern.png');
 for(const s of [-1,1]) stallPlane(lanternTex,0.6,0.6*315/235,s*2.42,2.45,1.24,{glow:0.7});
+// 옆면 천막: 위 빨간 띠 + 투명 비닐 + 아래 빨간 띠 (앞뒤 기둥 사이)
+const sideVinyl=new THREE.MeshStandardMaterial({color:0xffd8c2,transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide,roughness:0.4});
+for(const x of [-2.44,2.44]){
+  const v=cartPart(new THREE.PlaneGeometry(3.42,2.2),sideVinyl,x,2.2,-0.59);v.rotation.y=Math.PI/2;v.castShadow=false;
+  panel(0.04,0.3,3.46,redM,x,3.33,-0.59);
+  panel(0.04,0.16,3.46,redM,x,1.12,-0.59);
+}
 // 투명 비닐막: 앞 기둥에서 바깥으로
 stallPlane(stallTex('04_vinyl_curtain_left.png'),1.25,1.25*573/320,-3.0,1.15,1.14,{opacity:0.92});
 stallPlane(stallTex('05_vinyl_curtain_right.png'),1.25,1.25*572/317,3.0,1.15,1.14,{opacity:0.92});
