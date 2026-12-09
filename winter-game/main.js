@@ -994,7 +994,7 @@ function updateCakes(dt, k) {
       if (was < 1 && c.d[c.side] >= 1) { sparkle(c); if (c.state === 'flipped') setCake(c, 'cooked'); }
       if (c.d[c.side] >= 1.6) { setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 탔어요', 1.5); }
     }
-    if (onGrill(c) && c.state !== 'grilling') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
+    if (onGrill(c) && c.state !== 'grilling' && menu !== 'fish') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
     setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
@@ -1008,7 +1008,7 @@ function updateCakes(dt, k) {
     else c.g.position.y = (onGrill(c) ? GRILL_Y : BOARD.y) + half + hop;
     c.sugarT = Math.max(0, c.sugarT - dt * 3); c.sugar.position.y = 0.04 + c.sugarT * 0.5;   // 설탕이 톡 떨어진다
     // 타이밍 고리: 굽는 면(누르는 중엔 누름 정도)이 초록 구간이면 초록
-    c.ring.visible = cooking;   // 누른 뒤부터 고리가 서서히 차오름
+    c.ring.visible = cooking && menu !== 'fish';   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
     if (c.ring.visible) {
       const pr = false, v = c.d[c.side], [lo, hi] = GREEN.bake;
       c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75));
