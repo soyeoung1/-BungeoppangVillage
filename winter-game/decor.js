@@ -200,17 +200,26 @@ export async function buildDecor(v, ctx) {
 
   // ───────── 개울 다리 (0,24) + 스폰(0,29) 첫인상: 양옆 작은 나무·눈더미·등불 ─────────
   {
-    // 입구 길 양옆 울타리: 실제 길(휘어진 돌바닥) 가장자리를 따라 바깥으로 0.5m 띄워서 이어 붙임
+    // 입구 길 양옆 울타리: 곧은 길(x=0)과 평행한 직선 목재 울타리 (기둥 일정 간격 + 가로대 2개 + 기둥 위·아래 눈). 양 끝(입구·광장 쪽)은 열어 둠
     const EP = PATHS.find(P => P.wd >= 3);
-    if (EP) for (const side of [-1, 1]) {
-      const pts = EP.pts, chain = [];
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const x = pts[i][0] + side * (b[1] - a[1]) / l * (EP.wd / 2 + 0.5), z = pts[i][1] - side * (b[0] - a[0]) / l * (EP.wd / 2 + 0.5);
-        if (z < 12.6 || z > 31) continue;
-        if (!chain.length || Math.hypot(x - chain[chain.length - 1][0], z - chain[chain.length - 1][1]) > 2.0) chain.push([x, z]);
+    if (EP) {
+      const Z1 = 12.6, Z2 = 31, N = Math.round((Z2 - Z1) / 1.7), GAP = (Z2 - Z1) / N, xs = [-1, 1].map(sd => sd * (EP.wd / 2 + 0.5));
+      const parts = [   // [모양, 재질, 개수, 배치(i,k) → [x,y,z,sx,sy,sz]]
+        [new THREE.BoxGeometry(1, 1, 1), mat(0xc0763c), (N + 1) * 2, (i, x) => [x, 0.47, Z1 + i * GAP, 0.17, 0.94, 0.17]],                          // 기둥
+        [new THREE.BoxGeometry(1, 1, 1), mat(0xdc9554), N * 4, (i, x, r) => [x, r ? 0.68 : 0.36, Z1 + (i + 0.5) * GAP, 0.07, 0.12, GAP - 0.12]],    // 가로대 2개
+        [new THREE.BoxGeometry(1, 1, 1), snowMat, N * 4, (i, x, r) => [x, (r ? 0.68 : 0.36) + 0.075, Z1 + (i + 0.5) * GAP, 0.09, 0.035, GAP - 0.2]],  // 가로대 위 얇은 눈
+        [ballGeo, snowMat, (N + 1) * 2, (i, x) => [x, 0.95, Z1 + i * GAP, 0.13, 0.075, 0.13]],                                                       // 기둥 위 둥근 눈
+        [ballGeo, driftMat, (N + 1) * 2, (i, x) => [x, 0.0, Z1 + i * GAP, 0.26, 0.09, 0.24]],                                                         // 기둥 아래 쌓인 눈
+      ], dm = new THREE.Object3D();
+      for (const [g, m, cnt, at] of parts) {
+        const im = new THREE.InstancedMesh(g, m, cnt); let k = 0;
+        for (const x of xs) for (let i = 0; i <= N; i++) for (const r of cnt > (N + 1) * 2 ? [0, 1] : [0]) {
+          if (cnt > (N + 1) * 2 && i === N) continue;
+          const [px, py, pz, sx, sy, sz] = at(i, x, r); dm.position.set(px, py, pz); dm.scale.set(sx, sy, sz); dm.updateMatrix(); im.setMatrixAt(k++, dm.matrix);
+        }
+        im.count = k; im.castShadow = m !== driftMat; im.receiveShadow = true; im.userData.noOutline = true; scene.add(im);
       }
-      for (let i = 1; i < chain.length; i++) fenceLine(chain[i - 1][0], chain[i - 1][1], chain[i][0], chain[i][1]);
+      for (const x of xs) for (let i = 0, m = Math.ceil((Z2 - Z1) / 0.4); i <= m; i++) COLLIDERS.push({ x, z: Z1 + (Z2 - Z1) * i / m, r: 0.28 });   // 울타리를 따라 촘촘히 막음 (전과 같은 방식)
     }
     // 한 쌍씩 작은 전나무 + 눈더미 (통과 가능한 작은 소품)
     [[-6.4, 30.6, 'tree-snow-a'], [6.6, 30.0, 'tree-snow-c'], [-6.2, 26.9, 'tree-snow-b'], [6.4, 27.5, 'tree-snow-a'], [-4.6, 21, 'tree-snow-c'], [4.7, 21.5, 'tree-snow-b'], [-4.2, 17, 'tree-snow-a'], [4.6, 18.5, 'tree-snow-c']]

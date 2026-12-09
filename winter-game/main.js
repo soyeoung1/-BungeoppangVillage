@@ -183,6 +183,29 @@ const COBBLE_TILE = 3.2, SNOW_TILE = 4;                                    // �
 function cobbleMat(wd, len) {
   return new THREE.MeshToonMaterial({ map: cobbleBase.share(wd / COBBLE_TILE, len / COBBLE_TILE), color: 0xe6d2bc, gradientMap: toonGrad, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }
+// 길: 에셋 시트(path_fence_sheet.webp) 위쪽 돌길 3칸(눈 적음·보통·많음)을 셰이더에서 잘라 씀.
+// 폭 방향은 한 장이 길 폭을 꽉 채워(가장자리 눈 그대로), 길이 방향은 거울 반복 + 구간마다 다른 칸을 골라 경계에서 섞음 → 같은 무늬 반복이 덜 보임
+const pathSheet = new THREE.TextureLoader().load('assets/backdrop/path_fence_sheet.webp'); pathSheet.colorSpace = THREE.SRGBColorSpace; pathSheet.anisotropy = 8;
+function pathSnowMat(wd) {
+  const m = new THREE.MeshToonMaterial({ map: pathSheet, color: 0xfaf4f2, gradientMap: toonGrad, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uW = { value: wd / 2.6 };   // ribbonGeo의 uv 한 칸 = 2.6m
+    sh.fragmentShader = `uniform float uW;
+float pHash(float k) { return fract(sin(k * 91.7 + 13.1) * 43758.5453); }
+int pVar(float k) { float h = pHash(k); return h < 0.4 ? 0 : h < 0.8 ? 1 : 2; }
+`
+      + sh.fragmentShader.replace('#include <map_fragment>', `{
+        float a = clamp(vMapUv.x / uW, 0.0, 1.0), b = vMapUv.y / uW * 0.95, k = floor(b), f = fract(b), fm = mod(k, 2.0) < 1.0 ? f : 1.0 - f;
+        vec2 gx = dFdx(vec2(a * 450.0 / 1536.0, b * 465.0 / 1024.0)), gy = dFdy(vec2(a * 450.0 / 1536.0, b * 465.0 / 1024.0));
+        int v0 = pVar(k), v1 = pVar(f > 0.5 ? k + 1.0 : k - 1.0);
+        vec2 t0 = vec2((38.0 + float(v0) * 505.5 + a * 450.0) / 1536.0, 1.0 - (30.0 + fm * 465.0) / 1024.0);
+        vec2 t1 = vec2((38.0 + float(v1) * 505.5 + a * 450.0) / 1536.0, t0.y);
+        float w = 0.5 * smoothstep(0.7, 1.0, abs(f - 0.5) * 2.0);   // 구간 경계에서 이웃 칸과 반씩 섞임
+        diffuseColor *= mix(textureGrad(map, t0, gx, gy), textureGrad(map, t1, gx, gy), w);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'pathSnow'; return m;
+}
 // 눈 덮인 땅 (아주 넓게 → 안개와 섞여 원거리 숲 아랫단으로 이어짐)
 const ground = new THREE.Mesh(new THREE.CircleGeometry(130, 48), mat(0xfff4e4, { map: snowBase.share(260 / SNOW_TILE, 260 / SNOW_TILE) }));
 ground.userData.noOutline = true;
@@ -239,12 +262,12 @@ const pathEdgeOf = (fade = 0.2) => {
   }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; return t;
 };
-const pathEdge = pathEdgeOf(0.06);   // 눈·돌바닥 경계를 또렷하게
+const pathEdge = pathEdgeOf(0.22);   // 텍스처 가장자리 눈이 바깥 눈밭으로 부드럽게 이어지게
 const pathMats = {};                                       // 폭별로 재질 1개씩만 (같은 폭의 길은 재질 공유)
 function pathRibbon(pts, wd = 1.8) {
   const sm = catmull(pts, 12); PATHS.push({ pts: sm, wd }); sm.forEach(p => ROADPTS.push(p));
   let pm = pathMats[wd];
-  if (!pm) { pm = pathMats[wd] = cobbleMat(2.6, 2.6); const a = pathEdge.clone(); a.needsUpdate = true; a.repeat.set(2.6 / wd, 2.6 / 7); pm.alphaMap = a; pm.transparent = true; pm.depthWrite = false; }
+  if (!pm) { pm = pathMats[wd] = pathSnowMat(wd); const a = pathEdge.clone(); a.needsUpdate = true; a.repeat.set(2.6 / wd, 2.6 / 7); pm.alphaMap = a; pm.transparent = true; pm.depthWrite = false; }
   if (!pm.vertexColors) pm.vertexColors = true;
   // 광장에 닿는 끝은 광장 안쪽까지 늘리고 서서히 투명하게 → 끝이 직선 자국으로 남지 않음 (PATHS는 원래 점 그대로)
   const vis = sm.slice(), dP = p => Math.hypot(p[0] - PLAZA.x, p[1] - PLAZA.z);
@@ -641,7 +664,7 @@ for (const n of WPN) WPT[n] = await makeWinterProp(n);
 const wp = n => WPT[n].clone(true);
 // 길: 회보라 돌바닥 (입구 → 중앙 광장의 메인 길 + 광장 → 각 집 문 앞). 광장이 노점을 한 바퀴 도는 순환 동선
 const trail = pathRibbon;
-trail([[0, 33], [0, 25], [0.8, 17], [0, 9.5]], 3.0);                                           // 입구 → 광장 (곧게: 들어오자마자 노점이 정면)
+trail([[0, 33], [0, 25], [0, 17], [0, 9.5]], 3.0);                                             // 입구 → 광장 (곧은 직선: 양옆 울타리가 반듯하게 평행)
 for (const h of [hA, hB, hC, hD, hE, hShop, hTea]) { const f = h.userData.front, dx = f[0] - PLAZA.x, dz = f[1] - PLAZA.z, l = Math.hypot(dx, dz); trail([[PLAZA.x + dx / l * 9.5, PLAZA.z + dz / l * 9.5], [PLAZA.x + dx * 0.72 + dz / l * 1.2, PLAZA.z + dz * 0.72 - dx / l * 1.2], f], 2.0); }
 
 const STREAMPTS = [];                                   // 개울(물 표현)은 쓰지 않음: 평지 중심
