@@ -963,7 +963,7 @@ let spoonFrom = trayHit.userData;   // 지금 들고 있는 숟가락이 어느 
 const SAUCE_COLOR = { red: 0x6b1f2a, pizza: 0xd8452a, cream: 0xf3d98a, choco: 0x5a3220 }, SAUCE_HITS = [];
 let sauceN = 0;
 function addSauce(id) {
-  const g = new THREE.Group(); g.position.set([-0.56, 0.56, -1.12][sauceN++ % 3], 0, beanBowl.position.z);   // 통 사이 살짝만 띄움 g.scale.setScalar(0.8); fishKit.add(g);
+  const g = new THREE.Group(); g.position.set([-0.56, 0.56, -1.12][sauceN++ % 3], 0, beanBowl.position.z); g.scale.setScalar(0.8); fishKit.add(g);   // 통 사이 살짝만 띄움
   buildBowl(g);                                                                                       // 팥 통과 같은 그릇
   const m = cartPart(moundGeo, pasteMat(id), 0, 0.14, 0, g); m.scale.set(1.08, 0.4, 1.08);                        // 팥과 같은 모양·결, 색만 맛에 맞게
   const sp = makeSpoon(false); sp.position.set(0.1, 0.22, 0.02); sp.rotation.set(0, 0.5, 0.12); g.add(sp);
