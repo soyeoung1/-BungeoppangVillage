@@ -903,7 +903,7 @@ const hotPlate = cartPart(new THREE.CylinderGeometry(1.04, 1.04, 0.05, 64), iron
 const hotKit = new THREE.Group(); mold.add(hotKit); hotKit.visible = false;   // 호떡 도구 묶음
 const woodM = mat(0x9a6a44);
 const press = new THREE.Group(); press.position.copy(KETTLE_HOME); hotKit.add(press);
-{ const pSteel = new THREE.MeshStandardMaterial({ color: 0xc4c6cc, roughness: 0.38, metalness: 0.55 }), pWood = new THREE.MeshStandardMaterial({ color: 0x8a5230, roughness: 0.6 }); pSteel.userData.keep = pWood.userData.keep = true;   // 에셋처럼: 은색 둥근 판 + 은색 목 + 세운 나무 손잡이
+{ const pSteel = new THREE.MeshStandardMaterial({ color: 0x9a9ca3, roughness: 0.6, metalness: 0.2 }), pWood = new THREE.MeshStandardMaterial({ color: 0x7a4628, roughness: 0.7 });   // 반사·발광 없이 차분하게 pSteel.userData.keep = pWood.userData.keep = true;   // 에셋처럼: 은색 둥근 판 + 은색 목 + 세운 나무 손잡이
   cartPart(new THREE.CylinderGeometry(0.235, 0.25, 0.05, 40), pSteel, 0, 0.025, 0, press);                     // 누르는 둥근 판 (두툼하게)
   cartPart(new THREE.CylinderGeometry(0.045, 0.06, 0.07, 20), pSteel, 0, 0.085, 0, press);                     // 은색 목
   cartPart(new THREE.CylinderGeometry(0.055, 0.068, 0.25, 20), pWood, 0, 0.245, 0, press);                     // 나무 손잡이
@@ -925,9 +925,9 @@ cartPart(new THREE.BoxGeometry(0.62, 0.045, 0.52), woodM, BOARD.x, 0.022, BOARD.
 // ---------- 호떡 만들기: 상태는 데이터(c.state)로 두고, 메시는 상태에 맞춰 모양·색만 바꾼다 ----------
 // dough_raw(끌고 가는 덩어리) → dough_flat(작업판에서 퍼짐) → dough_filled(설탕) → dough_closed(오므림)
 // → grilling(철판) → pressed(누르개) → flipped(뒤집음) → cooked(완성) / burned(탐·터짐)
-const HOT_SHAPE = { dough_raw: [0.8, 3.4], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.3, 1.15], flipped: [1.3, 1.15], cooked: [1.3, 1.15], burned: [1.3, 1.15] };   // [가로, 세로] 배율
+const HOT_SHAPE = { dough_raw: [0.8, 3.4], dough_flat: [1.3, 0.9], dough_filled: [1.3, 0.9], dough_closed: [0.95, 2.4], grilling: [1, 2.2], pressed: [1.2, 1.15], flipped: [1.2, 1.15], cooked: [1.2, 1.15], burned: [1.2, 1.15] };   // 철판에 6개가 들어가는 크기   // [가로, 세로] 배율
 const GRILL = ['grilling', 'pressed', 'flipped', 'cooked', 'burned'], onGrill = c => GRILL.includes(c.state);
-const GREEN = { bake: [0.8, 1.25], press: [0.55, 0.85] };   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
+const GREEN = { bake: [0.8, 1.25], press: [0.73, 1] };   // 고리가 초록인 구간 (굽기 정도 / 누르기 정도)
 const BAKE_T = 6, PRESS_T = 1.6, GRILL_Y = 0.171;            // 한 면 알맞게 익는 시간(초) / 끝까지 누르는 시간 / 철판 윗면
 const cakes = []; let dragCake = null, pressOn = null, pressDrag = false;
 const sugarPile = fixNormals(lumpy(new THREE.SphereGeometry(0.08, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.2, 18));   // 반죽 위 소복한 설탕 더미 / 
@@ -975,14 +975,14 @@ function dropCake(c) {
     else { c.back = true; say('반죽은 작업판(나무판)에 놓아요', 1.5); }
   } else if (c.state === 'dough_closed') {   // 4) 철판 빈자리면 굽기 시작
     turn.worldToLocal(c.g.getWorldPosition(tmpV));
-    const inPlate = Math.hypot(tmpV.x, tmpV.z) < 0.78, free = cakes.every(o => o === c || !onGrill(o) || Math.hypot(o.g.position.x - tmpV.x, o.g.position.z - tmpV.z) > 0.55);
+    const inPlate = Math.hypot(tmpV.x, tmpV.z) < 0.8, free = cakes.filter(o => o !== c && onGrill(o)).length < 6 && cakes.every(o => o === c || !onGrill(o) || Math.hypot(o.g.position.x - tmpV.x, o.g.position.z - tmpV.z) > 0.47);   // 철판에 최대 6개
     if (inPlate && free) { turn.attach(c.g); c.g.rotation.set(0, 0, 0); setCake(c, 'grilling'); sfx.start(); say('지글지글! 누르개를 끌어 호떡 위에서 꾹 눌러요', 2); }
     else { c.g.position.set(BOARD.x, c.g.position.y, BOARD.z); say(inPlate ? '다른 호떡과 너무 가까워요' : '철판 위에 놓아요', 1.4); }
   }
 }
 function releasePress() {   // 5) 누르개를 뗀 순간의 누름 정도로 판정
   pressDrag = false; const c = pressOn; pressOn = null; if (!c) return;
-  if (c.press < GREEN.press[0]) { say('조금 더 꾹 눌러요', 1.5); return; }
+  if (c.press < GREEN.press[0]) { say('고리가 노란 칸에 올 때까지 꾹 눌러요', 1.5); return; }
   c.pressOk = true; setCake(c, 'pressed'); sfx.bean();   // 누르기는 판정 없음
   say('꾹! 표시가 노란 칸에 오면 톡 눌러 뒤집어요', 2);
 }
@@ -1026,7 +1026,7 @@ function updateCakes(dt, k) {
     setBake(c.g.userData.top, c.d[0]); setBake(c.g.userData.bot, c.d[1]);
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
-    if (c.state === 'grilling' && c.press > 0) { const t = Math.min(1, c.press); sx += (1.3 - sx) * t; sy += (1.15 - sy) * t; }   // 납작해지는 한계: 가로 1.3배, 두께 1.15까지만
+    if (c.state === 'grilling' && c.press > 0) { const t = Math.min(1, c.press); sx += (1.2 - sx) * t; sy += (1.15 - sy) * t; }   // 납작해지는 한계: 가로 1.3배, 두께 1.15까지만
     c.sx += (sx - c.sx) * k; c.sy += (sy - c.sy) * k; c.pop = Math.max(0, c.pop - dt * 3);
     const w = Math.sin(c.pop * Math.PI * 2) * c.pop * 0.18; c.g.scale.set(c.sx * (1 + w), c.sy * (1 - w), c.sx * (1 + w));
     c.flipT = Math.min(1, c.flipT + dt * 3); c.g.rotation.x = c.side ? Math.PI * c.flipT : 0;
@@ -1036,9 +1036,10 @@ function updateCakes(dt, k) {
     else c.g.position.y = (onGrill(c) ? GRILL_Y : BOARD.y) + half + hop;
     c.sugarT = Math.max(0, c.sugarT - dt * 3); c.sugar.position.y = 0.04 + c.sugarT * 0.5;   // 설탕이 톡 떨어진다
     // 타이밍 고리: 굽는 면의 익힘 정도만큼 표시가 돈다
-    c.ring.visible = cooking;   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
+    const pressing = menu !== 'fish' && c.state === 'grilling' && c.press > 0;   // 누르는 동안엔 고리가 누름 정도를 보여 줌 (노란 칸 = 다 눌림)
+    c.ring.visible = cooking || pressing;   // 누른 뒤부터 고리가 서서히 차오름 (붕어빵 화면에선 숨김)
     if (c.ring.visible) {
-      const v = c.d[c.side];
+      const v = pressing ? Math.min(1, c.press) * 1.1 : c.d[c.side];
       c.ring.position.set(c.g.position.x, GRILL_Y + 0.005, c.g.position.z); c.ring.scale.setScalar(Math.max(0.8, c.sx * 0.75)); turn.worldToLocal(camera.getWorldPosition(_gv)); c.ring.rotation.y = Math.atan2(_gv.x - c.ring.position.x, _gv.z - c.ring.position.z);   // 시작(12시)이 늘 화면 위쪽
       c.ring.userData.mk.rotation.y = -Math.min(1, v / HOT_MAX) * Math.PI * 2;
     }
