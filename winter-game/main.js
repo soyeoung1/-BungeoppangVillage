@@ -772,15 +772,20 @@ const MOLD_Y=1.08, mold=new THREE.Group();
 mold.position.set(STALL.x,MOLD_Y,STALL.z);scene.add(mold);
 const slots=[],hitMat=new THREE.MeshBasicMaterial({visible:false});
 // 붕어빵 굽기 바: 꼬리 위에 꼬리 폭만큼. 표시가 왼→오로 움직이고 초록 칸에서 꺼내면 맛있고, 빨간 칸으로 넘어가면 탄다
-const BAR_L=0.3,BAR_MAX=1.6,BAR_G=[0.8,1.25];
+// 붕어빵 굽기 바(assets/ui/bake_bar.webp + bake_needle.png): 꼬리 위에서 늘 화면을 향하고, 초침이 왼→오로 움직인다
+// 노란 칸(맛있음)에서 꺼내면 좋고, 붉은 칸으로 넘어가면 탄다. 그림의 칸 위치에 맞춰 익힘 정도를 구간별로 옮김
+const BAR_W=0.5,BAR_H=BAR_W*318/1883,BAR_X=[0.047,0.955],BAR_K=[[0,0],[0.8,0.436],[1.25,0.658],[1.6,1]];
+const barT=d=>{d=Math.max(0,Math.min(1.6,d));for(let i=1;i<BAR_K.length;i++){const[a,u]=BAR_K[i-1],[b,v]=BAR_K[i];if(d<=b)return u+(v-u)*(d-a)/(b-a);}return 1;};
+const uiTex=(f,x0,y0,x1,y1,W,H)=>{const t=new THREE.TextureLoader().load('assets/ui/'+f);t.colorSpace=THREE.SRGBColorSpace;t.repeat.set((x1-x0)/W,(y1-y0)/H);t.offset.set(x0/W,(H-y1)/H);return t;};
+const barTex=uiTex('bake_bar.webp',56,203,1939,521,2000,688),needleTex=uiTex('bake_needle.png',17,19,181,421,205,440);
 function makeBakeBar(){
- const g=new THREE.Group();g.position.set(0.27,0.3,0);g.visible=false;
- const seg=(z0,z1,w,col,y,o=1)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,(z1-z0)*BAR_L),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:o,depthTest:false,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(0,y,-BAR_L/2+(z0+z1)/2*BAR_L);m.renderOrder=20;m.userData.noOutline=true;g.add(m);return m;};
- seg(-0.05,1.05,0.1,0x2a2026,0,0.8);   // 어두운 테두리
- seg(0,BAR_G[0]/BAR_MAX,0.07,0xfff1c0,0.001);seg(BAR_G[0]/BAR_MAX,BAR_G[1]/BAR_MAX,0.07,0x4fd65a,0.001);seg(BAR_G[1]/BAR_MAX,1,0.07,0xe8503a,0.001);
- g.userData.mk=seg(-0.05,0.05,0.14,0xff9a1f,0.002);   // 움직이는 주황 표시
+ const g=new THREE.Group();g.position.set(0.27,0.32,0);g.visible=false;
+ const quad=(tex,w,h,ro)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=ro;m.userData.noOutline=true;g.add(m);return m;};
+ quad(barTex,BAR_W,BAR_H,20);
+ const nh=BAR_H*1.3;g.userData.mk=quad(needleTex,nh*164/402,nh,21);g.userData.mk.position.y=BAR_H*0.48;   // 초침: 끝이 바 안쪽 칸을 가리킴
  return g;
 }
+const _bq=new THREE.Quaternion();
 const iron=mat(0x35323a), cavity=mat(0x1c1a1f), detail=mat(0x4a4650);
 const turn=new THREE.Group();mold.add(turn);   // 드래그로 돌아가는 불판
 const fishTurn=new THREE.Group(),fishKit=new THREE.Group();turn.add(fishTurn);mold.add(fishKit);   // 붕어빵 도구 묶음 (Tab으로 호떡 도구와 바꿔 보임)
@@ -2132,7 +2137,7 @@ function tick() {
       setBake(ud.top, s.d[0]); setBake(ud.bot, s.d[1]);
     }
     if (baking && s.d[s.side || 0] > 0.95) emitSmoke(s, dt);
-    if (s.bar) { const on = mode === 'first' && s.kind !== 'hotteok' && !s.carry && (s.state === 'ready' || s.state === 'cooking') && s.d[0] > 0; s.bar.visible = on; if (on) s.bar.userData.mk.position.z = -BAR_L / 2 + BAR_L * Math.min(1, s.d[0] / BAR_MAX); }
+    if (s.bar) { const on = mode === 'first' && s.kind !== 'hotteok' && !s.carry && (s.state === 'ready' || s.state === 'cooking') && s.d[0] > 0; s.bar.visible = on; if (on) { s.bar.parent.getWorldQuaternion(_bq); s.bar.quaternion.copy(_bq.invert()).multiply(camera.quaternion); s.bar.userData.mk.position.x = BAR_W * (BAR_X[0] - 0.5 + (BAR_X[1] - BAR_X[0]) * barT(s.d[0])); } }
     if (s.group && s.state !== 'cooking') s.group.scale.setScalar(s === hoverSlot ? 1.1 : 1);
   }
   sfx.sizzle(mode === 'first' && (menu === 'fish' ? anyBake : cakes.some(c => onGrill(c) && c.state !== 'burned')) ? 1 : 0);
