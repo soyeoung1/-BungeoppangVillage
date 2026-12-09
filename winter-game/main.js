@@ -772,12 +772,12 @@ for(const s of [-1,1]){
   cartPart(new THREE.CylinderGeometry(0.11,0.11,0.06,12),woodM2,0,-0.29,0,g);
   cartPart(new THREE.BoxGeometry(0.03,0.2,0.03),poleM,0,0.41,-0.1,g);
 }
-// 간판: 두께 있는 나무 판 + 앞면 '붕어빵 포차'
+// 간판: 두께 있는 나무 판 + 앞면 '행복 붕어빵'
 {
   const c=document.createElement('canvas');c.width=768;c.height=208;const p=c.getContext('2d');
   p.fillStyle='#8a5a35';p.fillRect(0,0,768,208);p.fillStyle='#f6e2b8';p.beginPath();p.roundRect(18,18,732,172,26);p.fill();
   p.fillStyle='#b98a55';for(const cx of [50,718]){p.beginPath();p.arc(cx,104,10,0,7);p.fill();}
-  p.fillStyle='#5a3318';p.font='bold 100px "NPS","Malgun Gothic",sans-serif';p.textAlign='center';p.textBaseline='middle';p.fillText('붕어빵 포차',384,110,600);
+  p.fillStyle='#5a3318';p.font='bold 100px "NPS","Malgun Gothic",sans-serif';p.textAlign='center';p.textBaseline='middle';p.fillText('행복 붕어빵',384,110,600);
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
   const face=mat(0xffffff,{map,emissive:0x33200c,emissiveMap:map});
   const sign=cartPart(new THREE.BoxGeometry(2.3,0.62,0.08),[woodM2,woodM2,woodM2,woodM2,face,woodM2],0,3.86,CZ+RZ+0.14);sign.rotation.x=-0.08;
