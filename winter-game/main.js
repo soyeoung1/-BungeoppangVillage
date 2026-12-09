@@ -774,8 +774,9 @@ const slots=[],hitMat=new THREE.MeshBasicMaterial({visible:false});
 // 붕어빵 굽기 바: 꼬리 위에 꼬리 폭만큼. 표시가 왼→오로 움직이고 초록 칸에서 꺼내면 맛있고, 빨간 칸으로 넘어가면 탄다
 // 붕어빵 굽기 바(assets/ui/bake_bar.webp + bake_needle.png): 꼬리 위에서 늘 화면을 향하고, 초침이 왼→오로 움직인다
 // 노란 칸(맛있음)에서 꺼내면 좋고, 붉은 칸으로 넘어가면 탄다. 그림의 칸 위치에 맞춰 익힘 정도를 구간별로 옮김
-const BAR_W=0.4,BAR_H=BAR_W*329/1919,BAR_X=[0.05,0.961],BAR_K=[[0,0],[0.8,0.292],[1.25,0.735],[1.6,1]];
-const barT=d=>{d=Math.max(0,Math.min(1.6,d));for(let i=1;i<BAR_K.length;i++){const[a,u]=BAR_K[i-1],[b,v]=BAR_K[i];if(d<=b)return u+(v-u)*(d-a)/(b-a);}return 1;};
+const BAR_W=0.4,BAR_H=BAR_W*329/1919,BAR_X=[0.05,0.961],BAR_MAX=1.6,BAR_Z=[0.292,0.735];   // 바 그림의 노란 칸 위치(0~1)
+const barT=d=>Math.max(0,Math.min(1,d/BAR_MAX));   // 초침은 처음부터 끝까지 같은 속도
+const FISH_PEAK=BAR_MAX*(BAR_Z[0]+BAR_Z[1])/2,fishQ=d=>Math.max(0,1-Math.abs(d-FISH_PEAK)/0.8);   // 붕어빵 맛: 노란 칸 가운데가 최고, 노란 칸 안이면 '괜찮아요' 이상, 바 끝이면 숯
 const uiTex=(f,x0,y0,x1,y1,W,H)=>{const t=new THREE.TextureLoader().load('assets/ui/'+f);t.colorSpace=THREE.SRGBColorSpace;t.repeat.set((x1-x0)/W,(y1-y0)/H);t.offset.set(x0/W,(H-y1)/H);return t;};
 const barTex=uiTex('bake_bar.webp',44,198,1963,527,2000,688),needleTop=uiTex('bake_needle.png',17,19,181,185,205,440),needleBot=uiTex('bake_needle.png',17,285,181,421,205,440);   // 초침 가운데 막대 100px를 잘라 짧게
 function makeBakeBar(){
@@ -1691,7 +1692,7 @@ addEventListener('mouseup', e => {
   } else if (d.kind === 'fish') {   // 다 구운 붕어빵을 선반 위에서 놓으면 선반으로 옮겨진다
     const s = carrySlot; carrySlot = null; s.carry = false;
     ray.setFromCamera(mouse, camera);
-    const fail = (quality(s.d[0]) + quality(s.d[1])) / 2 <= 0.25;   // 실패작은 클릭만 해도 버림
+    const fail = slotQ(s) <= 0.25;   // 실패작은 클릭만 해도 버림
     if ((!d.moved && fail) || ray.intersectObject(shelfHit, false).length) takeOut(s); else if (s.group) s.group.position.set(s.x, s.group.position.y, s.z);
   } else if (!d.moved) { if (d.slot) clickSlot(d.slot); }
 });
@@ -2049,9 +2050,10 @@ function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어�
 }
 
 function quality(d) { return Math.max(0, 1 - Math.abs(d - 1.0) / 0.7); }
+const slotQ = s => s.kind === 'hotteok' ? (quality(s.d[0]) + quality(s.d[1])) / 2 : fishQ(s.d[0]);   // 붕어빵은 굽기 바 기준
 function takeOut(s) {
   if (s.state !== 'cooking') return;
-  const q = (quality(s.d[0]) + quality(s.d[1])) / 2;
+  const q = slotQ(s);
   const f = s.kind === 'hotteok' ? 'hotteok' : s.flavor || 'red';
   if (q <= 0.25) { setSlotState(s, 'empty'); sfx.burnt(); say(`실패한 ${snackName(f)}은 버렸어요`, 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
   tray.push(q); trayF.push(f);
