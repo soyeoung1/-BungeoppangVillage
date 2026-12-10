@@ -1168,10 +1168,9 @@ function updateCakes(dt, k) {
     if (cooking) {
       const was = c.d[c.side]; c.d[c.side] += dt / BAKE_T;
       if (was < 1 && c.d[c.side] >= 1) { sparkle(c); if (c.state === 'flipped') setCake(c, 'cooked'); }
-      if (c.d[c.side] >= 1.6) { c.d = [1.7, 1.7]; c.burnT = 0; setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 숯덩이가 됐어요', 1.5); }
+      if (c.d[c.side] >= 1.6) { c.d = [1.7, 1.7]; c.burnT = 0; setCake(c, 'burned'); sfx.burnt(); say('앗, 호떡이 탔어요! 우클릭으로 꺼내 진열하거나 X로 버려요', 2.2); }
     }
     if (menu !== 'fish' && onGrill(c) && c.state !== 'grilling' && c.state !== 'burst') emitSmoke(c, dt);   // 누른 뒤부터 지글지글 김 (너무 익으면 검게)
-    if (c.state === 'burned' && menu !== 'fish' && (c.burnT = (c.burnT || 0) + dt) > 1.6) { removeCake(c); say('숯덩이 호떡은 버렸어요', 1.4); continue; }   // 실패한 호떡은 잠깐 보여준 뒤 자동으로 버림
     setBake(c.g.userData.top, Math.max(c.d[0], c.d[1] * 0.7)); setBake(c.g.userData.bot, Math.max(c.d[1], c.d[0] * 0.7)); c.g.userData.top.material.userData.u.uUnder.value = c.d[1]; c.g.userData.bot.material.userData.u.uUnder.value = c.d[0];   // 윗면도 아랫면 열기로 따라 익어 타 가는 게 보이게
     // 모양: 상태별 배율로 부드럽게 + 바뀌는 순간 말랑하게 출렁
     let [sx, sy] = HOT_SHAPE[c.state];
@@ -1759,22 +1758,22 @@ const STORY = {
       '하나는 영감 사진 앞에 놓아 줘야겠어. 오랜만에 둘이 나눠 먹는구먼.',
       '고맙네, 젊은이. 참, 우체부 양반이 자네를 찾더구먼. 꼭 전해 줄 게 있다고.'],
     idle: '영감 사진 앞에 붕어빵을 놓았더니, 사진 속 그 양반이 웃는 것 같더라니까.' },
-  postman: { n: 2, hot: 1, reward: 1500,   // 3번째 이야기부터: 붕어빵 + 호떡 함께 주문
+  postman: { n: 4, reward: 1800,   // 주문 종류: 할머니·우체부 = 붕어빵만, 은하 = 호떡만, 다람이·포포 = 붕어빵 + 호떡
     locked: '오늘도 배달이 산더미네요. 좋은 하루 보내세요!',
     intro: ['아, 새 주인님! 마침 잘 만났어요. 제 가방에 일 년 넘게 전하지 못한 편지가 하나 있거든요.',
       '봉 할아버지가 남기신 편지예요. 받는 사람이… \'다음에 이 노점에 불을 켤 사람에게\'라고 적혀 있어서요.',
-      '편지를 건네기 전에, 언 손 좀 녹이게 붕어빵 두 개랑 호떡 하나만 부탁해도 될까요? 호떡은 제 거, 붕어빵은 우체국 동료들 거예요.',
-      '호떡은 노점 안에서 Tab을 누르면 호떡 굽기로 바꿀 수 있대요. 반죽에 설탕을 넣고, 누르개로 꾹 눌러 굽다가 뒤집으면 돼요!'],
+      '편지를 건네기 전에, 언 손 좀 녹이게 붕어빵 네 개만 부탁해도 될까요? 우체국 동료들이랑 나눠 먹으려고요.'],
     wait: '편지는 잘 간직하고 있어요. 천천히 구워 오세요!',
     thanks: ['아, 이 맛이에요! 할아버지는 제가 지나갈 때마다 하나씩 손에 쥐여 주셨거든요.',
       '자, 약속한 편지예요. \'내 노점을 다시 따뜻하게 해 줘서 고맙네. 우리 마을 사람들을 잘 부탁하네.\'',
       '할아버지는 알고 계셨나 봐요. 누군가 꼭 와 줄 거라는 걸. 아, 카페 사장님이 요즘 기운이 없으시던데… 한번 들러 주세요.'],
     idle: '요즘 배달 가방에서 붕어빵 냄새가 난다고 다들 좋아해요!' },
-  cafe: { n: 2, hot: 1, reward: 1500,
+  cafe: { n: 5, only: 'hotteok', reward: 2000,
     locked: '좋은 하루 보내세요. …손님이 좀 오면 좋을 텐데.',
     intro: ['…사실 이번 겨울만 지나면 카페 문을 닫을까 해요. 손님이 너무 없어서요.',
       '처음 가게를 열었을 때도 아무도 안 왔어요. 그때 봉 할아버지가 매일 아침 커피 한 잔을 사 가시면서, 붕어빵 하나를 두고 가셨어요.',
-      '\'처음엔 다 그런 거여. 따뜻한 건 결국 사람들이 알아줘.\' 그 말이 다시 듣고 싶어서요… 붕어빵 두 개랑 호떡 하나, 부탁해도 될까요?'],
+      '\'처음엔 다 그런 거여. 따뜻한 건 결국 사람들이 알아줘.\' 그 말이 다시 듣고 싶어서요… 오늘 오는 손님들께 나눠 드리게 호떡 다섯 개, 부탁해도 될까요?',
+      '호떡은 노점 안에서 Tab을 누르면 호떡 굽기로 바꿀 수 있대요. 반죽에 설탕을 넣고, 누르개로 꾹 눌러 굽다가 뒤집으면 돼요!'],
     wait: '커피 내려 놓고 기다릴게요.',
     thanks: ['…맞아요, 이 냄새였어요. 갓 구운 붕어빵이랑 커피 향이 섞이던 아침.',
       '결심했어요. 문 닫지 않을래요. 내일부터 \'붕어빵이랑 어울리는 커피\'를 메뉴에 올릴 거예요!',
@@ -1790,11 +1789,11 @@ const STORY = {
       '할아버지, 그때 모른 척해 주셔서 고마웠어요. 이제 제가 그렇게 할게요.',
       '아 참! 눈사람 포포가 아까부터 노점 쪽을 계속 바라보던데요? 포포는 할아버지랑 민수가 같이 만든 눈사람이래요.'],
     idle: '오늘은 붕어빵 나눠 주는 날! 장난은… 조금만 칠게요. 히히.' },
-  popo: { n: 3, hot: 2, reward: 3000,
+  popo: { n: 4, hot: 2, reward: 3000,
     locked: '(포포가 조용히 노점 불빛을 바라보고 있다)',
     intro: ['안녕하세요. 저는 포포예요. 작년 겨울, 봉 할아버지랑 민수가 저를 만들어 줬어요.',
       '할아버지는 매일 밤 노점 문을 닫고 제 옆에 앉아 붕어빵을 드셨어요. \'포포야, 너도 하나 먹어 보면 좋을 텐데\' 하시면서요.',
-      '따뜻한 걸 먹으면 저는 녹을지도 몰라요. 그래도 봄이 오기 전에 꼭 한 번 먹어 보고 싶어요. 마을 사람들이랑 다 같이 먹게, 붕어빵 세 개랑 호떡 두 개 부탁해요.'],
+      '따뜻한 걸 먹으면 저는 녹을지도 몰라요. 그래도 봄이 오기 전에 꼭 한 번 먹어 보고 싶어요. 마을 사람들이랑 다 같이 먹게, 붕어빵 네 개랑 호떡 두 개 부탁해요.'],
     wait: '다들 광장에 모이라고 할게요. 천천히 오세요.',
     thanks: ['…따뜻해요. 녹을 줄 알았는데, 이상하게 하나도 안 무서워요.',
       '이제 알 것 같아요. 할아버지가 지키고 싶었던 건 붕어빵이 아니라, 이렇게 다 같이 모여 따뜻해지는 순간이었어요.',
@@ -1856,7 +1855,7 @@ const TUT = ['오른쪽 주전자를 마우스로 끌어서 빈 틀 위에 대�
 const TUT_DONE = TUT.length - 1;
 const FISH_LV = s => ({ batter: 1, bean: 2, ready: s.open ? 3 : 4, cooking: s.open ? 5 : 4 })[s.state] || 0;
 const CAKE_LV = c => ({ dough_flat: 1, dough_filled: 2, dough_closed: 3, grilling: 4, pressed: 5, flipped: 6, cooked: 6 })[c.state] || 0;
-for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, hot: STORY[id].hot || 0, reward: STORY[id].reward, line: `“${STORY[id].wait}”` });
+for (const id of STORY_ORDER) Object.assign(NPC_QUESTS[id], { n: STORY[id].n, hot: STORY[id].hot || 0, only: STORY[id].only, reward: STORY[id].reward, line: `“${STORY[id].wait}”` });
 // 붕어빵 + 호떡 함께 주문 (q.hot = 함께 필요한 호떡 개수)
 const hotHave = () => haveOf('hotteok');   // 쇼핑백 + 진열대 모두 셈
 const ready = q => have(q) >= mainN(q) && haveOf('red') >= (q.red || 0) && hotHave() >= (q.hot || 0) && (!q.bag || bagOn);   // 쇼핑백 주문은 쇼핑백을 산 뒤(=쇼핑백에 담은 것)만
@@ -1898,7 +1897,7 @@ function updateHUD() {
   for (const id of quests) {
     const q = NPC_QUESTS[id], ok = ready(q), card = document.createElement('div');
     card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => { sfx.click(); openDetail(id); };
-    card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>
+    card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>${q.flavor && q.flavor !== 'hotteok' && !ownedRecipes.has(q.flavor) ? '<p class="q-tip">새로운 맛이 필요해요! 양마을 상점에 가서 레시피북을 사보자!</p>' : ''}
       <div class="q-mid"><img src="${snackIcon(q)}" alt=""><div class="q-info"><strong>${progText(q)}</strong></div></div>
       <div class="q-foot"><span>답례</span><span class="q-pay"><i class="coin"></i>${q.reward.toLocaleString('ko-KR')}원</span></div>`;
     questBox.append(card);
@@ -2165,11 +2164,11 @@ function startTalk(n) {   // 1인칭 대화: NPC 앞에 카메라를 두고 플�
   }
   if (s === 'AVAILABLE' && !acc) {   // 이야기 → 부탁(음식·개수) → 수락
     qState[id] = 'DIALOGUE';
-    if (!('flavor' in q)) { q.flavor = pickFlavor(); if (q.hot && q.flavor === 'hotteok') q.flavor = null;   // 이번 주문의 맛 (호떡을 따로 시키는 주문이면 붕어빵 쪽은 붕어빵으로)
+    if (!('flavor' in q)) { q.flavor = q.only === 'hotteok' ? 'hotteok' : pickFlavor(); if (q.flavor === 'hotteok' && q.only !== 'hotteok') q.flavor = null;   // 이번 주문의 맛 (호떡만 주문하는 사람 외에는 붕어빵 쪽은 붕어빵으로)
       if (!q.flavor && q.n >= 2 && ownedRecipes.size) q.flavor = [...ownedRecipes][Math.random() * ownedRecipes.size | 0];   // 팥만 여러 개보다는 산 맛을 섞어서
-      q.red = q.n >= 2 && q.flavor && q.flavor !== 'hotteok' ? 1 : 0;   // 팥붕어빵 1개 + 새 맛 나머지 (예: 팥붕 1개, 피붕 2개)
+      q.red = q.n >= 2 && q.flavor && q.flavor !== 'hotteok' ? q.n >> 1 : 0;   // 팥붕어빵 절반 + 새 맛 나머지 (예: 4개면 팥붕 2 + 피붕 2, 3개면 팥붕 1 + 피붕 2)
       q.bag = !ownedItems.has('bag') && money >= 500 && (!q.flavor || q.flavor === 'hotteok' || ownedRecipes.has(q.flavor)); }   // 쇼핑백을 살 돈이 있으면 쇼핑백에 담아 달라는 주문 (레시피도 사야 하는 주문과는 겹치지 않게)
-    const fLine = q.flavor ? `그런데… 이번엔 ${q.red ? `팥붕어빵 ${q.red}개랑 ${fishName(q)} ${mainN(q)}개로 섞어서 먹고 싶어요!` : `${fishName(q)}이 먹고 싶어요!`}${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 양마을 상점에서 레시피북을 판다던데요?'}` : null;
+    const fLine = q.flavor && q.only !== 'hotteok' ? `그런데… 이번엔 ${q.red ? `팥붕어빵 ${q.red}개랑 ${fishName(q)} ${mainN(q)}개로 섞어서 먹고 싶어요!` : `${fishName(q)}이 먹고 싶어요!`}${q.flavor === 'hotteok' ? ' 노점에서 호떡도 구울 수 있다던데요?' : ownedRecipes.has(q.flavor) ? '' : ' 광장 옆 양마을 상점에서 레시피북을 판다던데요?'}` : null;
     const bLine = q.bag ? '아, 이번엔 선물할 거라 쇼핑백에 예쁘게 담아 줄 수 있어요? 양마을 상점에서 쇼핑백을 판대요!' : null;
     talkPages([...st.intro, fLine, bLine].filter(Boolean), (A, B) => { A.textContent = '도와줄게'; B.textContent = '다음에'; A.disabled = false; A.onclick = () => { acceptQuest(id); endTalk(); }; B.onclick = endTalk; });
   } else if (s === 'IN_PROGRESS' && acc) {   // 전달 → 완료 대사 + 답례 → 다음 사람 '!'
@@ -2465,7 +2464,6 @@ function takeOutCake(c) {   // 완성(또는 탄) 호떡 → 진열대 (붕어�
   if (c?.state === 'burst') { removeCake(c); sfx.burnt(); say('터진 호떡은 버렸어요', 1.4); return; }
   if (!c || (c.state !== 'cooked' && c.state !== 'burned')) return;
   const q = c.state === 'burned' ? 0 : (quality(c.d[0]) + quality(c.d[1])) / 2 * (c.pressOk ? 1 : 0.85), f = 'hotteok';
-  if (q <= 0.25) { removeCake(c); sfx.burnt(); say('실패한 호떡은 버렸어요', 1.4); return; }   // 실패작은 진열대에 안 올리고 버림
   tray.push(q); trayF.push(f); trayB.push([c.d[0], c.d[1]]); tutOut.hot++;
   removeCake(c);
   const raw = (c.d[0] + c.d[1]) / 2 < 1.0;   // 덜 익은 쪽인지 탄 쪽인지
@@ -2600,6 +2598,6 @@ function tick() {
 }
 tick();
 ui = 'title';   // 처음엔 타이틀 화면: '게임 시작'을 눌러야 움직이고 안내가 뜬다
-const startGame = () => { $('title').hidden = true; ui = null; try { localStorage.setItem('bungeo-started', '1'); } catch (e) { } if (phase !== 'COOKING_TUTORIAL') say('E를 눌러 NPC에게 말을 걸어보자', 5); };   // 튜토리얼 중엔 위 민수 안내창만
+const startGame = () => { $('title').hidden = true; ui = null; try { localStorage.setItem('bungeo-started', '1'); } catch (e) { } if (phase !== 'COOKING_TUTORIAL') say('WASD로 이동해서 NPC 앞에서 E를 눌러 말을 걸어보자', 6); };   // 튜토리얼 중엔 위 민수 안내창만
 $('ti-start').onclick = () => { const T = $('title'); if (T.classList.contains('out')) return; sfx.click(); $('ti-start').classList.add('press'); setTimeout(() => T.classList.add('out'), 140); setTimeout(() => { startGame(); T.classList.remove('out'); }, 860); };   // 눌림 → 페이드아웃 → 게임
 try { if (localStorage.getItem('bungeo-started')) startGame(); } catch (e) { }   // 타이틀은 완전 초기화(Esc) 뒤 첫 시작에만. 새로고침·창을 다시 열어도 바로 게임
