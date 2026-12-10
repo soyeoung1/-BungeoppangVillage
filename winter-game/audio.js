@@ -2,11 +2,11 @@
 let ctx = null, master = null, sizzleGain = null, muted = false;
 
 function ensure() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); if (bgm?.paused) bgm.play().catch(() => { }); return true; }   // 자동재생이 막혔으면 첫 클릭·키 입력 때 다시 재생
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
   ctx = new AC();
-  master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = 0.665;   // 전체 볼륨 (0.7에서 5% 낮춤) master.connect(ctx.destination);
   // 지글지글 소리: 노이즈를 계속 돌리고 볼륨만 조절
   const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.15 ? 1 : 0.25);
@@ -38,10 +38,10 @@ function noiseBurst(dur, vol, hpf = 800) {
 }
 
 // 배경음: assets/audio/bgm.mp3 (Snow Waltz – 겨울 피아노·종소리) 무한 반복
-let musicOn = false, musicGain = null;
+let musicOn = false, musicGain = null, bgm = null;
 function startMusic() {
   if (musicOn) return; musicOn = true;
-  const el = new Audio('assets/audio/bgm.mp3'); el.loop = true;
+  const el = bgm = new Audio('assets/audio/bgm.mp3'); el.loop = true;
   musicGain = ctx.createGain(); musicGain.gain.value = muted ? 0 : 0.45;
   ctx.createMediaElementSource(el).connect(musicGain); musicGain.connect(master); el.play().catch(() => { });
 }

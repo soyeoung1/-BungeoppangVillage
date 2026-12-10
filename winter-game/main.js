@@ -2597,6 +2597,7 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
+sfx.init(); addEventListener('pointerdown', () => sfx.init(), true);   // 타이틀 화면부터 배경음악 (브라우저가 막으면 타이틀을 처음 클릭할 때 시작)
 ui = 'title';   // 처음엔 타이틀 화면: '게임 시작'을 눌러야 움직이고 안내가 뜬다
 const startGame = () => { $('title').hidden = true; ui = null; try { localStorage.setItem('bungeo-started', '1'); } catch (e) { } if (phase !== 'COOKING_TUTORIAL') say('WASD로 이동해서 NPC 앞에서 E를 눌러 말을 걸어보자', 6); };   // 튜토리얼 중엔 위 민수 안내창만
 $('ti-start').onclick = () => { const T = $('title'); if (T.classList.contains('out')) return; sfx.click(); $('ti-start').classList.add('press'); setTimeout(() => T.classList.add('out'), 140); setTimeout(() => { startGame(); T.classList.remove('out'); }, 860); };   // 눌림 → 페이드아웃 → 게임
