@@ -41,7 +41,7 @@ function noiseBurst(dur, vol, hpf = 800) {
 // 배경음: 두 곡을 번갈아 반복 — bgm.mp3 (Christmas Time – 오르골·오케스트라) → bgm2.mp3 (Magical Christmas Orchestral) → … (둘 다 Pixabay Art_Roseman)
 const BGM = ['assets/audio/bgm.mp3', 'assets/audio/bgm2.mp3'];
 let musicOn = false, musicGain = null, bgmI = 0;
-const MUSIC_VOL = 0.43;   // 배경음악 볼륨 (0.45에서 5% 낮춤)
+const MUSIC_VOL = 0.39;   // 배경음악 볼륨 (0.45에서 5% → 10% 낮춤)
 function startMusic() {
   if (musicOn) return; musicOn = true;
   const el = new Audio(BGM[0]);

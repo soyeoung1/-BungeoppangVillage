@@ -27,7 +27,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));   // 가볍게: 최대
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
-const USE_BLOOM = !location.search.includes('nobloom');   // 느린 PC용: 주소 뒤에 ?nobloom
+let USE_BLOOM = !location.search.includes('nobloom');   // 느린 PC용: 주소 뒤에 ?nobloom (느리면 아래 자동 저사양 모드가 끔)
 // 후처리: 블룸(불빛 번짐). MSAA를 켜서 가장자리가 계단져 보이지 않게 함
 const composer = new EffectComposer(renderer);
 composer.renderTarget1.samples = 2; composer.renderTarget2.samples = 2;   // 가장자리 계단 방지 (가볍게 2배)
@@ -1667,7 +1667,7 @@ function fixNormals(g) { const n = g.attributes.normal; if (!n) return g;
   for (let i = 0; i < n.count; i++) { const x = n.getX(i), y = n.getY(i), z = n.getZ(i); if (!(x * x + y * y + z * z > 1e-8)) { n.setXYZ(i, 0, 1, 0); n.needsUpdate = true; } } return g; }
 
 // ---------- 눈 ----------
-const SN = 300;                                   // 눈은 적게, 가볍게
+const SN = 750;                                   // 내리는 눈 양 (점 하나씩이라 늘려도 가벼움)
 const snowGeo = new THREE.BufferGeometry();
 const sp = new Float32Array(SN * 3), sv = new Float32Array(SN);
 for (let i = 0; i < SN; i++) { sp[i * 3] = (Math.random() - .5) * 60; sp[i * 3 + 1] = Math.random() * 25; sp[i * 3 + 2] = (Math.random() - .5) * 60; sv[i] = 1 + Math.random() * 1.5; }
@@ -2488,10 +2488,22 @@ const FP_POS = stallPoint(0, 2.75, -2.2), FP_LOOK = stallPoint(0, 1.0, -0.2);   
 const sellerFloor = stallPoint(0, 0, -1.94);
 const returnSpot = new THREE.Vector3();
 const desired = new THREE.Vector3();
+// 자동 저사양 모드: 켠 뒤 2~6초 동안 실제 프레임 속도를 재서 초당 40장이 안 되면 후처리(음영·번짐·가장자리 다듬기)를 끄고 해상도·그림자를 낮춤
+const perf = { t0: performance.now(), last: performance.now(), n: 0, done: false };
+function perfCheck() {
+  const now = performance.now(), el = now - perf.t0, gap = now - perf.last; perf.last = now;
+  if (perf.done || el < 2000 || document.hidden || gap > 500) return;   // 처음 2초(로딩)·탭이 가려진 동안·멈칫한 순간은 빼고 잼
+  if (++perf.n && el < 6000) return;
+  perf.done = true; const fps = perf.n / ((el - 2000) / 1000);
+  if (fps >= 40 && !location.search.includes('lowgfx')) return;   // 주소 뒤에 ?lowgfx면 항상 저사양
+  USE_BLOOM = false; renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.type = THREE.PCFShadowMap; sun.shadow.mapSize.set(512, 512); sun.shadow.map?.dispose(); sun.shadow.map = null;
+  console.info(`저사양 모드 켜짐 (측정 ${fps.toFixed(1)}fps)`);
+}
 
 setHelp(); updateHUD();
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(clock.getDelta(), 0.05); perfCheck();
   let moving = false;
 
   skyGroup.position.copy(camera.position);
