@@ -41,11 +41,12 @@ function noiseBurst(dur, vol, hpf = 800) {
 // 배경음: 두 곡을 번갈아 반복 — bgm.mp3 (Christmas Time – 오르골·오케스트라) → bgm2.mp3 (Magical Christmas Orchestral) → … (둘 다 Pixabay Art_Roseman)
 const BGM = ['assets/audio/bgm.mp3', 'assets/audio/bgm2.mp3'];
 let musicOn = false, musicGain = null, bgmI = 0;
+const MUSIC_VOL = 0.43;   // 배경음악 볼륨 (0.45에서 5% 낮춤)
 function startMusic() {
   if (musicOn) return; musicOn = true;
   const el = new Audio(BGM[0]);
   el.addEventListener('ended', () => { bgmI = (bgmI + 1) % BGM.length; el.src = BGM[bgmI]; el.play().catch(() => { }); });   // 한 곡이 끝나면 다음 곡
-  musicGain = ctx.createGain(); musicGain.gain.value = muted ? 0 : 0.45;
+  musicGain = ctx.createGain(); musicGain.gain.value = muted ? 0 : MUSIC_VOL;
   ctx.createMediaElementSource(el).connect(musicGain); musicGain.connect(master); el.play().catch(() => { });
 }
 
@@ -66,5 +67,5 @@ export const sfx = {
   talk: () => tone(500 + Math.random() * 200, 0.05, 'triangle', 0.08),
   // 굽는 동안 지글지글 (0~1)
   sizzle: v => { if (sizzleGain) sizzleGain.gain.setTargetAtTime(muted ? 0 : v * 0.09, ctx.currentTime, 0.15); },
-  toggleMute: () => { muted = !muted; if (muted && sizzleGain) sizzleGain.gain.value = 0; if (musicGain) musicGain.gain.value = muted ? 0 : 0.45; return muted; },
+  toggleMute: () => { muted = !muted; if (muted && sizzleGain) sizzleGain.gain.value = 0; if (musicGain) musicGain.gain.value = muted ? 0 : MUSIC_VOL; return muted; },
 };
