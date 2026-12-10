@@ -21,16 +21,16 @@ const FOG_COLOR = 0x5a5890;                      // 원거리 숲(winter_forest.
 scene.fog = new THREE.Fog(FOG_COLOR, 45, 300);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.2, 700);
 camera.position.set(0, 6, 36);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: false });   // 가장자리 다듬기는 아래 후처리(MSAA)에서 하므로 여기선 꺼서 가볍게
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));   // 가볍게: 최대 1.25배 해상도
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const USE_BLOOM = !location.search.includes('nobloom');   // 느린 PC용: 주소 뒤에 ?nobloom
 // 후처리: 블룸(불빛 번짐). MSAA를 켜서 가장자리가 계단져 보이지 않게 함
 const composer = new EffectComposer(renderer);
-composer.renderTarget1.samples = 4; composer.renderTarget2.samples = 4;   // 가장자리 계단 방지
+composer.renderTarget1.samples = 2; composer.renderTarget2.samples = 2;   // 가장자리 계단 방지 (가볍게 2배)
 composer.addPass(new RenderPass(scene, camera));
 // Cavitoon 방식의 툰 굴곡(cavity) 후처리를 three.js로 다시 구현: 깊이만 읽어서 튀어나온 모서리는 밝게, 움푹한 틈(돌바닥 틈·처마 밑)은 어둡게, 3단계로 끊어 툰 느낌
 for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
@@ -72,7 +72,7 @@ const sun = new THREE.DirectionalLight(0xd8d0f0, 1.15);              // 달빛
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;   // normalBias: 캐릭터가 자기 그림자(머리 밑 몸통)를 받을 때 줄무늬 방지
 sun.position.set(-14, 24, 10); sun.castShadow = true;sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
 sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);   // 가볍게: 그림자 해상도 절반
 sun.target.position.set(0, 0, -3);
 scene.add(sun, sun.target);
 const STALL = new THREE.Vector3(0, 0, -1);      // 붕어빵 노점: 중앙 광장 한가운데 (광장 중심 (0,1))
