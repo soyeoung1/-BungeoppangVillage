@@ -7,7 +7,7 @@ function ensure(auto) {
   if (!AC) return false;
   ctx = new AC();
   if (auto && ctx.state !== 'running') { ctx.close(); ctx = null; return false; }   // 자동재생이 막힌 곳(브라우저)에선 만들지 않고 첫 클릭·키 입력 때 시작 (미리 만들면 음악이 멈춘 채로 남음)
-  master = ctx.createGain(); master.gain.value = 0.618; master.connect(ctx.destination);   // 전체 볼륨 (0.7에서 5%, 다시 7% 낮춤)
+  master = ctx.createGain(); master.gain.value = 0.587; master.connect(ctx.destination);   // 전체 볼륨 (0.7에서 5% → 7% → 5% 낮춤)
   // 지글지글 소리: 노이즈를 계속 돌리고 볼륨만 조절
   const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.15 ? 1 : 0.25);
