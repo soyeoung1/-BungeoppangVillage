@@ -38,8 +38,8 @@ function noiseBurst(dur, vol, hpf = 800) {
   s.connect(f); f.connect(g); g.connect(master); s.start();
 }
 
-// 배경음: 두 곡을 번갈아 반복 — bgm.mp3 (Christmas Time – 오르골·오케스트라) → bgm_waltz.mp3 (Snow Waltz – 겨울 피아노·종소리) → …
-const BGM = ['assets/audio/bgm.mp3', 'assets/audio/bgm_waltz.mp3'];
+// 배경음: 두 곡을 번갈아 반복 — bgm.mp3 (Christmas Time – 오르골·오케스트라) → bgm2.mp3 (Magical Christmas Orchestral) → … (둘 다 Pixabay Art_Roseman)
+const BGM = ['assets/audio/bgm.mp3', 'assets/audio/bgm2.mp3'];
 let musicOn = false, musicGain = null, bgmI = 0;
 function startMusic() {
   if (musicOn) return; musicOn = true;
