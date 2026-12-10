@@ -1261,12 +1261,8 @@ function renderBag() {   // 붕어빵을 머리부터 세워 넣어서 담긴 �
     });
   }
 }
-function putInBag(i) {   // 진열대 붕어빵을 쇼핑백에 담기 (받은 주문에 필요한 맛·개수만큼)
+function putInBag(i) {   // 진열대 간식을 쇼핑백에 담기 (주문과 상관없이 무엇이든 담을 수 있고, 건넬 때 쇼핑백에서 먼저 꺼내 줌)
   const f = trayF[i]; if (f == null) return;
-  if (!quests.length) { say('먼저 주민에게 주문을 받아 주세요', 2); return; }
-  const want = quests.reduce((a, id) => a + (fl(NPC_QUESTS[id]) === f ? mainN(NPC_QUESTS[id]) : 0) + (f === 'red' ? NPC_QUESTS[id].red || 0 : 0) + (f === 'hotteok' ? NPC_QUESTS[id].hot || 0 : 0), 0), need = want - bagF.filter(x => x === f).length;
-  if (!want) { say(`${snackName(f)}은 받은 주문에 없어요`, 2); return; }
-  if (need <= 0) { say(`${snackName(f)}은 주문만큼 다 담았어요`, 2); return; }
   bagQ.push(tray.splice(i, 1)[0]); bagF.push(trayF.splice(i, 1)[0]); trayB.splice(i, 1); updateHUD();
   say(`쇼핑백에 ${snackName(f)}을 담았어요 (${bagQ.length}개)`, 1.8);
 }
@@ -1897,7 +1893,7 @@ function updateHUD() {
   for (const id of quests) {
     const q = NPC_QUESTS[id], ok = ready(q), card = document.createElement('div');
     card.className = 'q-card' + (ok ? ' ready' : ''); card.onclick = () => { sfx.click(); openDetail(id); };
-    card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>${q.flavor && q.flavor !== 'hotteok' && !ownedRecipes.has(q.flavor) ? '<p class="q-tip">새로운 맛이 필요해요! 양마을 상점에 가서 레시피북을 사보자!</p>' : ''}
+    card.innerHTML = `<div class="q-top"><b>${q.name}</b><span>${ok ? '전달 가능' : '제작 중'}</span></div><p class="q-line">${q.line}</p>${q.flavor && q.flavor !== 'hotteok' && !ownedRecipes.has(q.flavor) ? '<p class="q-tip">새로운 맛이 필요해요! 양마을 상점에 가서 레시피북을 사보자!</p>' : ''}${q.bag && !bagOn ? '<p class="q-tip">쇼핑백이 필요해요! 양마을 상점에 가서 쇼핑백을 사보자!</p>' : ''}
       <div class="q-mid"><img src="${snackIcon(q)}" alt=""><div class="q-info"><strong>${progText(q)}</strong></div></div>
       <div class="q-foot"><span>답례</span><span class="q-pay"><i class="coin"></i>${q.reward.toLocaleString('ko-KR')}원</span></div>`;
     questBox.append(card);
@@ -2100,7 +2096,7 @@ function acceptQuest(id) {
   qState[id] = 'IN_PROGRESS'; quests.push(id);
   const f = NPC_QUESTS[id].flavor, r = SHOP_RECIPES.find(r => r.id === f);
   sfx.quest();
-  if (NPC_QUESTS[id].bag && !bagOn) { say('양마을 상점에서 쇼핑백을 사서 진열대 붕어빵을 담아 주세요!', 4); updateHUD(); return; }
+  if (NPC_QUESTS[id].bag && !bagOn) { updateHUD(); return; }   // 쇼핑백 안내는 퀘스트 창 카드에 표시
   say(r && !ownedRecipes.has(f) ?`양마을 상점에서 ${r.name}을 사서 ${FLAVOR_NAME[f]} 붕어빵을 구워 보세요!` : f === 'hotteok' ? '노점에서 Tab(또는 아래 버튼)으로 호떡 굽기로 바꿀 수 있어요' : `${NPC_QUESTS[id].name}의 주문을 받았어요!`, r && !ownedRecipes.has(f) || f === 'hotteok' ? 4 : 2.5); updateHUD();
 }
 function deliver(id) {
