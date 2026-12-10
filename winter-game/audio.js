@@ -38,11 +38,13 @@ function noiseBurst(dur, vol, hpf = 800) {
   s.connect(f); f.connect(g); g.connect(master); s.start();
 }
 
-// 배경음: assets/audio/bgm.mp3 (Christmas Time – 오르골·오케스트라, Pixabay art_roseman) 무한 반복
-let musicOn = false, musicGain = null;
+// 배경음: 두 곡을 번갈아 반복 — bgm.mp3 (Christmas Time – 오르골·오케스트라) → bgm_waltz.mp3 (Snow Waltz – 겨울 피아노·종소리) → …
+const BGM = ['assets/audio/bgm.mp3', 'assets/audio/bgm_waltz.mp3'];
+let musicOn = false, musicGain = null, bgmI = 0;
 function startMusic() {
   if (musicOn) return; musicOn = true;
-  const el = new Audio('assets/audio/bgm.mp3'); el.loop = true;
+  const el = new Audio(BGM[0]);
+  el.addEventListener('ended', () => { bgmI = (bgmI + 1) % BGM.length; el.src = BGM[bgmI]; el.play().catch(() => { }); });   // 한 곡이 끝나면 다음 곡
   musicGain = ctx.createGain(); musicGain.gain.value = muted ? 0 : 0.45;
   ctx.createMediaElementSource(el).connect(musicGain); musicGain.connect(master); el.play().catch(() => { });
 }
