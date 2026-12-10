@@ -1,12 +1,13 @@
 // 효과음: 파일 없이 WebAudio로 직접 합성 / 배경음: mp3 파일
 let ctx = null, master = null, sizzleGain = null, muted = false;
 
-function ensure() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); if (bgm?.paused) bgm.play().catch(() => { }); return true; }   // 자동재생이 막혔으면 첫 클릭·키 입력 때 다시 재생
+function ensure(auto) {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
   ctx = new AC();
-  master = ctx.createGain(); master.gain.value = 0.665;   // 전체 볼륨 (0.7에서 5% 낮춤) master.connect(ctx.destination);
+  if (auto && ctx.state !== 'running') { ctx.close(); ctx = null; return false; }   // 자동재생이 막힌 곳(브라우저)에선 만들지 않고 첫 클릭·키 입력 때 시작 (미리 만들면 음악이 멈춘 채로 남음)
+  master = ctx.createGain(); master.gain.value = 0.665; master.connect(ctx.destination);   // 전체 볼륨 (0.7에서 5% 낮춤)
   // 지글지글 소리: 노이즈를 계속 돌리고 볼륨만 조절
   const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.15 ? 1 : 0.25);
@@ -38,16 +39,16 @@ function noiseBurst(dur, vol, hpf = 800) {
 }
 
 // 배경음: assets/audio/bgm.mp3 (Snow Waltz – 겨울 피아노·종소리) 무한 반복
-let musicOn = false, musicGain = null, bgm = null;
+let musicOn = false, musicGain = null;
 function startMusic() {
   if (musicOn) return; musicOn = true;
-  const el = bgm = new Audio('assets/audio/bgm.mp3'); el.loop = true;
+  const el = new Audio('assets/audio/bgm.mp3'); el.loop = true;
   musicGain = ctx.createGain(); musicGain.gain.value = muted ? 0 : 0.45;
   ctx.createMediaElementSource(el).connect(musicGain); musicGain.connect(master); el.play().catch(() => { });
 }
 
 export const sfx = {
-  init: ensure,
+  init: ensure, autoStart: () => ensure(true),
   click: () => tone(660, 0.08, 'triangle', 0.12),
   pour: () => { noiseBurst(0.35, 0.12, 500); tone(300, 0.3, 'sine', 0.06, 0, 200); },
   bean: () => { tone(500, 0.07, 'triangle', 0.14); tone(380, 0.09, 'triangle', 0.1, 0.05); },
